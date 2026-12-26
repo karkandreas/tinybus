@@ -87,6 +87,8 @@ int main() {
   // the town after the name is left out when it is the town of the stop
   CHECK(place_suffix("U Hermannplatz (Berlin)") == " (Berlin)" && place_suffix("Moa") == "" && place_suffix("") == "" && place_suffix("Frankfurt (Main) Hbf") == "");
   CHECK(without("U Rudow (Berlin)", " (Berlin)") == "U Rudow" && without("Potsdam (Mark)", " (Berlin)") == "Potsdam (Mark)" && without("X", "") == "X");
+  CHECK(calm("NEW YORK PENN STATION") == "New York Penn Station" && calm("JFK AIRPORT TERMINAL 4") == "JFK Airport Terminal 4" && calm("Zürich HB") == "Zürich HB");
+  CHECK(calm("BABYLON") == "BABYLON" && calm("Times Sq-42 St") == "Times Sq-42 St" && calm("") == "" && calm("W 42 ST/BROADWAY AVE") == "W 42 St/Broadway Ave");
   // politeness towards the services
   Choice far = v;
   far.in = 200;

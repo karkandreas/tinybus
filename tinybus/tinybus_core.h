@@ -347,6 +347,26 @@ inline std::string place_suffix(const std::string &name) {
   size_t at = name.rfind(" (");
   return at == std::string::npos || at == 0 || name.back() != ')' ? "" : name.substr(at);
 }
+// "NEW YORK PENN STATION" takes too much room. Long names in capitals only become "New York Penn Station".
+// Words without a vowel (JFK) and names with letters outside A-Z are left alone.
+inline std::string calm(std::string name) {
+  int capitals = 0;
+  for (unsigned char c : name) {
+    if (c >= 0x80 || (c >= 'a' && c <= 'z')) return name;
+    capitals += c >= 'A' && c <= 'Z';
+  }
+  if (capitals < 9) return name;
+  auto letter = [](char c) { return c >= 'A' && c <= 'Z'; };
+  for (size_t i = 0; i < name.size();) {
+    size_t e = i;
+    bool vowel = false;
+    for (; e < name.size() && (letter(name[e]) || name[e] == '\''); e++) vowel = vowel || std::string("AEIOUY").find(name[e]) != std::string::npos;
+    if (vowel || e - i == 2)
+      for (size_t k = i + 1; k < e; k++) if (letter(name[k])) name[k] += 32;
+    i = e + 1;
+  }
+  return name;
+}
 inline std::string without(const std::string &name, const std::string &suffix) {
   bool has = !suffix.empty() && name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
   return has ? name.substr(0, name.size() - suffix.size()) : name;
@@ -446,8 +466,8 @@ class StopTimesReader {
     a.line = clean(line.c_str(), 10);
     a.stop = r_.from_name.empty() ? clean(p["name"] | "", 60) : r_.from_name;
     std::string place = place_suffix(a.stop);
-    a.to = without(clean(to.c_str(), 60), place);
-    a.stop = without(a.stop, place);
+    a.to = calm(without(clean(to.c_str(), 60), place));
+    a.stop = calm(without(a.stop, place));
     out.push_back(a);
     if (out.size() >= want_) done_ = true;
   }
