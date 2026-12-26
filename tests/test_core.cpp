@@ -56,6 +56,27 @@ int main() {
   { StopTimesReader x(r, 1); CHECK(!x.feed(s.data(), s.size()) && x.ok() && x.out.size() == 1); }
   { Trip f = r; f.lines = {"200"}; StopTimesReader x(f); x.feed(s.data(), s.size()); CHECK(x.out.size() == 2); }
   { Trip f = r; f.towards = {"Zoo"}; StopTimesReader x(f); x.feed(s.data(), s.size()); CHECK(x.out.size() == 1); }
+  // The place goes along in case the stop id is no longer known
+  r.from_at = {52486853, 13424690};
+  CHECK(transitous_path(r, 10, now).find("&stopId=x&center=52.486853%2C13.424690&radius=20") != std::string::npos);
+  CHECK(transitous_path(r, 10, now).find("exactRadius") == std::string::npos);
+  CHECK(transitous_path(r, 10, now, true).find("stopId=") == std::string::npos && transitous_path(r, 10, now, true).find("Z&center=52.486853%2C13.424690&radius=20") != std::string::npos);
+  CHECK(degrees(-73985428) == "-73.985428");
+  CHECK(degrees(-5) == "-0.000005");
+  CHECK(degrees(0) == "0.000000");
+  {
+    Config a, b;
+    Trip q = r;
+    q.platform = "p:2";
+    q.platform_at = {40758896, -73985130};
+    a.trips.push_back(q);
+    CHECK(read_config(config_json(a), b) && b.trips.size() == 1);
+    CHECK(b.trips[0].from_at.lat == 52486853 && b.trips[0].from_at.lon == 13424690);
+    CHECK(b.trips[0].platform_at.lat == 40758896 && b.trips[0].platform_at.lon == -73985130);
+    CHECK(transitous_path(b.trips[0], 10, now).find("&stopId=p%3A2&center=40.758896%2C-73.985130&radius=3&exactRadius=true") != std::string::npos);
+    CHECK(read_config(R"({"source":1,"trips":[{"fromId":"x","fromAt":[91000000,1],"platformAt":"no"}]})", b));
+    CHECK(!b.trips[0].from_at.known() && !b.trips[0].platform_at.known());
+  }
   r.platform = "p:1";
   CHECK(transitous_path(r, 10, now) == "/api/v6/stoptimes?withAlerts=false" + std::string(STOPTIMES_FIELDS) + "&n=10&time=2026-12-26T12%3A00%3A00Z&stopId=p%3A1&radius=0&exactRadius=true");
 

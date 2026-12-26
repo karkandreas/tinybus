@@ -99,17 +99,19 @@ const setZone=tz=>{try{C.tz=zoneRules(tz)}catch(e){C.tz=zoneRules(Intl.DateTimeF
 const EH={'ET-Client-Name':'tinybus-diy'},TR='https://api.transitous.org/api/';
 const json=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(r.status);return r.json()};
 const byName=(a,b)=>a.localeCompare(b,LOCALES[LANG],{numeric:true});
+// Millionths of a degree. Stop ids can change when the timetables do, so the place is kept as well
+const place=p=>p&&isFinite(p.lat)&&isFinite(p.lon)?[Math.round(p.lat*1e6),Math.round(p.lon*1e6)]:[0,0],known=a=>!!a&&(a[0]!=0||a[1]!=0);
 const services=[{ // Entur
  async find(q){return(await json('https://api.entur.io/geocoder/v1/autocomplete?lang=no&layers=venue&size=6&text='+encodeURIComponent(q),{headers:EH})).features.map(f=>({id:f.properties.id,name:f.properties.name,label:f.properties.label,tz:'Europe/Oslo'}))},
  async stop(id){const s=(await json('https://api.entur.io/journey-planner/v3/graphql',{method:'POST',headers:{...EH,'Content-Type':'application/json'},body:JSON.stringify({query:`{stopPlace(id:"${id}"){quays{id publicCode lines{id publicCode} estimatedCalls(numberOfDepartures:20,timeRange:604800,numberOfDeparturesPerLineAndDestinationDisplay:1){destinationDisplay{frontText}}}}}`})})).data.stopPlace,lines=new Map;
   for(const q of s.quays)for(const x of q.lines)if(x.publicCode)lines.set(x.id,x.publicCode);
   return{platforms:s.quays.filter(q=>q.estimatedCalls.length).map(q=>({id:q.id,code:q.publicCode,to:[...new Set(q.estimatedCalls.map(c=>c.destinationDisplay.frontText))]})),lines:[...lines],towards:[]}}},
 { // Transitous
- async find(q){return(await json(TR+'v1/geocode?type=STOP&numResults=8&withFields=type,id,name,areas,country,tz&language='+LOCALES[LANG].replace('no','nb')+'&text='+encodeURIComponent(q))).filter(m=>m.type=='STOP').map(m=>{const a=(m.areas||[]).filter(x=>x.default||x.unique).map(x=>x.name).filter(x=>x!=m.name);return{id:m.id,name:m.name,label:[m.name,...new Set(a),m.country].filter(Boolean).join(', '),tz:m.tz}})},
- async stop(id){const d=await json(TR+'v6/stoptimes?withAlerts=false&withFields=name,stopId,tz,track,scheduledTrack,headsign,displayName,routeShortName,pickupDropoffType&withoutFields=tripFrom&n=120&stopId='+encodeURIComponent(id)),P=new Map,L=new Set,H=new Map;
+ async find(q){return(await json(TR+'v1/geocode?type=STOP&numResults=8&withFields=type,id,name,areas,country,tz,lat,lon&language='+LOCALES[LANG].replace('no','nb')+'&text='+encodeURIComponent(q))).filter(m=>m.type=='STOP').map(m=>{const a=(m.areas||[]).filter(x=>x.default||x.unique).map(x=>x.name).filter(x=>x!=m.name);return{id:m.id,name:m.name,label:[m.name,...new Set(a),m.country].filter(Boolean).join(', '),tz:m.tz,at:place(m)}})},
+ async stop(id,at){const by=known(at)?`&center=${at[0]/1e6}%2C${at[1]/1e6}&radius=20`:'',ask=x=>json(TR+'v6/stoptimes?withAlerts=false&withFields=name,stopId,tz,lat,lon,track,scheduledTrack,headsign,displayName,routeShortName,pickupDropoffType&withoutFields=tripFrom&n=120'+x+by),d=await ask('&stopId='+encodeURIComponent(id)).catch(e=>{if(by&&e.message=='404')return ask('');throw e}),P=new Map,L=new Set,H=new Map;
   for(const x of d.stopTimes){if(x.pickupDropoffType=='NOT_ALLOWED')continue;const to=x.headsign||x.tripTo?.name||'',line=x.displayName||x.routeShortName||'',p=x.place;
-   if(line)L.add(line);if(to)H.set(to,(H.get(to)||0)+1);if(p.stopId){const g=P.get(p.stopId)||{id:p.stopId,code:p.track||p.scheduledTrack||'',to:[]};if(to&&!g.to.includes(to))g.to.push(to);P.set(p.stopId,g)}}
-  return{tz:d.place?.tz,platforms:P.size>1?[...P.values()]:[],lines:[...L].map(x=>[x,x]),towards:P.size>1?[]:[...H].sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>x[0])}}}];
+   if(line)L.add(line);if(to)H.set(to,(H.get(to)||0)+1);if(p.stopId){const g=P.get(p.stopId)||{id:p.stopId,at:place(p),code:p.track||p.scheduledTrack||'',to:[]};if(to&&!g.to.includes(to))g.to.push(to);P.set(p.stopId,g)}}
+  return{tz:d.place?.tz,at:place(d.place),platforms:P.size>1?[...P.values()]:[],lines:[...L].map(x=>[x,x]),towards:P.size>1?[]:[...H].sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>x[0])}}}];
 
 function searchBox(value,placeholder,onpick,onclear){
  let timer,nr=0;const list=el('ul'),i=el('input',{type:'search',value:value||'',placeholder,autocomplete:'off'}),note=x=>list.replaceChildren(el('li',{},el('button',{disabled:true},x)));
@@ -125,19 +127,20 @@ function tripCard(r,nr){
  const toggle=(list,v,max)=>list.includes(v)?list.filter(x=>x!=v):list.length<max?[...list,v]:list;
  let turn=0;
  const load=async()=>{const mine=++turn;dir.replaceChildren();lin.replaceChildren();linBox.hidden=true;view();if(!r.fromId)return;
-  try{const s=await services[C.source].stop(r.fromId);if(mine!=turn)return;if(s.tz&&C.trips[0]==r)setZone(s.tz);
+  try{const s=await services[C.source].stop(r.fromId,r.fromAt);if(mine!=turn)return;if(!known(r.fromAt)&&known(s.at))r.fromAt=s.at;if(s.tz&&C.trips[0]==r)setZone(s.tz);
    if(!s.platforms.length&&!s.towards.length)dir.replaceChildren(el('span',{className:'soft'},t('nothing')));
-   else if(s.platforms.length){const o=s.platforms.map(p=>({id:p.id,name:t('towards')+p.to.slice(0,3).join(', ')+(p.code?' ('+p.code+')':'')}));
-    const d=()=>dir.replaceChildren(chip(t('all'),!r.platformId,()=>{r.platformId=r.platform='';d()}),...o.map(p=>chip(p.name,r.platformId==p.id,()=>{r.platformId=p.id;r.platform=p.name;d()})));d()}
+   else if(s.platforms.length){const o=s.platforms.map(p=>({id:p.id,at:p.at||[0,0],name:t('towards')+p.to.slice(0,3).join(', ')+(p.code?' ('+p.code+')':'')}));
+    const now=o.find(p=>p.id==r.platformId);if(now)r.platformAt=now.at;
+    const d=()=>dir.replaceChildren(chip(t('all'),!r.platformId,()=>{r.platformId=r.platform='';r.platformAt=[0,0];d()}),...o.map(p=>chip(p.name,r.platformId==p.id,()=>{r.platformId=p.id;r.platform=p.name;r.platformAt=p.at;d()})));d()}
    else{const d=()=>dir.replaceChildren(chip(t('all'),!r.towards.length,()=>{r.towards=[];d()}),...s.towards.map(x=>chip(x,r.towards.includes(x),()=>{r.towards=toggle(r.towards,x,8);d()})));d()}
    const L=s.lines.sort((a,b)=>byName(a[1],b[1])),dl=()=>lin.replaceChildren(chip(t('all'),!r.lines.length,()=>{r.lines=[];dl()}),...L.map(([id,n])=>chip(n,r.lines.includes(id),()=>{r.lines=toggle(r.lines,id,12);dl()})));dl();linBox.hidden=L.length<2;
   }catch(e){if(mine==turn)dir.replaceChildren(el('span',{className:'soft'},t('noDir')))}};
- const reset=()=>{r.platformId=r.platform='';r.lines=[];r.towards=[]};
+ const reset=()=>{r.platformId=r.platform='';r.platformAt=[0,0];r.lines=[];r.towards=[]};
  const walk=el('output',{style:'text-align:center;font-weight:700'}),step=d=>{r.walk=Math.min(60,Math.max(0,r.walk+d));walk.textContent=r.walk+' min'};step(0);
  const times=el('div',{hidden:r.showFrom==r.showTo&&r.days==127}),a=el('input',{type:'time',value:clock(r.showFrom),onchange:e=>r.showFrom=minutes(e.target.value)}),b=el('input',{type:'time',value:clock(r.showTo),onchange:e=>r.showTo=minutes(e.target.value)});
  const days=el('div',{className:'chips',style:'margin-top:12px'}),dd=()=>days.replaceChildren(...t('days').split(' ').map((x,i)=>chip(x,r.days>>i&1,()=>{r.days^=1<<i;dd()})));dd();
  times.append(el('div',{className:'row'},field(t('fromT'),a),field(t('toT'),b)),days,el('p',{className:'soft'},t('allDay')));
- const[fi,fl]=searchBox(r.from,t('search'),x=>{r.fromId=x.id;r.from=x.name;reset();if(C.trips[0]==r)setZone(x.tz);load()},()=>{r.fromId=r.from='';reset();load()});
+ const[fi,fl]=searchBox(r.from,t('search'),x=>{r.fromId=x.id;r.from=x.name;r.fromAt=x.at||[0,0];reset();if(C.trips[0]==r)setZone(x.tz);load()},()=>{r.fromId=r.from='';r.fromAt=[0,0];reset();load()});
  card.append(el('h2',{},t('trip')+' '+(nr+1)),field(t('from'),fi),fl);
  if(C.source==0){const[ti,tl]=searchBox(r.to,t('optional'),x=>{r.toId=x.id;r.to=x.name;view()},()=>{r.toId=r.to='';view()});card.append(field(t('to'),ti),tl,chBox)}
  card.append(dirBox,linBox,el('label',{},t('walk')),el('div',{className:'row'},el('button',{type:'button',className:'fit','aria-label':t('less'),onclick:()=>step(-1)},'−'),walk,el('button',{type:'button',className:'fit','aria-label':t('more'),onclick:()=>step(1)},'+')),
@@ -145,7 +148,7 @@ function tripCard(r,nr){
  if(C.trips.length>1)card.append(el('button',{type:'button',className:'bad',onclick:()=>{C.trips.splice(C.trips.indexOf(r),1);page()}},t('remove')));
  load();return card}
 
-const newTrip=()=>({fromId:'',from:'',toId:'',to:'',platformId:'',platform:'',towards:[],lines:[],walk:3,changes:false,showFrom:0,showTo:0,days:127});
+const newTrip=()=>({fromId:'',from:'',toId:'',to:'',platformId:'',platform:'',fromAt:[0,0],platformAt:[0,0],towards:[],lines:[],walk:3,changes:false,showFrom:0,showTo:0,days:127});
 function page(){
  document.documentElement.lang=LOCALES[LANG];$('save').textContent=t('save');if(!C.trips.length)C.trips.push(newTrip());
  const time=k=>el('input',{type:'time',value:clock(C[k]),onchange:e=>C[k]=minutes(e.target.value)}),light=(k,min)=>el('input',{type:'range',min,max:100,step:5,value:C[k],oninput:e=>C[k]=+e.target.value});

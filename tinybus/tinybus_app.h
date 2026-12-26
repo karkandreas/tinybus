@@ -497,10 +497,14 @@ class TinyBus final : public AsyncWebHandler {
     return ok && fits;
   }
   bool transitous(esp_http_client_handle_t c, const Trip &r, int count, time_t start, std::vector<Departure> &out, int &seen) {
-    std::string url = "https://api.transitous.org" + transitous_path(r, count, start);
+    const std::string &id = r.platform.empty() ? r.from_id : r.platform;
+    bool lost = std::find(lost_ids_.begin(), lost_ids_.end(), id) != lost_ids_.end();
+    std::string url = "https://api.transitous.org" + transitous_path(r, count, start, lost && stop_position(r).known());
     esp_http_client_set_url(c, url.c_str());
     StopTimesReader reader(r);
     bool ok = request(c, "", [&](const char *p, size_t n) { return reader.feed(p, n); }) && reader.ok();
+    // Ask by place alone from the next time on, so that a dead id isn't sent again and again
+    if (http_status_ == 404 && !lost && stop_position(r).known() && lost_ids_.size() < 16) lost_ids_.push_back(id);
     seen = reader.seen();
     out = std::move(reader.out);
     return ok;
@@ -618,6 +622,7 @@ class TinyBus final : public AsyncWebHandler {
       int status = http_status_;
       if (ok) wait = pause_ + esp_random() % 5;  // spread many devices a little
       else if (status == 429 || status == 403) wait = 1800;  // we are asked to stay away
+      else if (status == 404 && errors_ >= 3) wait = 1800;  // the stop is gone, asking often doesn't help
       else wait = errors_ < 3 ? 20 : errors_ < 6 ? 120 : 600;
     }
   }
@@ -634,6 +639,7 @@ class TinyBus final : public AsyncWebHandler {
 
   // Used by the fetch task only
   std::vector<Evening> evenings_;
+  std::vector<std::string> lost_ids_;  // unknown to the service, until the next restart
   time_t evening_fetched_{0};
   uint32_t evening_edition_{0};
   uint8_t evening_mask_{0};

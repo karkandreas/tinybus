@@ -17,10 +17,17 @@ static constexpr size_t MAX_TRIPS = 4;
 enum Source { ENTUR = 0, TRANSITOUS = 1 };  // Norway / everywhere else
 enum Mode { M_OTHER, M_BUS, M_TRAM, M_METRO, M_RAIL, M_BOAT };
 
+// A position in millionths of a degree. 0, 0 = not known
+struct Position {
+  int lat{0}, lon{0};
+  bool known() const { return lat != 0 || lon != 0; }
+};
+
 struct Trip {
   std::string from_id, from_name;
   std::string to_id, to_name;                // Entur only. Empty = all departures
   std::string platform, platform_name;       // one quay/platform, i.e. one direction
+  Position from_at, platform_at;             // Transitous: stop ids can change when the timetables do, the place rarely does
   std::vector<std::string> towards;          // Transitous: headsigns, used when the stop has no platform ids
   std::vector<std::string> lines;            // Entur: line ids. Transitous: line names. Empty = all
   int walk{3};                               // minutes on foot
@@ -98,6 +105,17 @@ inline std::string url_encode(const std::string &s) {
 }
 
 // ---------- settings ----------
+inline void write_position(const Position &p, JsonArray a) {
+  a.add(p.lat);
+  a.add(p.lon);
+}
+inline Position read_position(JsonVariant v) {
+  Position p;
+  p.lat = v[0] | 0;
+  p.lon = v[1] | 0;
+  if (p.lat < -90000000 || p.lat > 90000000 || p.lon < -180000000 || p.lon > 180000000) p = Position();
+  return p;
+}
 inline void write_config(const Config &o, JsonObject j) {
   j["source"] = o.source;
   j["language"] = o.language;
@@ -128,6 +146,8 @@ inline void write_config(const Config &o, JsonObject j) {
     x["to"] = r.to_name;
     x["platformId"] = r.platform;
     x["platform"] = r.platform_name;
+    write_position(r.from_at, x["fromAt"].to<JsonArray>());
+    write_position(r.platform_at, x["platformAt"].to<JsonArray>());
     JsonArray t = x["towards"].to<JsonArray>();
     for (auto &s : r.towards) t.add(s);
     JsonArray l = x["lines"].to<JsonArray>();
@@ -185,6 +205,8 @@ inline bool read_config(const std::string &text, Config &out) {
       r.to_name = clean(x["to"] | "", 60);
       r.changes = x["changes"] | false;
     } else {
+      r.from_at = read_position(x["fromAt"]);
+      r.platform_at = read_position(x["platformAt"]);
       for (JsonVariant v : x["towards"].as<JsonArray>()) {
         std::string s = clean(v | "", 80);
         if (!s.empty() && r.towards.size() < 8) r.towards.push_back(s);
@@ -374,11 +396,22 @@ inline std::string without(const std::string &name, const std::string &suffix) {
 // Only what StopTimesReader uses, so that the service doesn't send the rest. The objects around these fields come along by themselves.
 static constexpr const char *STOPTIMES_FIELDS =
     "&withFields=departure,scheduledDeparture,name,realTime,headsign,displayName,routeShortName,mode,cancelled,tripCancelled,pickupDropoffType&withoutFields=tripFrom";
-inline std::string transitous_path(const Trip &r, int count, time_t start) {
-  std::string s = "/api/v6/stoptimes?withAlerts=false" + std::string(STOPTIMES_FIELDS) + "&n=" + std::to_string(count) + "&time=" + url_encode(iso_utc(start)) + "&stopId=";
+inline std::string degrees(int millionths) {
+  char s[16];
+  unsigned v = millionths < 0 ? 0u - (unsigned) millionths : (unsigned) millionths;
+  snprintf(s, sizeof(s), "%s%u.%06u", millionths < 0 ? "-" : "", v / 1000000, v % 1000000);
+  return s;
+}
+// The service uses the place when it no longer knows the stop id
+inline std::string center(const Position &p) { return p.known() ? "&center=" + degrees(p.lat) + "%2C" + degrees(p.lon) : ""; }
+inline const Position &stop_position(const Trip &r) { return r.platform.empty() ? r.from_at : r.platform_at; }
+inline std::string transitous_path(const Trip &r, int count, time_t start, bool place_only = false) {
+  std::string s = "/api/v6/stoptimes?withAlerts=false" + std::string(STOPTIMES_FIELDS) + "&n=" + std::to_string(count) + "&time=" + url_encode(iso_utc(start));
+  // place_only: the whole feed has a new name, and then the service refuses the id even when the place is there
+  auto id = [&](const std::string &x) { return place_only ? std::string() : "&stopId=" + url_encode(x); };
   // One platform only, without the neighbours of the same name
-  if (!r.platform.empty()) return s + url_encode(r.platform) + "&radius=0&exactRadius=true";
-  return s + url_encode(r.from_id);
+  if (!r.platform.empty()) return s + id(r.platform) + center(r.platform_at) + (r.platform_at.known() ? "&radius=3" : "&radius=0") + "&exactRadius=true";
+  return s + id(r.from_id) + (r.from_at.known() ? center(r.from_at) + "&radius=20" : "");
 }
 // An answer can be far larger than the free memory, so it is read as a stream:
 // each object in "stopTimes" is cut out and parsed by itself.
