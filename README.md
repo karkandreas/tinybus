@@ -1,5 +1,7 @@
 # TinyBus
 
+<img src="docs/photos/new-york.jpg" width="32%" alt="TinyBus showing New York Penn Station, 5 minutes to leave"> <img src="docs/photos/zurich.jpg" width="32%" alt="TinyBus showing Zürich HB, go now"> <img src="docs/photos/berlin.jpg" width="32%" alt="TinyBus showing U Hermannplatz in Berlin">
+
 A 3D-printed city bus with a round screen. It shows how many minutes you have left before you must walk out the door to catch the real one.
 
 - Works on its own over wifi. No account, no API key, no Home Assistant.
