@@ -20,7 +20,7 @@ jobs:
           git clone -q --depth 1 -b v7.4.3 https://github.com/bblanchon/ArduinoJson /tmp/aj
           g++ -std=c++20 -I /tmp/aj/src -o /tmp/t tests/test_core.cpp && /tmp/t
           node tests/zones.mjs
-          python tools/pack_page.py && git diff --exit-code tinybus/tinybus_page.h
+          python tools/pack_page.py --check
       - name: Build
         run: |
           pip install esphome==2026.12.2
