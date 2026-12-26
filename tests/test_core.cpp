@@ -84,6 +84,9 @@ int main() {
   m.mark = "Sentrum";
   CHECK(entur_read_evening(R"({"data":{"quay":{"estimatedCalls":[{"aimedDepartureTime":"2026-12-26T22:00:00Z","destinationDisplay":{"frontText":"Moss Sentrum"}},{"aimedDepartureTime":"2026-12-26T23:30:00Z","destinationDisplay":{"frontText":"X"}}]}}})", m, parse_time("2026-12-27T04:00:00Z"), ev));
   CHECK(ev.last == parse_time("2026-12-26T23:30:00Z") && ev.marked.size() == 1);
+  // the town after the name is left out when it is the town of the stop
+  CHECK(place_suffix("U Hermannplatz (Berlin)") == " (Berlin)" && place_suffix("Moa") == "" && place_suffix("") == "" && place_suffix("Frankfurt (Main) Hbf") == "");
+  CHECK(without("U Rudow (Berlin)", " (Berlin)") == "U Rudow" && without("Potsdam (Mark)", " (Berlin)") == "Potsdam (Mark)" && without("X", "") == "X");
   // politeness towards the services
   Choice far = v;
   far.in = 200;

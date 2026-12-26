@@ -342,6 +342,15 @@ inline bool entur_read(const std::string &in, const Trip &r, std::vector<Departu
 }
 
 // ---------- Transitous (MOTIS 2 API, https://transitous.org/api/) ----------
+// Some regions put the town after every name: "U Hermannplatz (Berlin)". The town of your own stop is left out on the screen.
+inline std::string place_suffix(const std::string &name) {
+  size_t at = name.rfind(" (");
+  return at == std::string::npos || at == 0 || name.back() != ')' ? "" : name.substr(at);
+}
+inline std::string without(const std::string &name, const std::string &suffix) {
+  bool has = !suffix.empty() && name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
+  return has ? name.substr(0, name.size() - suffix.size()) : name;
+}
 inline std::string transitous_path(const Trip &r, int count, time_t start) {
   std::string s = "/api/v6/stoptimes?withAlerts=false&n=" + std::to_string(count) + "&time=" + url_encode(iso_utc(start)) + "&stopId=";
   // One platform only, without the neighbours of the same name
@@ -435,8 +444,10 @@ class StopTimesReader {
     if (!a.cancelled && strcmp(d["pickupDropoffType"] | "", "NOT_ALLOWED") == 0) return;
     a.mode = mode_from(d["mode"] | "");
     a.line = clean(line.c_str(), 10);
-    a.to = clean(to.c_str(), 60);
     a.stop = r_.from_name.empty() ? clean(p["name"] | "", 60) : r_.from_name;
+    std::string place = place_suffix(a.stop);
+    a.to = without(clean(to.c_str(), 60), place);
+    a.stop = without(a.stop, place);
     out.push_back(a);
     if (out.size() >= want_) done_ = true;
   }
