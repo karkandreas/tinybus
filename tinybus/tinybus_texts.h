@@ -1,0 +1,29 @@
+// All texts on the round screen. To add a language: add a row here, an entry in LANGUAGES
+// in web/page.html, and raise the limit for "language" in tinybus_core.h.
+#pragma once
+namespace tinybus {
+struct Strings {
+  const char *next[6];  // other, bus, tram, metro, rail, boat
+  const char *min_to_leave, *go_now, *then, *last_tonight, *last, *cancelled, *arrives, *at;
+  const char *none, *next_24h, *simulated, *test;
+  const char *join_wifi, *no_wifi, *network, *joining, *pick_stop, *settings, *on_phone;
+  const char *clock, *no_trips, *shown_now, *no_contact, *timetable, *retrying, *fetching;
+};
+inline constexpr Strings STRINGS[] = {
+    {{"Next departure", "Next bus", "Next tram", "Next metro", "Next train", "Next boat"},
+     "min to leave", "GO NOW", "then ", "last tonight", "last ", "cancelled", "arrives ", "at ",
+     "No departures", "in the next 24 hours", "SIMULATED", "TEST",
+     "Connect to wifi", "Can't find wifi", "Network: ", "Joining wifi", "Choose a stop", "Settings", "scan me",
+     "Getting the time", "No trips", "to show now", "No answer", "from the timetable", "Trying again", "Getting departures"},
+    {{"Neste avgang", "Neste buss", "Neste trikk", "Neste T-bane", "Neste tog", "Neste båt"},
+     "min til du må gå", "GÅ NÅ", "så ", "siste i kveld", "siste ", "innstilt", "fremme ", "kl. ",
+     "Ingen avganger", "det neste døgnet", "SIMULERT", "TEST",
+     "Koble til wifi", "Finner ikke wifi", "Nett: ", "Kobler til wifi", "Velg stopp", "Innstillinger", "på mobilen",
+     "Henter klokka", "Ingen reiser", "vises nå", "Får ikke svar", "fra rutetjenesten", "Prøver igjen", "Henter avganger"},
+    {{"Nächste Abfahrt", "Nächster Bus", "Nächste Tram", "Nächste U-Bahn", "Nächster Zug", "Nächstes Schiff"},
+     "Min. bis du losmusst", "LOS!", "dann ", "letzte heute", "letzte ", "fällt aus", "Ankunft ", "um ",
+     "Keine Abfahrten", "in den nächsten 24 Std.", "SIMULIERT", "TEST",
+     "Mit WLAN verbinden", "WLAN nicht gefunden", "Netz: ", "Verbinde mit WLAN", "Stopp wählen", "Einstellungen", "scannen",
+     "Hole die Uhrzeit", "Keine Fahrten", "gerade aktiv", "Keine Antwort", "vom Fahrplandienst", "Neuer Versuch", "Hole Abfahrten"},
+};
+}  // namespace tinybus

@@ -1,0 +1,122 @@
+# TinyBus: a 3D-printed bus with a round screen that tells you when to leave for the real one.
+# Works on its own over wifi. No Home Assistant, no account, no API key.
+#
+# Wiring:  screen VCC -> 3V3 (not 5V)   GND -> GND   SCL -> GPIO4   SDA -> GPIO5
+#          CS -> GPIO6   DC -> GPIO7   RST -> GPIO10
+#
+# Build:   pip install esphome && esphome run tinybus.yaml
+
+substitutions:
+  version: "1.0.0"
+  # Where the timetable services can reach the maker of this firmware. Transitous requires it.
+  # If you publish your own build, put your own project page here.
+  contact: "https://github.com/karkandreas/tinybus"
+
+esphome:
+  name: tinybus
+  friendly_name: TinyBus
+  name_add_mac_suffix: true
+  project:
+    name: tinybus.display
+    version: ${version}
+  includes:
+    - tinybus/tinybus_core.h
+    - tinybus/tinybus_texts.h
+    - tinybus/tinybus_screens.h
+    - tinybus/tinybus_page.h
+    - tinybus/tinybus_app.h
+  on_boot:
+    priority: 300  # before wifi (250)
+    then:
+      - lambda: |-
+          tinybus::app.start(id(screen), id(code), id(f_huge), id(f_large), id(f_small), id(f_tiny), "${version}", "${contact}");
+
+esp32:
+  variant: esp32c3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    advanced:
+      use_full_certificate_bundle: true
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+# Lets the web installer set up wifi over the USB cable
+improv_serial:
+
+wifi:
+  reboot_timeout: 0s
+  # Many C3 SuperMini boards get poor wifi at full power
+  output_power: 8.5dB
+  ap:
+    ssid: TinyBus
+    password: "00000000"  # replaced at start by a random code that is shown on the screen
+    ap_timeout: 60s
+
+captive_portal:
+
+ota:
+  - platform: web_server
+
+http_request:
+  verify_ssl: true
+
+json:
+
+time:
+  - platform: sntp
+    id: clock_source
+    timezone: Europe/Oslo  # only until a stop is chosen, then the time zone of the stop is used
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: tinybus::app.tick();
+
+qr_code:
+  - id: code
+    value: TinyBus
+
+font:
+  - file: fonts/Roboto-700.ttf
+    id: f_huge
+    size: 84
+    bpp: 4
+    glyphs: "0123456789"
+  - file: fonts/Roboto-700.ttf
+    id: f_large
+    size: 52
+    bpp: 4
+    glyphs: "0123456789: GOWNÅLS!"
+  - file: fonts/Roboto-500.ttf
+    id: f_small
+    size: 20
+    bpp: 4
+    glyphsets:
+      - GF_Latin_Core
+  - file: fonts/Roboto-500.ttf
+    id: f_tiny
+    size: 16
+    bpp: 4
+    glyphsets:
+      - GF_Latin_Core
+
+spi:
+  clk_pin: GPIO4
+  mosi_pin: GPIO5
+
+display:
+  - platform: mipi_spi
+    id: screen
+    model: GC9A01A
+    cs_pin: GPIO6
+    dc_pin: GPIO7
+    reset_pin: GPIO10
+    invert_colors: true
+    color_order: bgr
+    data_rate: 40MHz
+    buffer_size: 25%
+    update_interval: never
+    lambda: tinybus::app.draw_screen(it);

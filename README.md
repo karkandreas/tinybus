@@ -1,0 +1,101 @@
+# TinyBus
+
+A 3D-printed city bus with a round screen. It shows how many minutes you have left before you must walk out the door to catch the real one.
+
+- Works on its own over wifi. No account, no API key, no Home Assistant.
+- Real-time departures where the operator shares them.
+- Norway through [Entur](https://developer.entur.org/), other countries through [Transitous](https://transitous.org/).
+- Bus, tram, metro, train and boat. Screen texts in English, Norwegian and German.
+- Set up from your phone. The settings page lives inside the bus.
+
+## Does it cover my stop?
+
+Look up your stop on [transitous.org](https://transitous.org/) before you order parts. If departures show up there, they should show up on the bus. In Norway all public transport is covered by Entur.
+
+## Parts
+
+| Part | Note |
+|---|---|
+| ESP32-C3 SuperMini | About 18 x 22.5 mm, USB-C, 4 MB flash |
+| GC9A01 round screen, 1.28", 240 x 240, SPI, 7 pins | Blue board, round part 38 mm. Measure yours first |
+| 7 thin wires, about 10 cm | Soldered to the ESP32, female plugs towards the screen |
+| USB-C cable | Must carry data the first time |
+| PLA, about 95 g | Blue, grey and yellow |
+
+## Install
+
+Do this before you solder, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
+
+**From the browser:** open the project's install page in Chrome or Edge on a computer, connect the board, press Install.
+
+**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick `tinybus.factory.bin`.
+
+**From source:** `pip install esphome`, then `esphome run tinybus.yaml`.
+
+When it is done, unplug the board and plug it in again without BOOT. After about a minute, the wifi network `TinyBus` shows up on your phone.
+
+## Wiring
+
+| Screen | ESP32-C3 |
+|---|---|
+| VCC | 3V3 (**not** 5V) |
+| GND | GND |
+| SCL | GPIO4 |
+| SDA | GPIO5 |
+| DC | GPIO7 |
+| CS | GPIO6 |
+| RST | GPIO10 |
+
+## Set up
+
+1. The screen shows a code for the bus's own network, `TinyBus`. Scan it with your phone. The password is random for every bus and is also shown as text.
+2. A page opens. Choose your home wifi (2.4 GHz) and type the password.
+3. Put your phone back on the home wifi and scan the new code.
+4. Choose country, stop, direction, lines and how many minutes you need to walk. Save.
+
+To find the settings again, unplug the bus and plug it back in. The code is shown for 15 seconds.
+
+## On the screen
+
+| You see | It means |
+|---|---|
+| Big number | Minutes until you must leave. The walk is already taken off |
+| Green, yellow, red ring | 10 or more, 4 to 9, under 4 minutes |
+| Green time | Live from the vehicle. Grey is the timetable |
+| Orange `+3` | Three minutes late |
+| Yellow line at the bottom | An earlier bus leaves from your second stop, and you can catch it |
+| Orange ring | A demo of another time. The departures are for that time, not for now |
+
+If the next departure is more than 90 minutes away, only its time is shown.
+
+## Limits
+
+- "From A to B" trips, changes and "last bus tonight" work with Entur only.
+- Letters outside the Latin alphabet are not in the font. Greek, Cyrillic, Arabic and Asian names can't be shown.
+- Time zones are worked out by your phone when you choose a stop. Zones without fixed yearly rules need a new save when the clocks change.
+- The settings page has no password. Anyone on your wifi can change the stops or upload firmware. Other web sites are blocked from doing it. Don't open it to the internet.
+
+## Be kind to the timetable services
+
+Both services are free. The firmware asks every 30 to 60 seconds when a departure is close and far less often otherwise, and it backs off when told to. Please keep it that way.
+
+**If you publish a changed version,** set `contact` in `tinybus.yaml` to your own project page. Transitous requires open source, no commercial use, a User-Agent with contact details and a visible link to its [sources](https://transitous.org/sources/). Read its [usage policy](https://transitous.org/api/), and talk to them before you ship something with many users.
+
+## Development
+
+```
+tinybus.yaml            hardware and ESPHome set-up
+tinybus/tinybus_core.h  settings, requests, parsing, choice of departure (no hardware)
+tinybus/tinybus_screens.h, tinybus_texts.h   the pictures and the languages
+tinybus/tinybus_app.h   wifi, storage, fetching, web server
+web/page.html           settings page. Run tools/pack_page.py after changes
+tests/                  test_core.cpp, zones.mjs, preview.py (draws every screen as PNG)
+```
+
+Written with help from Claude, an AI model by Anthropic.
+
+## License
+
+The firmware is under the GNU General Public License v3 (see `LICENSE`), since it is built on [ESPHome](https://github.com/esphome/esphome). It also uses [ArduinoJson](https://arduinojson.org/) (MIT), [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) (MIT) and Roboto (SIL Open Font License, see `fonts/OFL.txt`). The 3D model has its own license, stated where it is published.
+
+Departures: Entur (NLOD), Transitous and its [data sources](https://transitous.org/sources/), OpenStreetMap contributors.

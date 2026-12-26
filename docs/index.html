@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Install TinyBus</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>:root{color-scheme:light dark}body{font:18px/1.55 system-ui,sans-serif;max-width:620px;margin:auto;padding:40px 20px}h1{font-size:34px;margin:0 0 8px}li{margin:8px 0}button{font:inherit;font-weight:600;padding:12px 22px;border:0;border-radius:10px;background:#0067b1;color:#fff;cursor:pointer}</style></head>
+<body><h1>Install TinyBus</h1><p>Puts the firmware on an ESP32-C3 SuperMini straight from the browser.</p>
+<ol><li>Use Chrome or Edge on a computer. Safari, Firefox and phones can't do this.</li><li>Hold down BOOT on the board while you plug it in, with a USB-C cable that carries data. Let go after two seconds. A new, empty board keeps restarting, and BOOT stops that.</li><li>Press Install and choose “USB JTAG/serial debug unit”.</li></ol>
+<esp-web-install-button manifest="manifest.json"><button slot="activate">Install</button><p slot="unsupported"><b>This browser can't install firmware. Use Chrome or Edge on a computer.</b></p><p slot="not-allowed"><b>Open this page over https.</b></p></esp-web-install-button>
+<p>The installer offers to set up wifi right away. You can also skip that, and scan the code on the round screen.</p>
+<p>Already running TinyBus? Use <a href="firmware/tinybus.ota.bin">this file</a> on the settings page of the bus, under “Wifi and updates”.</p></body></html>

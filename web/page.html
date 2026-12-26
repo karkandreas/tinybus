@@ -1,0 +1,183 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TinyBus</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--text:#14202b;--soft:#5c6b78;--edge:#d5dde4;--main:#0067b1;--onmain:#fff;--quiet:#e3effa;--bad:#c8372d}
+@media(prefers-color-scheme:dark){:root{--bg:#0d141a;--card:#17212a;--text:#eaf0f5;--soft:#93a3b1;--edge:#2c3a46;--main:#4aa8ee;--onmain:#06131d;--quiet:#1c3344;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.45 system-ui,sans-serif;padding:0 16px 110px}
+main,header{max-width:520px;margin:auto}header{padding:22px 0 14px}h1{font-size:26px;margin:0}h2{font-size:19px;margin:0 0 12px}
+.soft{color:var(--soft);font-size:15px}a{color:var(--main)}
+.card{background:var(--card);border-radius:16px;padding:18px;margin:0 0 14px}
+label{display:block;font-weight:600;margin:16px 0 6px}
+input,select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:11px 12px;min-height:46px}
+input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--main)}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--main);margin:0}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 16px;min-height:46px;background:var(--quiet);color:var(--text);cursor:pointer}
+.main{background:var(--main);color:var(--onmain);width:100%}.bad{background:none;color:var(--bad);padding:8px 0}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.row>.fit{flex:none}
+.check{display:flex;gap:12px;align-items:center;font-weight:500;margin:16px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 14px;min-height:42px;border:1px solid var(--edge);background:none;text-align:left}
+.chips button[aria-pressed=true]{background:var(--main);color:var(--onmain);border-color:var(--main)}
+ul{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--edge);border-radius:10px;overflow:hidden}ul:empty{display:none}
+li button{width:100%;border-radius:0;background:none;text-align:left;border-bottom:1px solid var(--edge);font-weight:500}li:last-child button{border:0}
+#bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--edge);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+#bar button{max-width:520px;margin:auto;display:block}#msg{max-width:520px;margin:0 auto 8px;font-size:15px}#msg:empty{display:none}
+[hidden]{display:none!important}summary{cursor:pointer;font-weight:600;padding:4px 0}
+</style></head><body><header><h1>TinyBus</h1><div class="soft" id="state">…</div></header><main id="main"></main>
+<div id="bar" hidden><div id="msg" role="status"></div><button class="main" id="save"></button></div>
+<script>
+'use strict';
+const LANGUAGES=['English','Norsk','Deutsch'],LOCALES=['en','no','de'];
+const TEXTS={
+ joinTitle:['Connect the bus to wifi','Koble bussen til wifi','Bus mit dem WLAN verbinden'],
+ pickNet:['Choose a network','Velg nettverk','Netzwerk wählen'],netName:['Network name','Navn på nettverket','Name des Netzwerks'],password:['Password','Passord','Passwort'],showPw:['Show password','Vis passordet','Passwort anzeigen'],
+ connect:['Connect','Koble til','Verbinden'],needNet:['Choose or type a network.','Velg eller skriv et nettverk.','Bitte ein Netzwerk wählen oder eingeben.'],open:[' (open)',' (åpent)',' (offen)'],
+ only24:['The bus uses 2.4 GHz wifi.','Bussen bruker 2,4 GHz-nett.','Der Bus nutzt 2,4-GHz-WLAN.'],
+ noLuck:['Could not connect to “{}”. Check the password and try again.','Fikk ikke kontakt med «{}». Sjekk passordet og prøv igjen.','Keine Verbindung zu „{}“. Bitte Passwort prüfen und erneut versuchen.'],
+ look:['Look at the bus now','Se på bussen nå','Jetzt auf den Bus schauen'],
+ look1:['It is connecting to “{}”. When that works, a new code appears on its screen, and you can choose your stop.','Den kobler til «{}». Går det bra, kommer det en ny kode på skjermen, så du kan velge stopp.','Er verbindet sich mit „{}“. Danach zeigt er einen neuen Code, mit dem du deine Haltestelle wählst.'],
+ look2:['Connect your phone to your home wifi again before you scan the new code. If the first code comes back after a couple of minutes, the password was probably wrong.','Koble mobilen til hjemmenettet igjen før du skanner den nye koden. Kommer den første koden tilbake etter et par minutter, var passordet trolig feil.','Verbinde dein Handy wieder mit dem Heimnetz, bevor du den neuen Code scannst. Erscheint nach ein paar Minuten wieder der erste Code, war das Passwort wahrscheinlich falsch.'],
+ apFail:['Could not save. Is your phone still on the “TinyBus” network?','Fikk ikke lagret. Er mobilen fortsatt koblet til «TinyBus»?','Nicht gespeichert. Ist dein Handy noch mit „TinyBus“ verbunden?'],
+ where:['Where is your stop?','Hvor er stoppet ditt?','Wo ist deine Haltestelle?'],norway:['Norway','Norge','Norwegen'],elsewhere:['Another country','Et annet land','Anderes Land'],
+ elseNote:['Covers the places where open timetables exist. Search for your stop to find out.','Dekker steder der rutene er åpne data. Søk etter stoppet ditt for å se om det er med.','Deckt Orte mit offenen Fahrplandaten ab. Such einfach nach deiner Haltestelle.'],
+ change:['The stops below are removed when you change this. Continue?','Stoppene under fjernes når du endrer dette. Fortsette?','Die Haltestellen unten werden dabei entfernt. Fortfahren?'],
+ language:['Language on the screen','Språk på skjermen','Sprache auf dem Display'],clock12:['12-hour clock','12-timers klokke','12-Stunden-Uhr'],
+ trip:['Stop','Reise','Fahrt'],from:['From','Fra','Von'],to:['To','Til','Nach'],optional:['Optional','Valgfritt','Optional'],search:['Search for a stop','Søk etter holdeplass','Haltestelle suchen'],
+ none:['No stops found','Fant ingen stopp','Keine Haltestelle gefunden'],noSearch:['Can’t search. Is your phone online?','Får ikke søkt. Har mobilen internett?','Suche nicht möglich. Ist dein Handy online?'],
+ direction:['Direction','Retning','Richtung'],all:['All','Alle','Alle'],towards:['Towards ','Mot ','Richtung '],lines:['Lines','Linjer','Linien'],nothing:['No departures right now, so directions and lines can’t be listed. It works without them.','Ingen avganger nå, så retninger og linjer kan ikke vises. Det virker uten.','Gerade keine Abfahrten, daher keine Richtungen und Linien. Es geht auch ohne.'],
+ noDir:['Can’t get the directions. Is your phone online?','Får ikke hentet retninger. Har mobilen internett?','Richtungen nicht verfügbar. Ist dein Handy online?'],
+ walk:['How long do you need to get to the stop?','Hvor lang tid bruker du til stoppet?','Wie lange brauchst du bis zur Haltestelle?'],less:['One minute less','Ett minutt mindre','Eine Minute weniger'],more:['One minute more','Ett minutt mer','Eine Minute mehr'],
+ changes:['Also show trips with changes','Vis også reiser med bytte','Auch Fahrten mit Umstieg zeigen'],times:['Only show at certain times','Vis bare til bestemte tider','Nur zu bestimmten Zeiten zeigen'],fromT:['From','Fra kl.','Von'],toT:['To','Til kl.','Bis'],allDay:['Equal times mean all day.','Like klokkeslett betyr hele døgnet.','Gleiche Zeiten bedeuten ganztägig.'],
+ remove:['Remove this stop','Fjern reisen','Fahrt entfernen'],add:['Add another stop','Legg til en reise','Weitere Fahrt hinzufügen'],days:['Mo Tu We Th Fr Sa Su','Ma Ti On To Fr Lø Sø','Mo Di Mi Do Fr Sa So'],
+ screen:['Screen','Skjerm','Display'],greeting:['Greeting at power-up','Hilsen ved oppstart','Gruß beim Start'],greetEx:['For example: Hello, Alex!','For eksempel: God jul, Ola!','Zum Beispiel: Hallo, Alex!'],day:['Brightness by day','Lysstyrke om dagen','Helligkeit am Tag'],nightL:['Brightness at night','Lysstyrke om natten','Helligkeit in der Nacht'],nightF:['Night from','Natt fra','Nacht von'],nightT:['Night to','Natt til','Nacht bis'],
+ list:['List of departures','Liste over avganger','Liste der Abfahrten'],listNote:['The screen shows the next departure, and now and then a list of the following ones. The list never appears when you must leave soon.','Skjermen viser neste avgang, og innimellom en liste over de neste. Listen kommer ikke når du snart må gå.','Das Display zeigt die nächste Abfahrt und ab und zu eine Liste der folgenden. Die Liste erscheint nie, wenn du bald losmusst.'],
+ evening:['At set times','I tidsrommet','Zu festen Zeiten'],always:['All day','Hele døgnet','Ganztägig'],never:['Never','Aldri','Nie'],
+ mark:['Highlight departures towards','Framhev avganger mot','Abfahrten hervorheben Richtung'],markEx:['Optional, a word from the sign on the bus','Valgfritt, et ord som står foran på bussen','Optional, ein Wort vom Schild am Bus'],markNote:['For stops where only some departures go all the way to where you want. Enter a word from the destination sign, and those departures turn green in the list. Leave it empty if every departure works for you.','For stopp der bare noen av avgangene går helt dit du skal. Skriv et ord fra skiltet foran på bussen, så blir de avgangene grønne i listen. La det stå tomt hvis alle avgangene passer.','Für Haltestellen, an denen nur manche Abfahrten bis zu deinem Ziel fahren. Gib ein Wort vom Zielschild ein, dann erscheinen diese Abfahrten in der Liste grün. Leer lassen, wenn alle Abfahrten passen.'],markAs:['Show them as','Vis dem som','Anzeigen als'],markAsEx:['For example: City','For eksempel: Sentrum','Zum Beispiel: Zentrum'],
+ preview:['Demo: see another time','Demo: se et annet tidspunkt','Demo: eine andere Zeit ansehen'],previewNote:['Just to see how the screen looks at another time, for example during rush hour. It shows the real departures for the time you choose, marked TEST, and goes back by itself after three minutes. No settings are changed.','Bare for å se hvordan skjermen ser ut på et annet tidspunkt, for eksempel i rushet. Den viser ekte avganger for tidspunktet du velger, merket med TEST, og går tilbake av seg selv etter tre minutter. Ingen innstillinger endres.','Nur um zu sehen, wie das Display zu einer anderen Zeit aussieht, zum Beispiel im Berufsverkehr. Es zeigt die echten Abfahrten für die gewählte Zeit, mit TEST markiert, und wechselt nach drei Minuten von selbst zurück. Es werden keine Einstellungen geändert.'],show:['Show demo on the screen','Vis demo på skjermen','Demo auf dem Display zeigen'],range:['Choose a time within the next 14 days.','Velg et tidspunkt de neste 14 dagene.','Bitte eine Zeit in den nächsten 14 Tagen wählen.'],shown:['The screen shows this for three minutes. Save first if you changed something.','Skjermen viser dette i tre minutter. Lagre først hvis du har endret noe.','Das Display zeigt das drei Minuten lang. Änderungen bitte vorher speichern.'],
+ system:['Wifi and updates','Wifi og oppdatering','WLAN und Updates'],sys:['Connected to “{}”. Address {}. Version {}.','Koblet til «{}». Adressen er {}. Versjon {}.','Verbunden mit „{}“. Adresse {}. Version {}.'],
+ fWifi:['Forget wifi','Glem wifi','WLAN vergessen'],fWifiQ:['The bus forgets the wifi and shows the first code again. Your stops are kept. Continue?','Bussen glemmer wifi og viser oppstartskoden igjen. Reisene blir liggende. Fortsette?','Der Bus vergisst das WLAN und zeigt wieder den ersten Code. Die Haltestellen bleiben. Fortfahren?'],
+ fAll:['Delete everything','Slett alt','Alles löschen'],fAllQ:['Wifi, stops and greeting are deleted. Continue?','Wifi, reiser og hilsen slettes. Fortsette?','WLAN, Haltestellen und Gruß werden gelöscht. Fortfahren?'],gone:['Done. The bus is restarting.','Ferdig. Bussen starter på nytt.','Fertig. Der Bus startet neu.'],
+ fw:['New version (.ota.bin)','Ny versjon (.ota.bin)','Neue Version (.ota.bin)'],fwQ:['Install {}? Keep the power on until it is done.','Installere {}? Ikke ta ut strømmen underveis.','{} installieren? Währenddessen nicht vom Strom trennen.'],fwRun:['Installing, please wait …','Installerer, vent …','Installiere, bitte warten …'],fwBad:['The update failed. The old version is kept.','Oppdateringen feilet. Den gamle versjonen er beholdt.','Update fehlgeschlagen. Die alte Version bleibt.'],
+ save:['Save','Lagre','Speichern'],saved:['Saved. The screen is updating.','Lagret. Skjermen oppdateres nå.','Gespeichert. Das Display wird aktualisiert.'],notSaved:['Could not save. Try again.','Fikk ikke lagret. Prøv igjen.','Nicht gespeichert. Bitte erneut versuchen.'],pick:['Choose a stop from the list under “From” first.','Velg et stopp fra listen under «Fra» først.','Bitte zuerst unter „Von“ eine Haltestelle aus der Liste wählen.'],same:['“From” and “To” can’t be the same stop.','«Fra» og «Til» kan ikke være samme stopp.','„Von“ und „Nach“ dürfen nicht gleich sein.'],
+ ready:['Ready','Klar','Bereit'],lost:['No contact with the bus','Får ikke kontakt med bussen','Keine Verbindung zum Bus'],data:['Departures from ','Avganger fra ','Abfahrten von '],sources:['data sources','datakilder','Datenquellen'],about:['About TinyBus','Om TinyBus','Über TinyBus']};
+let LANG=Math.max(0,LOCALES.indexOf((navigator.language||'en').slice(0,2).replace(/n[bn]/,'no')));
+const t=(k,...v)=>TEXTS[k][LANG].replace(/\{\}/g,()=>v.shift());
+const el=(tag,p={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(p)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k in e&&k!='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e};
+const $=id=>document.getElementById(id),main=$('main'),state=$('state'),bar=$('bar'),msg=$('msg');
+let C,S;
+const api=async(u,b)=>{const r=await fetch('/api/'+u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()};
+const clock=n=>String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),minutes=s=>{const[a,b]=(s||'0:0').split(':');return a*60+ +b};
+const field=(name,e)=>{e.style.marginTop='6px';if(e.type!='checkbox')e.style.fontWeight='400';return el('label',{},name,e)};
+const chip=(text,on,click)=>el('button',{type:'button','aria-pressed':String(!!on),onclick:click},text);
+const choice=(box,options,get,set)=>{const d=()=>box.replaceChildren(...options.map(([v,n])=>chip(n,get()==v,()=>{set(v);d()})));d();return box};
+
+// ---- time zone: finds the yearly rules for a place, since the bus itself has no list of time zones ----
+//zone
+function zoneRules(tz){
+ const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+ const off=ms=>{const p={};for(const x of f.formatToParts(ms))p[x.type]=+x.value;return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-ms)/6e4)};
+ const Y=new Date().getUTCFullYear(),D=864e5,years=[];
+ for(let y=Y;y<Y+5;y++){const ch=[];let a=Date.UTC(y,0,1),o=off(a);
+  for(let d=a+D;d<=Date.UTC(y+1,0,1);d+=D){const n=off(d);if(n!=o){let lo=d-D,hi=d;while(hi-lo>6e4){const m=Math.floor((lo+hi)/12e4)*6e4;if(off(m)==o)lo=m;else hi=m}ch.push({at:hi,before:o,after:n});o=n}}
+  years.push(ch)}
+ const now=off(Date.now()),fixed={std:now,dst:now,start:[3,5,0,7200],end:[10,5,0,10800]};
+ if(!years.every(c=>c.length==2))return fixed;
+ const up=years.map(c=>c.find(x=>x.after>x.before)),down=years.map(c=>c.find(x=>x.after<x.before));
+ if(!up.every(Boolean)||!down.every(Boolean)||new Set(up.map(x=>x.before+'/'+x.after)).size>1)return fixed;
+ const rule=list=>{for(const shift of[0,1,-1,2,-2]){const c=list.map(x=>{const l=x.at+x.before*6e4,day=Math.floor(l/D)*D+shift*D,d=new Date(day),last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+   return{m:d.getUTCMonth()+1,w:Math.ceil(d.getUTCDate()/7),end:d.getUTCDate()+7>last,wd:d.getUTCDay(),s:(l-day)/1e3}});
+   const a=c[0];if(!c.every(x=>x.m==a.m&&x.wd==a.wd&&x.s==a.s))continue;
+   if(c.every(x=>x.end))return[a.m,5,a.wd,a.s];if(c.every(x=>x.w==a.w))return[a.m,a.w,a.wd,a.s]}return null};
+ const start=rule(up),end=rule(down);
+ return start&&end?{std:up[0].before,dst:up[0].after,start,end}:fixed}
+//end
+const setZone=tz=>{try{C.tz=zoneRules(tz)}catch(e){C.tz=zoneRules(Intl.DateTimeFormat().resolvedOptions().timeZone)}};
+
+// ---- timetable services, asked by the phone ----
+const EH={'ET-Client-Name':'tinybus-diy'},TR='https://api.transitous.org/api/';
+const json=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error(r.status);return r.json()};
+const byName=(a,b)=>a.localeCompare(b,LOCALES[LANG],{numeric:true});
+const services=[{ // Entur
+ async find(q){return(await json('https://api.entur.io/geocoder/v1/autocomplete?lang=no&layers=venue&size=6&text='+encodeURIComponent(q),{headers:EH})).features.map(f=>({id:f.properties.id,name:f.properties.name,label:f.properties.label,tz:'Europe/Oslo'}))},
+ async stop(id){const s=(await json('https://api.entur.io/journey-planner/v3/graphql',{method:'POST',headers:{...EH,'Content-Type':'application/json'},body:JSON.stringify({query:`{stopPlace(id:"${id}"){quays{id publicCode lines{id publicCode} estimatedCalls(numberOfDepartures:20,timeRange:604800,numberOfDeparturesPerLineAndDestinationDisplay:1){destinationDisplay{frontText}}}}}`})})).data.stopPlace,lines=new Map;
+  for(const q of s.quays)for(const x of q.lines)if(x.publicCode)lines.set(x.id,x.publicCode);
+  return{platforms:s.quays.filter(q=>q.estimatedCalls.length).map(q=>({id:q.id,code:q.publicCode,to:[...new Set(q.estimatedCalls.map(c=>c.destinationDisplay.frontText))]})),lines:[...lines],towards:[]}}},
+{ // Transitous
+ async find(q){return(await json(TR+'v1/geocode?type=STOP&numResults=8&language='+LOCALES[LANG].replace('no','nb')+'&text='+encodeURIComponent(q))).filter(m=>m.type=='STOP').map(m=>{const a=(m.areas||[]).filter(x=>x.default||x.unique).map(x=>x.name).filter(x=>x!=m.name);return{id:m.id,name:m.name,label:[m.name,...new Set(a),m.country].filter(Boolean).join(', '),tz:m.tz}})},
+ async stop(id){const d=await json(TR+'v6/stoptimes?withAlerts=false&n=120&stopId='+encodeURIComponent(id)),P=new Map,L=new Set,H=new Map;
+  for(const x of d.stopTimes){if(x.pickupDropoffType=='NOT_ALLOWED')continue;const to=x.headsign||x.tripTo?.name||'',line=x.displayName||x.routeShortName||'',p=x.place;
+   if(line)L.add(line);if(to)H.set(to,(H.get(to)||0)+1);if(p.stopId){const g=P.get(p.stopId)||{id:p.stopId,code:p.track||p.scheduledTrack||'',to:[]};if(to&&!g.to.includes(to))g.to.push(to);P.set(p.stopId,g)}}
+  return{tz:d.place?.tz,platforms:P.size>1?[...P.values()]:[],lines:[...L].map(x=>[x,x]),towards:P.size>1?[]:[...H].sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>x[0])}}}];
+
+function searchBox(value,placeholder,onpick,onclear){
+ let timer,nr=0;const list=el('ul'),i=el('input',{type:'search',value:value||'',placeholder,autocomplete:'off'}),note=x=>list.replaceChildren(el('li',{},el('button',{disabled:true},x)));
+ i.addEventListener('input',()=>{clearTimeout(timer);const q=i.value.trim();if(!q){list.replaceChildren();nr++;return onclear()}if(q.length<2)return;
+  timer=setTimeout(async()=>{const mine=++nr;try{const f=await services[C.source].find(q);if(mine!=nr)return;
+   if(!f.length)return note(t('none'));list.replaceChildren(...f.map(x=>el('li',{},el('button',{type:'button',onclick:()=>{nr++;i.value=x.name;list.replaceChildren();onpick(x)}},x.label))))}catch(e){if(mine==nr)note(t('noSearch'))}},400)});
+ return[i,list]}
+
+function tripCard(r,nr){
+ const card=el('section',{className:'card'}),dir=el('div',{className:'chips'}),lin=el('div',{className:'chips'}),dirBox=el('div',{},el('label',{},t('direction')),dir),linBox=el('div',{},el('label',{},t('lines')),lin);
+ const chBox=el('label',{className:'check'},el('input',{type:'checkbox',checked:r.changes,onchange:e=>r.changes=e.target.checked}),t('changes'));
+ const view=()=>{chBox.hidden=!r.toId;dirBox.hidden=!r.fromId||!!r.toId};
+ const toggle=(list,v,max)=>list.includes(v)?list.filter(x=>x!=v):list.length<max?[...list,v]:list;
+ let turn=0;
+ const load=async()=>{const mine=++turn;dir.replaceChildren();lin.replaceChildren();linBox.hidden=true;view();if(!r.fromId)return;
+  try{const s=await services[C.source].stop(r.fromId);if(mine!=turn)return;if(s.tz&&C.trips[0]==r)setZone(s.tz);
+   if(!s.platforms.length&&!s.towards.length)dir.replaceChildren(el('span',{className:'soft'},t('nothing')));
+   else if(s.platforms.length){const o=s.platforms.map(p=>({id:p.id,name:t('towards')+p.to.slice(0,3).join(', ')+(p.code?' ('+p.code+')':'')}));
+    const d=()=>dir.replaceChildren(chip(t('all'),!r.platformId,()=>{r.platformId=r.platform='';d()}),...o.map(p=>chip(p.name,r.platformId==p.id,()=>{r.platformId=p.id;r.platform=p.name;d()})));d()}
+   else{const d=()=>dir.replaceChildren(chip(t('all'),!r.towards.length,()=>{r.towards=[];d()}),...s.towards.map(x=>chip(x,r.towards.includes(x),()=>{r.towards=toggle(r.towards,x,8);d()})));d()}
+   const L=s.lines.sort((a,b)=>byName(a[1],b[1])),dl=()=>lin.replaceChildren(chip(t('all'),!r.lines.length,()=>{r.lines=[];dl()}),...L.map(([id,n])=>chip(n,r.lines.includes(id),()=>{r.lines=toggle(r.lines,id,12);dl()})));dl();linBox.hidden=L.length<2;
+  }catch(e){if(mine==turn)dir.replaceChildren(el('span',{className:'soft'},t('noDir')))}};
+ const reset=()=>{r.platformId=r.platform='';r.lines=[];r.towards=[]};
+ const walk=el('output',{style:'text-align:center;font-weight:700'}),step=d=>{r.walk=Math.min(60,Math.max(0,r.walk+d));walk.textContent=r.walk+' min'};step(0);
+ const times=el('div',{hidden:r.showFrom==r.showTo&&r.days==127}),a=el('input',{type:'time',value:clock(r.showFrom),onchange:e=>r.showFrom=minutes(e.target.value)}),b=el('input',{type:'time',value:clock(r.showTo),onchange:e=>r.showTo=minutes(e.target.value)});
+ const days=el('div',{className:'chips',style:'margin-top:12px'}),dd=()=>days.replaceChildren(...t('days').split(' ').map((x,i)=>chip(x,r.days>>i&1,()=>{r.days^=1<<i;dd()})));dd();
+ times.append(el('div',{className:'row'},field(t('fromT'),a),field(t('toT'),b)),days,el('p',{className:'soft'},t('allDay')));
+ const[fi,fl]=searchBox(r.from,t('search'),x=>{r.fromId=x.id;r.from=x.name;reset();if(C.trips[0]==r)setZone(x.tz);load()},()=>{r.fromId=r.from='';reset();load()});
+ card.append(el('h2',{},t('trip')+' '+(nr+1)),field(t('from'),fi),fl);
+ if(C.source==0){const[ti,tl]=searchBox(r.to,t('optional'),x=>{r.toId=x.id;r.to=x.name;view()},()=>{r.toId=r.to='';view()});card.append(field(t('to'),ti),tl,chBox)}
+ card.append(dirBox,linBox,el('label',{},t('walk')),el('div',{className:'row'},el('button',{type:'button',className:'fit','aria-label':t('less'),onclick:()=>step(-1)},'−'),walk,el('button',{type:'button',className:'fit','aria-label':t('more'),onclick:()=>step(1)},'+')),
+  el('label',{className:'check'},el('input',{type:'checkbox',checked:!times.hidden,onchange:e=>{times.hidden=!e.target.checked;if(times.hidden){r.showFrom=r.showTo=0;r.days=127;a.value=b.value='00:00';dd()}}}),t('times')),times);
+ if(C.trips.length>1)card.append(el('button',{type:'button',className:'bad',onclick:()=>{C.trips.splice(C.trips.indexOf(r),1);page()}},t('remove')));
+ load();return card}
+
+const newTrip=()=>({fromId:'',from:'',toId:'',to:'',platformId:'',platform:'',towards:[],lines:[],walk:3,changes:false,showFrom:0,showTo:0,days:127});
+function page(){
+ document.documentElement.lang=LOCALES[LANG];$('save').textContent=t('save');if(!C.trips.length)C.trips.push(newTrip());
+ const time=k=>el('input',{type:'time',value:clock(C[k]),onchange:e=>C[k]=minutes(e.target.value)}),light=(k,min)=>el('input',{type:'range',min,max:100,step:5,value:C[k],oninput:e=>C[k]=+e.target.value});
+ const text=(k,max,ex)=>el('input',{value:C[k],maxLength:max,placeholder:t(ex),oninput:e=>C[k]=e.target.value});
+ const when=el('div',{className:'row'},field(t('fromT'),time('listFrom')),field(t('toT'),time('listTo'))),pt=el('input',{type:'datetime-local'}),pm=el('p',{className:'soft',role:'status'});
+ when.hidden=C.list!=1;
+ main.replaceChildren(
+  el('section',{className:'card'},el('h2',{},t('where')),choice(el('div',{className:'chips'}),[[0,t('norway')],[1,t('elsewhere')]],()=>C.source,v=>{if(v==C.source||C.trips.some(r=>r.fromId)&&!confirm(t('change')))return;C.source=v;C.trips=[];page()}),C.source?el('p',{className:'soft'},t('elseNote')):null,
+   el('label',{},t('language')),choice(el('div',{className:'chips'}),LANGUAGES.map((x,i)=>[i,x]),()=>C.language,v=>{C.language=LANG=v;page()}),el('label',{className:'check'},el('input',{type:'checkbox',checked:C.clock12,onchange:e=>C.clock12=e.target.checked}),t('clock12'))),
+  ...C.trips.map(tripCard),
+  ...(C.trips.length<4?[el('button',{type:'button',style:'width:100%;margin-bottom:14px',onclick:()=>{C.trips.push(newTrip());page();main.children[C.trips.length].scrollIntoView({behavior:'smooth'})}},t('add'))]:[]),
+  el('section',{className:'card'},el('h2',{},t('screen')),field(t('greeting'),text('greeting',40,'greetEx')),field(t('day'),light('light',10)),field(t('nightL'),light('lightNight',0)),el('div',{className:'row'},field(t('nightF'),time('nightFrom')),field(t('nightT'),time('nightTo')))),
+  el('section',{className:'card'},el('h2',{},t('list')),el('p',{className:'soft'},t('listNote')),choice(el('div',{className:'chips'}),[[1,t('evening')],[2,t('always')],[0,t('never')]],()=>C.list,v=>{C.list=v;when.hidden=v!=1}),when,field(t('mark'),text('mark',30,'markEx')),field(t('markAs'),text('markName',20,'markAsEx')),el('p',{className:'soft'},t('markNote')),
+   field(t('preview'),pt),el('p',{className:'soft'},t('previewNote')),el('button',{type:'button',style:'margin-top:10px',onclick:async()=>{const x=Math.round((new Date(pt.value)-Date.now())/6e4);if(!(x>0&&x<20160))return pm.textContent=t('range');try{await api('preview',{minutes:x});pm.textContent=t('shown')}catch(e){pm.textContent=t('lost')}}},t('show')),pm),
+  el('details',{className:'card'},el('summary',{},t('system')),el('p',{className:'soft'},t('sys',S.ssid,S.ip,S.version)),
+   el('button',{type:'button',onclick:()=>forget('wifi',t('fWifiQ'))},t('fWifi')),el('br'),el('button',{type:'button',className:'bad',onclick:()=>forget('all',t('fAllQ'))},t('fAll')),
+   field(t('fw'),el('input',{type:'file',accept:'.bin',onchange:update}))),
+  el('p',{className:'soft'},t('data'),...(C.source?[el('a',{href:'https://transitous.org/',target:'_blank',rel:'noopener'},'Transitous'),' (',el('a',{href:'https://transitous.org/sources/',target:'_blank',rel:'noopener'},t('sources')),', © ',el('a',{href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener'},'OpenStreetMap'),').']:['Entur (NLOD).']),' ',/^https?:/.test(S.contact)?el('a',{href:S.contact,target:'_blank',rel:'noopener'},t('about')):null));
+ bar.hidden=false}
+function finished(x){bar.hidden=true;main.replaceChildren(el('div',{className:'card'},el('h2',{},x)))}
+async function forget(what,q){if(!confirm(q))return;await api('forget',{what}).catch(()=>{});finished(t('gone'))}
+async function update(e){const f=e.target.files[0];if(!f||!confirm(t('fwQ',f.name)))return;const d=new FormData;d.append('file',f);state.textContent=t('fwRun');try{const r=await fetch('/update',{method:'POST',body:d}),x=await r.text();if(!r.ok||/fail/i.test(x))throw 0;finished(t('gone'))}catch(x){state.textContent=t('fwBad')}}
+
+async function wifi(){
+ state.textContent=t('joinTitle');const l=el('ul'),n=el('input',{autocomplete:'off',autocapitalize:'none',maxLength:32}),p=el('input',{type:'password',autocomplete:'off',maxLength:63}),note=el('div',{className:'soft',role:'status'});
+ const go=el('button',{className:'main',style:'margin-top:18px',onclick:async()=>{if(!n.value)return note.textContent=t('needNet');go.disabled=true;try{await api('wifi',{ssid:n.value,password:p.value});main.replaceChildren(el('div',{className:'card'},el('h2',{},t('look')),el('p',{},t('look1',n.value)),el('p',{className:'soft'},t('look2'))))}catch(e){go.disabled=false;note.textContent=t('apFail')}}},t('connect'));
+ main.replaceChildren(el('div',{className:'card'},S.ssid?el('p',{},t('noLuck',S.ssid)):null,el('h2',{},t('pickNet')),l,field(t('netName'),n),field(t('password'),p),el('label',{className:'check'},el('input',{type:'checkbox',onchange:e=>p.type=e.target.checked?'text':'password'}),t('showPw')),go,note),el('p',{className:'soft'},t('only24')));
+ try{l.append(...(await api('networks')).sort((x,y)=>y.rssi-x.rssi).slice(0,12).map(x=>el('li',{},el('button',{type:'button',onclick:()=>{n.value=x.ssid;p.focus()}},x.ssid+(x.locked?'':t('open'))))))}catch(e){}}
+$('save').onclick=async()=>{C.trips=C.trips.filter(r=>r.fromId);if(!C.trips.length){page();return msg.textContent=t('pick')}if(C.trips.some(r=>r.toId&&r.toId==r.fromId))return msg.textContent=t('same');
+ C.mark=C.mark.trim();C.markName=C.markName.trim();try{await api('config',C);msg.textContent=t('saved');page();setTimeout(status,5000)}catch(e){msg.textContent=t('notSaved')}setTimeout(()=>msg.textContent='',6000)};
+async function status(){try{S=await api('status');if(!S.ap)state.textContent=S.next||S.message||t('ready')}catch(e){state.textContent=t('lost')}}
+(async()=>{await status();if(!S)return setTimeout(()=>location.reload(),4000);if(S.ap)return wifi();C=await api('config');
+ if(C.trips.length)LANG=C.language;else{C.language=LANG;C.source=/^(nb|nn|no)/.test(navigator.language)?0:1;C.clock12=/^en-(US|CA|AU)/.test(navigator.language);setZone(Intl.DateTimeFormat().resolvedOptions().timeZone)}
+ page();setInterval(status,15000)})();
+</script></body></html>

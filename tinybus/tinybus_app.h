@@ -1,0 +1,654 @@
+// TinyBus on the ESP32-C3, as an ESPHome include. Fetches departures straight from the timetable service.
+#pragma once
+#include "tinybus_page.h"
+#include "tinybus_screens.h"
+
+#include "esphome/components/display/display.h"
+#include "esphome/components/font/font.h"
+#include "esphome/components/network/util.h"
+#include "esphome/components/qr_code/qr_code.h"
+#include "esphome/components/time/posix_tz.h"
+#include "esphome/components/web_server_base/web_server_base.h"
+#include "esphome/components/wifi/scan_list.h"
+#include "esphome/components/wifi/wifi_component.h"
+#include "esphome/core/application.h"
+#include "esphome/core/log.h"
+#include "esphome/core/time.h"
+
+#include <esp_crt_bundle.h>
+#include <esp_heap_caps.h>
+#include <esp_http_client.h>
+#include <esp_random.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <atomic>
+#include <mutex>
+#include <nvs.h>
+#include <nvs_flash.h>
+
+namespace tinybus {
+using namespace esphome;
+
+static const char *const TAG = "tinybus";
+static const char *const AP_NAME = "TinyBus";
+
+struct Canvas {
+  display::Display &d;
+  font::Font *const *f;
+  qr_code::QrCode *q;
+  static Color c(uint32_t v) { return Color((uint8_t) (v >> 16), (uint8_t) (v >> 8), (uint8_t) v); }
+  void clear() { d.fill(Color::BLACK); }
+  int width(int i, const std::string &s) {
+    int w = 0, x = 0, b = 0, h = 0;
+    f[i]->measure(s.c_str(), &w, &x, &b, &h);
+    return w;
+  }
+  void text(int x, int y, int i, uint32_t v, const std::string &s) { d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str()); }
+  void dot(int x, int y, int r, uint32_t v) { d.filled_circle(x, y, r, c(v)); }
+  void box(int x, int y, int w, int h, uint32_t v) { d.filled_rectangle(x, y, w, h, c(v)); }
+  void qr(int x, int y, int max) {
+    int n = q->get_size();
+    if (n <= 0) return;
+    int s = max / n, k = n * s / 2;
+    q->draw(&d, x - k, y - k, Color::BLACK, s);
+  }
+};
+
+class TinyBus final : public AsyncWebHandler {
+ public:
+  // Called once, before wifi starts. contact = where the timetable services can reach the maker of this firmware
+  void start(display::Display *screen, qr_code::QrCode *qr, font::Font *a, font::Font *b, font::Font *c, font::Font *d, const char *version, const char *contact) {
+    screen_ = screen;
+    qr_ = qr;
+    font_[0] = a; font_[1] = b; font_[2] = c; font_[3] = d;
+    version_ = version;
+    contact_ = contact;
+    std::string s = read_nvs("config");
+    if (!s.empty() && !read_config(s, config_)) ESP_LOGW(TAG, "Saved settings could not be read");
+    use_time_zone(config_.tz);
+    code_ = read_nvs("code");
+    if (code_.size() != 8) {
+      char k[9];
+      snprintf(k, sizeof(k), "%08u", (unsigned) (esp_random() % 100000000u));
+      code_ = k;
+      write_nvs("code", code_);
+    }
+    wifi::WiFiAP ap = wifi::global_wifi_component->get_ap();
+    ap.set_ssid(AP_NAME);
+    ap.set_password(code_);
+    wifi::global_wifi_component->set_ap(ap);
+    web_server_base::global_web_server_base->add_handler(this);
+  }
+
+  // Called every second from the main loop
+  void tick() {
+    auto *w = wifi::global_wifi_component;
+    uint32_t ms = millis();
+    if (!running_) {
+      running_ = true;
+      web_server_base::global_web_server_base->init();
+      xTaskCreate([](void *p) { static_cast<TinyBus *>(p)->fetch_loop(); }, "fetch", 9216, this, 1, &task_);
+      started_ = ms;
+    }
+    do_pending();
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      if (shift_ != wanted_shift_) {
+        shift_ = wanted_shift_;
+        forget_boards();
+        if (task_) xTaskNotifyGive(task_);
+      }
+    }
+    bool online = w->is_connected();
+    if (online && !was_online_) {
+      online_ms_ = ms;
+      has_been_online_ = true;
+      if (task_) xTaskNotifyGive(task_);
+    }
+    was_online_ = online;
+
+    Picture b;
+    time_t now = clock_now();
+    bool clock_ok = now > 1750000000;
+    ESPTime t = clock_ok ? ESPTime::from_epoch_local(now) : ESPTime{};
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      bool portal = w->is_ap_active();
+      if (preview_ && (int32_t) (preview_until_ - ms) <= 0) {
+        preview_ = false;
+        wanted_shift_ = 0;
+      }
+      std::string ssid = w->has_sta() ? w->get_sta().get_ssid().str() : "";
+      status_ap_ = portal && !online;
+      status_ssid_ = ssid;
+      status_ip_ = online ? ip() : "";
+      if (clock_ok) {
+        minute_ = t.hour * 60 + t.minute;
+        weekday_ = (t.day_of_week + 5) % 7;  // ESPHome: 1 = Sunday
+      }
+      online_ = online;
+      clock_ok_ = clock_ok;
+      uint8_t mask = mask_now();
+      if (clock_ok && mask != mask_fetched_ && mask != mask_asked_) {
+        mask_asked_ = mask;
+        if (task_) xTaskNotifyGive(task_);
+      }
+      bool night = clock_ok && config_.night_from != config_.night_to && in_period(minute_, config_.night_from, config_.night_to);
+      auto clock = [this](time_t x) { return clock_text(x, config_.clock12); };
+      Choice v;
+      bool fresh = fetched_ != 0 && mask == mask_fetched_ && now - fetched_ < 1500;
+      if (fresh) v = choose(boards_, now);
+      if (fresh && !v.found && !empty_) {
+        // The last known departure just left. Fetch more instead of saying that there is nothing.
+        fresh = false;
+        fetched_ = 0;
+        if (task_) xTaskNotifyGive(task_);
+      }
+      const Departure *tip = fresh ? prefer_main_stop(boards_, now, v) : nullptr;
+      if (fresh) pause_ = fetch_pause(v, config_.source, night);
+      b = pick_picture(ms, online, portal, ssid, clock_ok, mask, fresh, v, now, clock);
+      if (tip != nullptr && b.type == Picture::COUNTDOWN && !v.a.last) {
+        b.t5 = tip->stop + " " + clock(tip->at);
+        b.c5 = YELLOW;
+      }
+      // Now and then a list of the next departures, but never when it's nearly time to leave
+      bool list_now = config_.list == 2 || (config_.list == 1 && in_period(minute_, config_.list_from, config_.list_to));
+      if (b.type == Picture::COUNTDOWN && list_now && v.leave >= 10 && now % 32 >= 25) {
+        auto pages = list_pages(boards_, now);
+        if (!pages.empty()) {
+          auto &p = pages[(size_t) (now / 32) % pages.size()];
+          b = list_picture(p, now, config_, clock, next_marked(boards_, now, p.departures.back()->at));
+        }
+      }
+      b.test = shift_ != 0;
+      b.language = config_.language;
+      next_text_ = v.found ? (shift_ ? "TEST: " : "") + v.a.line + " " + v.a.to + ", " + clock(v.a.at) + ", " + v.a.stop : "";
+      message_ = b.type == Picture::MESSAGE ? b.t1 : "";
+      // Codes and the greeting must be readable at night too
+      if (b.type != Picture::QR && b.type != Picture::GREETING) b.light = night ? config_.light_night : config_.light;
+    }
+    if (!drawn_ || !(b == picture_)) {
+      if (b.type == Picture::QR && b.qr != qr_text_) {
+        qr_text_ = b.qr;
+        qr_->set_value(b.qr);
+        qr_->generate_qr_code();
+      }
+      picture_ = b;
+      drawn_ = true;
+      screen_->update();
+    }
+  }
+
+  void draw_screen(display::Display &d) {
+    Canvas l{d, font_, qr_};
+    draw(l, picture_);
+  }
+
+  // ---- settings page ----
+  bool canHandle(AsyncWebServerRequest *r) const override {
+    if (r->method() == HTTP_GET) return true;
+    if (r->method() != HTTP_POST) return false;
+    char buf[AsyncWebServerRequest::URL_BUF_SIZE];
+    std::string u = r->url_to(buf).c_str();
+    // Firmware uploads belong to ESPHome, but not when some other web page sends them
+    if (u == "/update") return !same_origin(r);
+    return u.rfind("/api/", 0) == 0;
+  }
+  void handleBody(AsyncWebServerRequest *, uint8_t *data, size_t len, size_t index, size_t) override {
+    if (index == 0) body_.clear();
+    if (body_.size() + len <= 8192) body_.append((const char *) data, len);
+  }
+  void handleRequest(AsyncWebServerRequest *r) override {
+    char buf[AsyncWebServerRequest::URL_BUF_SIZE];
+    std::string u = r->url_to(buf).c_str();
+    if (r->method() == HTTP_POST) {
+      std::string k = std::move(body_);
+      body_.clear();
+      if (!same_origin(r)) {
+        r->send(403, "application/json", "{\"ok\":false}");
+        return;
+      }
+      bool ok = post(u, k);
+      r->send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+      return;
+    }
+    if (u.rfind("/api/", 0) == 0) {
+      JsonDocument d;
+      if (u == "/api/status") {
+        std::lock_guard<std::mutex> lock(m_);
+        d["ap"] = status_ap_;
+        d["ssid"] = status_ssid_;
+        d["ip"] = status_ip_;
+        d["version"] = version_;
+        d["contact"] = contact_;
+        d["next"] = next_text_;
+        d["message"] = message_;
+        d["free"] = (uint32_t) heap_caps_get_free_size(MALLOC_CAP_8BIT);
+        d["freeLowest"] = (uint32_t) heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+        d["errors"] = errors_;
+        d["httpStatus"] = (int) http_status_;
+      } else if (u == "/api/config") {
+        std::lock_guard<std::mutex> lock(m_);
+        write_config(has_new_config_ ? new_config_ : config_, d.to<JsonObject>());
+      } else if (u == "/api/networks") {
+        JsonArray a = d.to<JsonArray>();
+        wifi::ScanResultsLock lock(wifi::global_wifi_component);
+        const auto &all = wifi::global_wifi_component->get_scan_result();
+        for (const auto &s : all) {
+          bool locked = false;
+          if (!wifi::should_show_scan_entry(all, s, locked)) continue;
+          JsonObject x = a.add<JsonObject>();
+          x["ssid"] = s.get_ssid().str();
+          x["rssi"] = s.get_rssi();
+          x["locked"] = locked;
+        }
+      } else {
+        r->send(404);
+        return;
+      }
+      std::string s;
+      serializeJson(d, s);
+      auto *answer = r->beginResponse(200, "application/json", s);
+      answer->addHeader("Cache-Control", "no-store");
+      r->send(answer);
+      return;
+    }
+    if (u == "/favicon.ico") {
+      r->send(404);
+      return;
+    }
+    // Everything else gives the page. That makes phones open it by themselves when they join the "TinyBus" network.
+    auto *answer = r->beginResponse(200, "text/html; charset=utf-8", PAGE_GZ, sizeof(PAGE_GZ));
+    answer->addHeader("Content-Encoding", "gzip");
+    answer->addHeader("Cache-Control", "no-store");
+    answer->addHeader("X-Frame-Options", "DENY");
+    r->send(answer);
+  }
+
+ protected:
+  // Browsers always say which page a POST comes from. Programs such as curl don't, and are let through.
+  static bool same_origin(AsyncWebServerRequest *r) {
+    auto origin = r->get_header("Origin");
+    if (!origin.has_value()) return true;
+    auto host = r->get_header("Host");
+    return host.has_value() && *origin == "http://" + *host;
+  }
+  bool post(const std::string &u, const std::string &k) {
+    if (u == "/api/config") {
+      Config o;
+      if (!read_config(k, o)) return false;
+      std::lock_guard<std::mutex> lock(m_);
+      new_config_ = std::move(o);
+      has_new_config_ = true;
+      return true;
+    }
+    JsonDocument d;
+    if (deserializeJson(d, k)) return false;
+    if (u == "/api/wifi") {
+      std::string s = d["ssid"] | "", p = d["password"] | "";
+      if (s.empty() || s.size() > 32 || p.size() > 64) return false;
+      std::lock_guard<std::mutex> lock(m_);
+      new_ssid_ = s;
+      new_password_ = p;
+      new_wifi_ms_ = millis();
+      return true;
+    }
+    if (u == "/api/preview") {  // pretend that it's another time for three minutes, with real departures for that time
+      if (!d["minutes"].is<int>()) return false;
+      std::lock_guard<std::mutex> lock(m_);
+      wanted_shift_ = clamp(d["minutes"] | 0, 0, 14 * 24 * 60) * 60;
+      preview_until_ = millis() + 180000;
+      preview_ = wanted_shift_ != 0;
+      return true;
+    }
+    if (u == "/api/forget") {
+      std::string h = d["what"] | "";
+      if (h != "wifi" && h != "all") return false;
+      std::lock_guard<std::mutex> lock(m_);
+      forget_ = h == "all" ? 2 : 1;
+      forget_ms_ = millis();
+      return true;
+    }
+    return false;
+  }
+  static void use_time_zone(const TimeZone &z) {
+    esphome::time::ParsedTimezone p{};
+    p.std_offset_seconds = -z.std * 60;  // POSIX counts west as positive
+    p.dst_offset_seconds = -z.dst * 60;
+    auto rule = [](const int *r) {
+      esphome::time::DSTRule d{};
+      d.type = esphome::time::DSTRuleType::MONTH_WEEK_DAY;
+      d.month = r[0]; d.week = r[1]; d.day_of_week = r[2]; d.time_seconds = r[3];
+      return d;
+    };
+    if (z.std != z.dst) {
+      p.dst_start = rule(z.start);
+      p.dst_end = rule(z.end);
+    }
+    esphome::time::set_global_tz(p);
+  }
+  static std::string clock_text(time_t t, bool clock12) {
+    ESPTime l = ESPTime::from_epoch_local(t);
+    char b[8];
+    if (clock12) snprintf(b, sizeof(b), "%d:%02d", (l.hour + 11) % 12 + 1, l.minute % 60);
+    else snprintf(b, sizeof(b), "%02d:%02d", l.hour % 24, l.minute % 60);
+    return b;
+  }
+  static std::string ip() {
+    char b[network::IP_ADDRESS_BUFFER_SIZE];
+    for (auto &a : wifi::global_wifi_component->wifi_sta_ip_addresses())
+      if (a.is_set() && a.is_ip4()) return a.str_to(b);
+    return "";
+  }
+  // These need m_
+  uint8_t mask_now() const {
+    uint8_t m = 0;
+    for (size_t i = 0; i < config_.trips.size(); i++)
+      if (trip_shown(config_.trips[i], minute_, weekday_)) m |= 1 << i;
+    return m;
+  }
+  void forget_boards() {
+    fetched_ = 0;
+    boards_.clear();
+    edition_++;
+    errors_ = 0;
+  }
+  static Picture message(const char *a, const std::string &b = "", const char *c = "") {
+    Picture x;
+    x.t1 = a; x.t2 = b; x.t3 = c;
+    return x;
+  }
+  Picture wifi_code(const char *title) const {
+    Picture b;
+    b.type = Picture::QR;
+    b.t1 = title;
+    b.qr = std::string("WIFI:T:WPA;S:") + AP_NAME + ";P:" + code_ + ";;";
+    b.t2 = std::string(STRINGS[config_.language].network) + AP_NAME;
+    b.t3 = code_;
+    return b;
+  }
+  template<class Clock> Picture pick_picture(uint32_t ms, bool online, bool portal, const std::string &ssid, bool clock_ok, uint8_t mask, bool fresh, const Choice &v, time_t now, Clock clock) {
+    const Strings &S = STRINGS[config_.language];
+    bool arrival = false;
+    for (size_t i = 0; i < config_.trips.size(); i++)
+      if ((mask >> i & 1) && !config_.trips[i].to_id.empty()) arrival = true;
+    if (ms - started_ < 5000 && !config_.greeting.empty()) {
+      Picture b;
+      b.type = Picture::GREETING;
+      b.t1 = config_.greeting;
+      return b;
+    }
+    if (!online) {
+      if (fresh && v.found && has_been_online_) return countdown_picture(v, arrival, config_, clock, next_marked(boards_, now, v.a.at));
+      if (ssid.empty()) return wifi_code(S.join_wifi);
+      if (portal) return wifi_code(S.no_wifi);
+      return message(S.joining, ssid);
+    }
+    bool missing = config_.trips.empty();
+    if (!status_ip_.empty() && (missing || (ms - online_ms_ < 15000 && !address_shown_))) {
+      Picture b;
+      b.type = Picture::QR;
+      b.t1 = missing ? S.pick_stop : S.settings;
+      b.qr = "http://" + status_ip_ + "/";
+      b.t2 = status_ip_;
+      b.t3 = S.on_phone;
+      return b;
+    }
+    if (!missing) address_shown_ = true;  // only once after power-up
+    if (!clock_ok) return message(S.clock);
+    if (mask == 0) return message(S.no_trips, S.shown_now);
+    if (!fresh) return errors_ >= 3 ? message(S.no_contact, S.timetable, S.retrying) : message(S.fetching);
+    return countdown_picture(v, arrival, config_, clock, v.found ? next_marked(boards_, now, v.a.at) : 0);
+  }
+
+  void do_pending() {
+    std::string ssid, password, text;
+    int forget = 0;
+    bool save = false;
+    TimeZone zone;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      uint32_t ms = millis();
+      if (has_new_config_) {
+        config_ = std::move(new_config_);
+        has_new_config_ = false;
+        save = true;
+        text = config_json(config_);
+        zone = config_.tz;
+        forget_boards();
+      }
+      if (!new_ssid_.empty() && ms - new_wifi_ms_ > 1500) {  // let the answer reach the phone first
+        ssid.swap(new_ssid_);
+        password.swap(new_password_);
+      }
+      if (forget_ && ms - forget_ms_ > 1500) forget = forget_;
+    }
+    if (save) {
+      use_time_zone(zone);
+      write_nvs("config", text);
+      if (task_) xTaskNotifyGive(task_);
+    }
+    if (!ssid.empty()) wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
+    if (forget) {
+      // ESPHome keeps wifi in its own area, the trips are in ours
+      erase_nvs("esphome");
+      if (forget == 2) erase_nvs("tinybus");
+      esp_restart();
+    }
+  }
+
+  // ---- storage ----
+  static std::string read_nvs(const char *name) {
+    nvs_handle_t h;
+    std::string s;
+    if (nvs_open("tinybus", NVS_READONLY, &h) != ESP_OK) return s;
+    size_t n = 0;
+    if (nvs_get_blob(h, name, nullptr, &n) == ESP_OK && n > 0 && n < 16000) {
+      s.resize(n);
+      if (nvs_get_blob(h, name, s.data(), &n) != ESP_OK) s.clear();
+    }
+    nvs_close(h);
+    return s;
+  }
+  static void write_nvs(const char *name, const std::string &s) {
+    nvs_handle_t h;
+    if (nvs_open("tinybus", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, name, s.data(), s.size()) != ESP_OK || nvs_commit(h) != ESP_OK) ESP_LOGE(TAG, "Could not save %s", name);
+    nvs_close(h);
+  }
+  static void erase_nvs(const char *area) {
+    nvs_handle_t h;
+    if (nvs_open(area, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_erase_all(h);
+    nvs_commit(h);
+    nvs_close(h);
+  }
+
+  // ---- fetching, in a task of its own so that the screen never stops ----
+  time_t clock_now() const { return ::time(nullptr) + shift_; }
+  // Runs one request and hands the answer over piece by piece. sink returns false when it has enough.
+  template<class Sink> bool request(esp_http_client_handle_t c, const std::string &send, Sink sink) {
+    http_status_ = 0;
+    if (esp_http_client_open(c, send.size()) != ESP_OK) return false;
+    bool ok = (send.empty() || esp_http_client_write(c, send.data(), send.size()) == (int) send.size()) && esp_http_client_fetch_headers(c) >= 0;
+    http_status_ = esp_http_client_get_status_code(c);
+    ok = ok && http_status_ == 200;
+    bool enough = false;
+    char buf[512];
+    while (ok && !enough) {
+      int n = esp_http_client_read(c, buf, sizeof(buf));
+      if (n < 0) ok = false;
+      if (n <= 0) break;
+      enough = !sink(buf, (size_t) n);
+    }
+    ok = ok && (enough || esp_http_client_is_complete_data_received(c));
+    esp_http_client_close(c);
+    return ok;
+  }
+  bool entur(esp_http_client_handle_t c, const std::string &query, std::string &answer) {
+    answer.clear();
+    bool fits = true;
+    bool ok = request(c, query, [&](const char *p, size_t n) {
+      fits = answer.size() + n <= 16384;
+      if (fits) answer.append(p, n);
+      return fits;
+    });
+    return ok && fits;
+  }
+  bool transitous(esp_http_client_handle_t c, const Trip &r, int count, time_t start, std::vector<Departure> &out, int &seen) {
+    std::string url = "https://api.transitous.org" + transitous_path(r, count, start);
+    esp_http_client_set_url(c, url.c_str());
+    StopTimesReader reader(r);
+    bool ok = request(c, "", [&](const char *p, size_t n) { return reader.feed(p, n); }) && reader.ok();
+    seen = reader.seen();
+    out = std::move(reader.out);
+    return ok;
+  }
+  bool fetch() {
+    std::vector<Trip> trips;
+    uint8_t mask;
+    uint32_t edition;
+    int minute, shift, source;
+    Config some;  // only what's needed for lists and marking
+    std::vector<Evening> evenings;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      mask = mask_now();
+      edition = edition_;
+      minute = minute_;
+      shift = shift_;
+      source = config_.source;
+      some.list = config_.list;
+      some.mark = config_.mark;
+      some.mark_name = config_.mark_name;
+      for (size_t i = 0; i < config_.trips.size(); i++)
+        if (mask >> i & 1) trips.push_back(config_.trips[i]);
+    }
+    if (trips.empty()) return true;
+    time_t start = clock_now(), asked = shift ? start : 0;
+    // The rest of the evening is asked for rarely, and only from the afternoon on
+    bool evening = source == ENTUR && some.list != 0 && (minute >= 16 * 60 || minute < 4 * 60);
+    bool new_evening = evening && !(evening_edition_ == edition && evening_mask_ == mask && start - evening_fetched_ < 1200 && evenings_.size() == trips.size());
+    if (evening && !new_evening) evenings = evenings_;
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = source == ENTUR ? "https://api.entur.io/journey-planner/v3/graphql" : "https://api.transitous.org/";
+    cfg.method = source == ENTUR ? HTTP_METHOD_POST : HTTP_METHOD_GET;
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 1536;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c == nullptr) return false;
+    if (source == ENTUR) {
+      esp_http_client_set_header(c, "Content-Type", "application/json");
+      esp_http_client_set_header(c, "ET-Client-Name", "tinybus-diy");
+    }
+    std::vector<Board> boards;
+    std::string answer;
+    bool ok = true;
+    for (auto &r : trips) {
+      Board l;
+      l.walk = r.walk;
+      if (source == TRANSITOUS) {
+        bool filtered = !r.lines.empty() || !r.towards.empty();
+        time_t from = start + r.walk * 60;  // earlier ones can't be reached anyway
+        int seen = 0, count = filtered ? 50 : 10;
+        ok = transitous(c, r, count, from, l.departures, seen);
+        // Busy stop where our line is rare: look further, once
+        if (ok && filtered && seen >= count && nothing_reachable(l, clock_now())) ok = transitous(c, r, 200, from, l.departures, seen);
+      } else {
+        // Look three hours ahead first, and a whole day only when that is empty
+        ok = entur(c, entur_query(r, 180, asked), answer) && entur_read(answer, r, l.departures);
+        if (ok && nothing_reachable(l, clock_now())) {
+          l.departures.clear();
+          ok = entur(c, entur_query(r, 1440, asked), answer) && entur_read(answer, r, l.departures);
+        }
+      }
+      if (!ok) break;
+      if (evening && !new_evening) l.evening = evenings[boards.size()];
+      if (new_evening) {
+        // An extra: if this fails, the departures are shown all the same
+        int left = (5 * 60 - minute + 1440) % 1440;
+        if (r.to_id.empty() && entur(c, entur_evening_query(r, left, asked), answer)) entur_read_evening(answer, some, start + left * 60, l.evening);
+        evenings.push_back(l.evening);
+      }
+      mark_board(l, some);
+      boards.push_back(std::move(l));
+    }
+    esp_http_client_cleanup(c);
+    if (ok && new_evening) {
+      evenings_ = evenings;
+      evening_fetched_ = start;
+      evening_edition_ = edition;
+      evening_mask_ = mask;
+    }
+    std::lock_guard<std::mutex> lock(m_);
+    if (!ok) {
+      errors_++;
+      ESP_LOGW(TAG, "No usable answer from the timetable service (try %d, HTTP %d)", errors_, (int) http_status_);
+      return false;
+    }
+    if (edition != edition_) return true;  // the settings changed meanwhile, will be fetched again
+    boards_ = std::move(boards);
+    mask_fetched_ = mask;
+    fetched_ = clock_now();
+    empty_ = !choose(boards_, fetched_).found;
+    errors_ = 0;
+    return true;
+  }
+  void fetch_loop() {
+    uint32_t wait = 1;
+    while (true) {
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait * 1000));
+      bool ready;
+      {
+        std::lock_guard<std::mutex> lock(m_);
+        ready = online_ && clock_ok_ && !config_.trips.empty();
+      }
+      if (!ready) {
+        wait = 2;
+        continue;
+      }
+      bool ok = fetch();
+      vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
+      std::lock_guard<std::mutex> lock(m_);
+      int status = http_status_;
+      if (ok) wait = pause_ + esp_random() % 5;  // spread many devices a little
+      else if (status == 429 || status == 403) wait = 1800;  // we are asked to stay away
+      else wait = errors_ < 3 ? 20 : errors_ < 6 ? 120 : 600;
+    }
+  }
+
+  display::Display *screen_{nullptr};
+  qr_code::QrCode *qr_{nullptr};
+  font::Font *font_[4]{};
+  const char *version_{""}, *contact_{""};
+  TaskHandle_t task_{nullptr};
+  Picture picture_;
+  std::string qr_text_, code_, body_;
+  bool running_{false}, drawn_{false}, was_online_{false}, has_been_online_{false}, address_shown_{false};
+  uint32_t started_{0}, online_ms_{0};
+
+  // Used by the fetch task only
+  std::vector<Evening> evenings_;
+  time_t evening_fetched_{0};
+  uint32_t evening_edition_{0};
+  uint8_t evening_mask_{0};
+
+  std::atomic<int> shift_{0}, http_status_{0};
+  std::mutex m_;  // everything below is shared between the tasks
+  Config config_, new_config_;
+  bool has_new_config_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
+  std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_;
+  uint32_t new_wifi_ms_{0}, forget_ms_{0}, edition_{0}, preview_until_{0};
+  int wanted_shift_{0}, forget_{0}, minute_{0}, weekday_{0}, pause_{60}, errors_{0};
+  uint8_t mask_fetched_{0}, mask_asked_{0};
+  time_t fetched_{0};
+  std::vector<Board> boards_;
+};
+
+inline TinyBus app;
+}  // namespace tinybus

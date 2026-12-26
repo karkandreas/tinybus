@@ -1,0 +1,52 @@
+# Tests, builds the firmware and publishes the web installer on GitHub Pages.
+# The web installer is only published while the project is public. Turn on Pages first: Settings > Pages > Source: GitHub Actions.
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test
+        run: |
+          git clone -q --depth 1 -b v7.4.3 https://github.com/bblanchon/ArduinoJson /tmp/aj
+          g++ -std=c++20 -I /tmp/aj/src -o /tmp/t tests/test_core.cpp && /tmp/t
+          node tests/zones.mjs
+          python tools/pack_page.py && git diff --exit-code tinybus/tinybus_page.h
+      - name: Build
+        run: |
+          pip install esphome==2026.12.2
+          esphome -s contact "https://github.com/${{ github.repository }}" compile tinybus.yaml
+          mkdir -p docs/firmware
+          cp .esphome/build/tinybus/build/firmware.factory.bin docs/firmware/tinybus.factory.bin
+          cp .esphome/build/tinybus/build/firmware.ota.bin docs/firmware/tinybus.ota.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: docs/firmware
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ !github.event.repository.private }}
+        with:
+          path: docs
+  publish:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: pages
+        uses: actions/deploy-pages@v4
