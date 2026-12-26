@@ -91,8 +91,11 @@ int main() {
   CHECK(calm("BABYLON") == "BABYLON" && calm("Times Sq-42 St") == "Times Sq-42 St" && calm("") == "" && calm("W 42 ST/BROADWAY AVE") == "W 42 St/Broadway Ave");
   // politeness towards the services
   Choice far = v;
-  far.in = 200;
-  CHECK(fetch_pause(v, TRANSITOUS, false) == 60 && fetch_pause(v, TRANSITOUS, true) == 300 && fetch_pause(far, TRANSITOUS, false) == 900 && fetch_pause(v, ENTUR, false) == 30);
+  far.in = far.leave = 200;
+  Choice mid = v;
+  mid.in = 40, mid.leave = 25;
+  CHECK(fetch_pause(mid, TRANSITOUS, false) == 300 && fetch_pause(mid, ENTUR, false) == 60);
+  CHECK(fetch_pause(v, TRANSITOUS, false) == 120 && fetch_pause(v, TRANSITOUS, true) == 600 && fetch_pause(far, TRANSITOUS, false) == 900 && fetch_pause(v, ENTUR, false) == 30);
   std::cout << good << " good, " << bad << " bad\n";
   return bad != 0;
 }

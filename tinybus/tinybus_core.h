@@ -602,8 +602,9 @@ inline bool nothing_reachable(const Board &l, time_t now) { return !choose({l}, 
 inline int fetch_pause(const Choice &v, int source, bool night) {
   if (source == TRANSITOUS) {
     if (!v.found) return 900;
-    int p = v.in <= 15 ? 60 : v.in <= 45 ? 120 : v.in <= 90 ? 300 : 900;
-    return night ? std::max(p, 300) : p;
+    // Transitous counts requests per project, so every bus out there adds up
+    int p = v.leave <= 10 ? 120 : v.leave <= 45 ? 300 : 900;
+    return night ? std::max(p, 600) : p;
   }
   return !v.found ? 300 : v.in <= 15 ? 30 : v.in <= 90 ? 60 : 300;
 }
