@@ -83,7 +83,7 @@ If the next departure is more than 90 minutes away, only its time is shown.
 
 ## Be kind to the timetable services
 
-Both services are free. Transitous is asked every 2 minutes when a departure is close, otherwise every 5 to 15 minutes, and at most every 10 minutes at night: roughly 300 to 600 requests a day for each stop. Entur is asked every 30 to 60 seconds when a departure is close. The firmware backs off when told to. Please keep it that way.
+Both services are free. Transitous is asked every 2 minutes when a departure is close, otherwise every 5 to 15 minutes, and at most every 10 minutes at night: roughly 300 to 600 requests a day for each stop. Entur is asked every 30 to 60 seconds when a departure is close. It only asks for the fields it shows (`withFields`). The firmware backs off when told to. Please keep it that way.
 
 **If you publish a changed version,** set `contact` in `tinybus.yaml` to your own project page. Transitous requires open source, no commercial use, a User-Agent with contact details and a visible link to its [sources](https://transitous.org/sources/). Read its [usage policy](https://transitous.org/api/), and talk to them before you ship something with many users.
 

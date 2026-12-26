@@ -57,7 +57,7 @@ int main() {
   { Trip f = r; f.lines = {"200"}; StopTimesReader x(f); x.feed(s.data(), s.size()); CHECK(x.out.size() == 2); }
   { Trip f = r; f.towards = {"Zoo"}; StopTimesReader x(f); x.feed(s.data(), s.size()); CHECK(x.out.size() == 1); }
   r.platform = "p:1";
-  CHECK(transitous_path(r, 10, now) == "/api/v6/stoptimes?withAlerts=false&n=10&time=2026-12-26T12%3A00%3A00Z&stopId=p%3A1&radius=0&exactRadius=true");
+  CHECK(transitous_path(r, 10, now) == "/api/v6/stoptimes?withAlerts=false" + std::string(STOPTIMES_FIELDS) + "&n=10&time=2026-12-26T12%3A00%3A00Z&stopId=p%3A1&radius=0&exactRadius=true");
 
   // Entur
   Trip e;
@@ -89,6 +89,19 @@ int main() {
   CHECK(without("U Rudow (Berlin)", " (Berlin)") == "U Rudow" && without("Potsdam (Mark)", " (Berlin)") == "Potsdam (Mark)" && without("X", "") == "X");
   CHECK(calm("NEW YORK PENN STATION") == "New York Penn Station" && calm("JFK AIRPORT TERMINAL 4") == "JFK Airport Terminal 4" && calm("Zürich HB") == "Zürich HB");
   CHECK(calm("BABYLON") == "BABYLON" && calm("Times Sq-42 St") == "Times Sq-42 St" && calm("") == "" && calm("W 42 ST/BROADWAY AVE") == "W 42 St/Broadway Ave");
+  // an answer with only the fields we ask for
+  {
+    Trip r;
+    r.from_name = "Main";
+    StopTimesReader x(r);
+    std::string a = R"({"stopTimes":[{"place":{"name":"Main","departure":"2026-12-26T12:10:00Z","scheduledDeparture":"2026-12-26T12:08:00Z","cancelled":false},"mode":"BUS","realTime":true,"headsign":"","tripTo":{"name":"End"},"routeShortName":"x","displayName":"5","pickupDropoffType":"NORMAL","cancelled":false,"tripCancelled":false}],"place":{"name":"Main"}})";
+    x.feed(a.data(), a.size());
+    CHECK(x.ok() && x.out.size() == 1 && x.out[0].to == "End" && x.out[0].line == "5" && x.out[0].at - x.out[0].planned == 120);
+    StopTimesReader none(r);
+    a = R"({"stopTimes":[],"place":{"name":"Main"}})";
+    none.feed(a.data(), a.size());
+    CHECK(none.ok() && none.out.empty());
+  }
   // politeness towards the services
   Choice far = v;
   far.in = far.leave = 200;

@@ -105,8 +105,8 @@ const services=[{ // Entur
   for(const q of s.quays)for(const x of q.lines)if(x.publicCode)lines.set(x.id,x.publicCode);
   return{platforms:s.quays.filter(q=>q.estimatedCalls.length).map(q=>({id:q.id,code:q.publicCode,to:[...new Set(q.estimatedCalls.map(c=>c.destinationDisplay.frontText))]})),lines:[...lines],towards:[]}}},
 { // Transitous
- async find(q){return(await json(TR+'v1/geocode?type=STOP&numResults=8&language='+LOCALES[LANG].replace('no','nb')+'&text='+encodeURIComponent(q))).filter(m=>m.type=='STOP').map(m=>{const a=(m.areas||[]).filter(x=>x.default||x.unique).map(x=>x.name).filter(x=>x!=m.name);return{id:m.id,name:m.name,label:[m.name,...new Set(a),m.country].filter(Boolean).join(', '),tz:m.tz}})},
- async stop(id){const d=await json(TR+'v6/stoptimes?withAlerts=false&n=120&stopId='+encodeURIComponent(id)),P=new Map,L=new Set,H=new Map;
+ async find(q){return(await json(TR+'v1/geocode?type=STOP&numResults=8&withFields=type,id,name,areas,country,tz&language='+LOCALES[LANG].replace('no','nb')+'&text='+encodeURIComponent(q))).filter(m=>m.type=='STOP').map(m=>{const a=(m.areas||[]).filter(x=>x.default||x.unique).map(x=>x.name).filter(x=>x!=m.name);return{id:m.id,name:m.name,label:[m.name,...new Set(a),m.country].filter(Boolean).join(', '),tz:m.tz}})},
+ async stop(id){const d=await json(TR+'v6/stoptimes?withAlerts=false&withFields=name,stopId,tz,track,scheduledTrack,headsign,displayName,routeShortName,pickupDropoffType&withoutFields=tripFrom&n=120&stopId='+encodeURIComponent(id)),P=new Map,L=new Set,H=new Map;
   for(const x of d.stopTimes){if(x.pickupDropoffType=='NOT_ALLOWED')continue;const to=x.headsign||x.tripTo?.name||'',line=x.displayName||x.routeShortName||'',p=x.place;
    if(line)L.add(line);if(to)H.set(to,(H.get(to)||0)+1);if(p.stopId){const g=P.get(p.stopId)||{id:p.stopId,code:p.track||p.scheduledTrack||'',to:[]};if(to&&!g.to.includes(to))g.to.push(to);P.set(p.stopId,g)}}
   return{tz:d.place?.tz,platforms:P.size>1?[...P.values()]:[],lines:[...L].map(x=>[x,x]),towards:P.size>1?[]:[...H].sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>x[0])}}}];

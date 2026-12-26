@@ -371,8 +371,11 @@ inline std::string without(const std::string &name, const std::string &suffix) {
   bool has = !suffix.empty() && name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
   return has ? name.substr(0, name.size() - suffix.size()) : name;
 }
+// Only what StopTimesReader uses, so that the service doesn't send the rest. The objects around these fields come along by themselves.
+static constexpr const char *STOPTIMES_FIELDS =
+    "&withFields=departure,scheduledDeparture,name,realTime,headsign,displayName,routeShortName,mode,cancelled,tripCancelled,pickupDropoffType&withoutFields=tripFrom";
 inline std::string transitous_path(const Trip &r, int count, time_t start) {
-  std::string s = "/api/v6/stoptimes?withAlerts=false&n=" + std::to_string(count) + "&time=" + url_encode(iso_utc(start)) + "&stopId=";
+  std::string s = "/api/v6/stoptimes?withAlerts=false" + std::string(STOPTIMES_FIELDS) + "&n=" + std::to_string(count) + "&time=" + url_encode(iso_utc(start)) + "&stopId=";
   // One platform only, without the neighbours of the same name
   if (!r.platform.empty()) return s + url_encode(r.platform) + "&radius=0&exactRadius=true";
   return s + url_encode(r.from_id);
