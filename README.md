@@ -1,5 +1,7 @@
 # TinyBus
 
+<img src="docs/photos/cover.jpg" width="100%" alt="TinyBus on a table, showing go now for a train from New York Penn Station">
+
 <img src="docs/photos/new-york.jpg" width="32%" alt="TinyBus showing New York Penn Station, 5 minutes to leave"> <img src="docs/photos/zurich.jpg" width="32%" alt="TinyBus showing Zürich HB, go now"> <img src="docs/photos/berlin.jpg" width="32%" alt="TinyBus showing U Hermannplatz in Berlin">
 
 A 3D-printed city bus with a round screen. It shows how many minutes you have left before you must walk out the door to catch the real one.
@@ -22,19 +24,19 @@ Look up your stop on [transitous.org](https://transitous.org/) before you order 
 | GC9A01 round screen, 1.28", 240 x 240, SPI, 7 pins | Blue board, round part 38 mm. Measure yours first |
 | 7 thin wires, about 10 cm | Soldered to the ESP32, female plugs towards the screen |
 | USB-C cable | Must carry data the first time |
-| PLA, about 95 g | Blue, grey and yellow |
+| PLA, about 95 g | Blue, black and yellow |
 
 ## Install
 
 Do this before you solder, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
 
-**From the browser:** open the project's install page in Chrome or Edge on a computer, connect the board, press Install.
-
-**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick `tinybus.factory.bin`.
+**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin).
 
 **From source:** `pip install esphome`, then `esphome run tinybus.yaml`.
 
 When it is done, unplug the board and plug it in again without BOOT. After about a minute, the wifi network `TinyBus` shows up on your phone.
+
+Build guide with photos: [TinyBus-build-guide.pdf](docs/TinyBus-build-guide.pdf)
 
 ## Wiring
 
