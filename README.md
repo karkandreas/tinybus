@@ -59,6 +59,8 @@ Build guide with photos: [TinyBus-build-guide.pdf](docs/TinyBus-build-guide.pdf)
 
 To find the settings again, unplug the bus and plug it back in. The code is shown for 15 seconds.
 
+Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
+
 ## On the screen
 
 | You see | It means |
