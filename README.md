@@ -1,7 +1,5 @@
 # TinyBus
 
-> **This is the test branch for the Home Assistant version. It has not been tried on a real bus yet.** The tested version is on [main](https://github.com/karkandreas/tinybus).
-
 [<img src="docs/photos/tinybus.gif" width="100%" alt="TinyBus in 3D: the countdown runs, then the bus comes apart and goes back together">](https://karkandreas.github.io/tinybus/)
 
 **[Turn it, take it apart and try the countdown in 3D](https://karkandreas.github.io/tinybus/)**
@@ -41,7 +39,7 @@ Look up your stop on [transitous.org](https://transitous.org/) before you order 
 
 Do this first, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
 
-**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin), or [`firmware/tinybus-ha.factory.bin`](firmware/tinybus-ha.factory.bin) if you have Home Assistant.
+**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin).
 
 **From source:** `pip install esphome`, then `esphome run tinybus.yaml`.
 
@@ -81,11 +79,15 @@ Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and *
 
 ## Home Assistant
 
-`tinybus-ha.yaml` is the same bus with a connection to Home Assistant on top. The departures still come straight from the timetable service, so the bus works the same when Home Assistant is off. Don't have Home Assistant? Use the normal firmware.
+Optional. The departures come straight from the timetable service either way, so the bus works the same without Home Assistant, and when Home Assistant is off.
 
-**Install:** use [`firmware/tinybus-ha.factory.bin`](firmware/tinybus-ha.factory.bin) for a new board, as described under [Install](#install). A bus that already runs TinyBus can be updated over wifi: open its settings page, "Wifi and updates", and pick [`firmware/tinybus-ha.ota.bin`](firmware/tinybus-ha.ota.bin). Your stops are kept. To go back, do the same with `firmware/tinybus.ota.bin`.
+**Connect:** Home Assistant finds the bus by itself, under Settings > Devices & services. Choose Add. There is no key to copy: Home Assistant makes one for your bus the first time.
 
-**Connect:** Home Assistant should find the bus by itself, under Settings > Devices & services. Choose Add. There is no key to copy: Home Assistant makes one for your bus the first time.
+It uses the ESPHome integration that comes with Home Assistant. You don't need HACS or any extra apps.
+
+This needs version 1.1 or newer. To update, download [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin) and upload it on the settings page of the bus, under "Wifi and updates". Your stops are kept.
+
+It runs on my own bus. Mine was known to Home Assistant from before, so adding a brand new one is the part I have not tried. Does something not work? [Tell me here](https://github.com/karkandreas/tinybus/issues).
 
 | In Home Assistant | |
 |---|---|
@@ -95,6 +97,8 @@ Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and *
 | Extra info text | Up to three short lines with <code>&#124;</code> between them, shown for a few seconds every other minute when there is no hurry. Empty means nothing |
 | Extra info | Turns those short glimpses on or off |
 | Action `esphome.tinybus_xxxxxx_show_message` | Shows a message on top of the departures for as many seconds as you choose |
+
+The bus doesn't need to know what you want to show. It shows the text it gets, and you decide what and when in your own automations: a parcel, the oven, a birthday.
 
 Example: say it on the bus when the washing is done. Replace the names with your own.
 
@@ -108,6 +112,20 @@ actions:
     data:
       message: The washing is done
       seconds: 30
+```
+
+Example: a short glimpse now and then with something from a sensor.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.outdoor_temperature
+actions:
+  - action: text.set_value
+    target:
+      entity_id: text.tinybus_xxxxxx_extra_info_text
+    data:
+      value: "Outside|{{ states('sensor.outdoor_temperature') }} °C"
 ```
 
 "Forget wifi" and "Delete everything" also delete the key. Remove the bus from Home Assistant and add it again after that.
@@ -130,7 +148,7 @@ If the next departure is more than 90 minutes away, only its time is shown.
 - "From A to B" trips, changes and "last bus tonight" work with Entur only.
 - Letters outside the Latin alphabet are not in the font. Greek, Cyrillic, Arabic and Asian names can't be shown.
 - Time zones are worked out by your phone when you choose a stop. Zones without fixed yearly rules need a new save when the clocks change.
-- The settings page has no password. Anyone on your wifi can change the stops or upload firmware. Other web sites are blocked from doing it. Don't open it to the internet.
+- The settings page has no password. Anyone on your wifi can change the stops or upload firmware. Until you have added the bus to Home Assistant, others on your wifi can add it to theirs. Other web sites are blocked from doing it. Don't open it to the internet.
 
 ## Be kind to the timetable services
 
@@ -142,7 +160,6 @@ Both services are free. Transitous is asked every 2 minutes when a departure is 
 
 ```
 tinybus.yaml            hardware and ESPHome set-up
-tinybus-ha.yaml         adds the connection to Home Assistant
 tinybus/tinybus_core.h  settings, requests, parsing, choice of departure (no hardware)
 tinybus/tinybus_screens.h, tinybus_texts.h   the pictures and the languages
 tinybus/tinybus_app.h   wifi, storage, fetching, web server
