@@ -12,6 +12,8 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 - Bus, tram, metro, train and boat. Screen texts in English, Norwegian and German.
 - Set up from your phone. The settings page lives inside the bus.
 
+**Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
+
 ## Does it cover my stop?
 
 Look up your stop on [transitous.org](https://transitous.org/) before you order parts. If departures show up there, they should show up on the bus. In Norway all public transport is covered by Entur.
