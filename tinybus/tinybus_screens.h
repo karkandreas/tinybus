@@ -9,7 +9,7 @@ namespace tinybus {
 enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3 };
 
 struct Picture {
-  enum Type { MESSAGE, GREETING, QR, NEXT, COUNTDOWN, LIST } type{MESSAGE};
+  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST } type{MESSAGE};
   struct Row {
     std::string time, route, in;
     uint32_t c_time, c_route, c_in;
@@ -58,6 +58,27 @@ template<class L> void ring_of_dots(L &l, int radius, int step, int size, uint32
   }
 }
 
+// Free text over as many as five lines, in the middle of the screen
+template<class L> void wrapped(L &l, uint32_t color, const std::string &s) {
+  std::vector<std::string> rows{""};
+  for (size_t i = 0; i < s.size();) {
+    size_t e = s.find(' ', i);
+    if (e == std::string::npos) e = s.size();
+    std::string word = s.substr(i, e - i);
+    i = e + 1;
+    if (word.empty()) continue;
+    std::string longer = rows.back().empty() ? word : rows.back() + " " + word;
+    if (rows.back().empty() || l.width(SMALL, longer) <= 176) rows.back() = longer;
+    else if (rows.size() < 5) rows.push_back(word);
+    else {
+      rows.back() += "…";
+      break;
+    }
+  }
+  int y = 120 - (int) (rows.size() - 1) * 13;
+  for (auto &r : rows) line(l, y, color, r, 108), y += 26;
+}
+
 template<class L> void draw(L &l, const Picture &b) {
   auto F = [&](uint32_t f) { return dim(f, b.light); };
   const Strings &S = STRINGS[b.language];
@@ -70,6 +91,10 @@ template<class L> void draw(L &l, const Picture &b) {
       line(l, 96, F(WHITE), b.t1, 114);
       line(l, 124, F(GREY), b.t2, 114);
       line(l, 148, F(GREY), b.t3, 114);
+      return;
+    case Picture::NOTE:
+      ring_of_dots(l, 113, 6, 3, F(YELLOW));
+      wrapped(l, F(WHITE), b.t1);
       return;
     case Picture::LIST: {
       if (b.test) l.text(120, 25, TINY, F(ORANGE), S.test);

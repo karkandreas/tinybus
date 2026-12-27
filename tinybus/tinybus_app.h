@@ -165,8 +165,32 @@ class TinyBus final : public AsyncWebHandler {
       b.language = config_.language;
       next_text_ = v.found ? (shift_ ? "TEST: " : "") + v.a.line + " " + v.a.to + ", " + clock(v.a.at) + ", " + v.a.stop : "";
       message_ = b.type == Picture::MESSAGE ? b.t1 : "";
+      next_ = Next{};
+      if (v.found && !shift_) next_ = {true, v.a.live, v.leave, v.late, v.a.line.empty() ? v.a.to : v.a.line + " " + v.a.to, v.a.stop, clock(v.a.at)};
+      // Extra info: 6 of 128 seconds, never at night or when it's nearly time to leave
+      bool calm = b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
+      if (info_on_ && !info_.empty() && calm && !night && ms - info_seen_ms_ < 90000 && now % 128 >= 8 && now % 128 < 14) {
+        b = Picture{};
+        std::string *lines[] = {&b.t1, &b.t2, &b.t3};
+        size_t from = 0;
+        for (auto *l : lines) {
+          size_t to = info_.find('|', from);
+          *l = info_.substr(from, to == std::string::npos ? to : to - from);
+          if (to == std::string::npos) break;
+          from = to + 1;
+        }
+      }
       // Codes and the greeting must be readable at night too
-      if (b.type != Picture::QR && b.type != Picture::GREETING) b.light = night ? config_.light_night : config_.light;
+      if (b.type != Picture::QR && b.type != Picture::GREETING) {
+        if (!note_.empty() && (int32_t) (note_until_ - ms) > 0) {
+          b = Picture{};
+          b.type = Picture::NOTE;
+          b.t1 = note_;
+        } else {
+          note_.clear();
+        }
+        b.light = !screen_on_ ? 0 : night ? config_.light_night : config_.light;
+      }
     }
     if (!drawn_ || !(b == picture_)) {
       if (b.type == Picture::QR && b.qr != qr_text_) {
@@ -183,6 +207,60 @@ class TinyBus final : public AsyncWebHandler {
   void draw_screen(display::Display &d) {
     Canvas l{d, font_, qr_};
     draw(l, picture_);
+  }
+
+  // ---- for Home Assistant (tinybus-ha.yaml). The bus works the same without it ----
+  struct Next {
+    bool found{false}, live{false};
+    int leave{0}, late{0};
+    std::string line, stop, at;
+  };
+  Next next() {
+    std::lock_guard<std::mutex> lock(m_);
+    return next_;
+  }
+  std::string next_text() {
+    std::lock_guard<std::mutex> lock(m_);
+    return next_text_;
+  }
+  bool contact_ok() {
+    std::lock_guard<std::mutex> lock(m_);
+    return errors_ < 3;
+  }
+  // Shown on top of the departures for a while
+  void show_note(const std::string &text, int seconds) {
+    std::lock_guard<std::mutex> lock(m_);
+    note_ = clean(text.c_str(), 120);
+    note_until_ = millis() + (uint32_t) clamp(seconds, 1, 3600) * 1000;
+  }
+  // Up to three lines with "|" between them, shown for a few seconds every other minute. Empty or "-" = nothing
+  void set_info(const std::string &text) {
+    std::lock_guard<std::mutex> lock(m_);
+    info_ = text == "-" || text == "unknown" || text == "unavailable" ? "" : clean(text.c_str(), 120);
+  }
+  void set_info_on(bool on) { info_on_ = on; }
+  bool info_on() const { return info_on_; }
+  // Old news is not shown when Home Assistant is away
+  void seen_home_assistant() { info_seen_ms_ = millis(); }
+  void set_screen(bool on) { screen_on_ = on; }
+  bool screen_on() const { return screen_on_; }
+  int walk(size_t i) {
+    std::lock_guard<std::mutex> lock(m_);
+    const Config &c = has_new_config_ ? new_config_ : config_;
+    return i < c.trips.size() ? c.trips[i].walk : -1;
+  }
+  void set_walk(size_t i, int minutes) {
+    change([&](Config &c) {
+      if (i < c.trips.size() && c.trips[i].walk != minutes) c.trips[i].walk = clamp(minutes, 0, 60), refetch_ = true;
+    });
+  }
+  int light(bool night) {
+    std::lock_guard<std::mutex> lock(m_);
+    const Config &c = has_new_config_ ? new_config_ : config_;
+    return night ? c.light_night : c.light;
+  }
+  void set_light(bool night, int percent) {
+    change([&](Config &c) { night ? c.light_night = clamp(percent, 0, 100) : c.light = clamp(percent, 10, 100); });
   }
 
   // ---- settings page ----
@@ -267,6 +345,12 @@ class TinyBus final : public AsyncWebHandler {
   }
 
  protected:
+  template<class F> void change(F f) {
+    std::lock_guard<std::mutex> lock(m_);
+    if (!has_new_config_) new_config_ = config_;
+    f(new_config_);
+    has_new_config_ = true;
+  }
   // Browsers always say which page a POST comes from. Programs such as curl don't, and are let through.
   static bool same_origin(AsyncWebServerRequest *r) {
     auto origin = r->get_header("Origin");
@@ -281,6 +365,7 @@ class TinyBus final : public AsyncWebHandler {
       std::lock_guard<std::mutex> lock(m_);
       new_config_ = std::move(o);
       has_new_config_ = true;
+      refetch_ = true;
       return true;
     }
     JsonDocument d;
@@ -416,7 +501,8 @@ class TinyBus final : public AsyncWebHandler {
         save = true;
         text = config_json(config_);
         zone = config_.tz;
-        forget_boards();
+        if (refetch_) forget_boards();
+        refetch_ = false;
       }
       if (!new_ssid_.empty() && ms - new_wifi_ms_ > 1500) {  // let the answer reach the phone first
         ssid.swap(new_ssid_);
@@ -645,10 +731,14 @@ class TinyBus final : public AsyncWebHandler {
   uint8_t evening_mask_{0};
 
   std::atomic<int> shift_{0}, http_status_{0};
+  std::atomic<bool> screen_on_{true}, info_on_{true};
+  std::atomic<uint32_t> info_seen_ms_{0};
   std::mutex m_;  // everything below is shared between the tasks
   Config config_, new_config_;
-  bool has_new_config_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
-  std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_;
+  bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
+  std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;
+  Next next_;
+  uint32_t note_until_{0};
   uint32_t new_wifi_ms_{0}, forget_ms_{0}, edition_{0}, preview_until_{0};
   int wanted_shift_{0}, forget_{0}, minute_{0}, weekday_{0}, pause_{60}, errors_{0};
   uint8_t mask_fetched_{0}, mask_asked_{0};

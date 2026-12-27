@@ -3,7 +3,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, home-assistant]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,10 +28,18 @@ jobs:
           mkdir -p docs/firmware
           cp .esphome/build/tinybus/build/firmware.factory.bin docs/firmware/tinybus.factory.bin
           cp .esphome/build/tinybus/build/firmware.ota.bin docs/firmware/tinybus.ota.bin
+          mkdir -p ha
+          esphome -s contact "https://github.com/${{ github.repository }}" compile tinybus-ha.yaml
+          cp .esphome/build/tinybus/build/firmware.factory.bin ha/tinybus-ha.factory.bin
+          cp .esphome/build/tinybus/build/firmware.ota.bin ha/tinybus-ha.ota.bin
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
           path: docs/firmware
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-ha
+          path: ha
       - uses: actions/upload-pages-artifact@v3
         if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
         with:

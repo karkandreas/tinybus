@@ -76,6 +76,39 @@ To find the settings again, unplug the bus and plug it back in. The code is show
 
 Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
 
+## Home Assistant (test version, not tried on a real bus yet)
+
+`tinybus-ha.yaml` is the same bus with a connection to Home Assistant on top. The departures still come straight from the timetable service, so the bus works the same when Home Assistant is off. Don't have Home Assistant? Use the normal firmware.
+
+**Install:** use [`firmware/tinybus-ha.factory.bin`](firmware/tinybus-ha.factory.bin) for a new board, as described under [Install](#install). A bus that already runs TinyBus can be updated over wifi: open its settings page, "Wifi and updates", and pick [`firmware/tinybus-ha.ota.bin`](firmware/tinybus-ha.ota.bin). Your stops are kept. To go back, do the same with `firmware/tinybus.ota.bin`.
+
+**Connect:** Home Assistant should find the bus by itself, under Settings > Devices & services. Choose Add. There is no key to copy: Home Assistant makes one for your bus the first time.
+
+| In Home Assistant | |
+|---|---|
+| Minutes to leave, Next departure, Line, Stop, Departure time, Live time, Delay | Show them, or use them in automations |
+| Screen | Turn the screen off when nobody is home |
+| Brightness by day and at night, Walk to stop 1 and 2 | The same settings as on the bus's own page |
+| Extra info text | Up to three short lines with <code>&#124;</code> between them, shown for a few seconds every other minute when there is no hurry. Empty means nothing |
+| Extra info | Turns those short glimpses on or off |
+| Action `esphome.tinybus_xxxxxx_show_message` | Shows a message on top of the departures for as many seconds as you choose |
+
+Example: say it on the bus when the washing is done. Replace the names with your own.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.washing_machine
+    to: "done"
+actions:
+  - action: esphome.tinybus_xxxxxx_show_message
+    data:
+      message: The washing is done
+      seconds: 30
+```
+
+"Forget wifi" and "Delete everything" also delete the key. Remove the bus from Home Assistant and add it again after that.
+
 ## On the screen
 
 | You see | It means |
@@ -106,6 +139,7 @@ Both services are free. Transitous is asked every 2 minutes when a departure is 
 
 ```
 tinybus.yaml            hardware and ESPHome set-up
+tinybus-ha.yaml         adds the connection to Home Assistant
 tinybus/tinybus_core.h  settings, requests, parsing, choice of departure (no hardware)
 tinybus/tinybus_screens.h, tinybus_texts.h   the pictures and the languages
 tinybus/tinybus_app.h   wifi, storage, fetching, web server
