@@ -44,9 +44,26 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
         with:
           path: docs
+  # Puts the test firmware for Home Assistant in firmware/ on the test branch
+  firmware-ha:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/home-assistant' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-ha
+          path: firmware
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add firmware && git commit -m "Firmware for Home Assistant (test)" && git push
   publish:
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
