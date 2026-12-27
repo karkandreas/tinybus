@@ -72,7 +72,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .steps img{width:100%;border:7px solid #15161a;border-radius:30px;box-shadow:0 0 0 1px #ffffff2e}.steps li:first-child img{border-radius:50%;border-width:12px;background:#000}
 .steps a{display:block}.steps li:not(:first-child) img{aspect-ratio:2/3;object-fit:cover;object-position:top}
 .langs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:26px 60px;align-items:center;margin-top:clamp(30px,4vw,54px);padding-top:clamp(26px,3vw,40px);border-top:2px solid var(--line)}.langs h3{font-size:26px}.langs p{margin-top:10px}.langs a{color:inherit}#langs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2vw,26px)}#langs figure{margin:0;text-align:center;font-weight:700}#langs canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;border:clamp(4px,.8vw,9px) solid #15161a;margin-bottom:8px;box-shadow:0 0 0 1px #ffffff2e}
-@media(max-width:760px){.langs{grid-template-columns:minmax(0,1fr)}}
+.upd{align-items:start}.upd p{margin:0}
+@media(max-width:760px){.langs{grid-template-columns:minmax(0,1fr)}.upd{gap:10px}}
 @media(max-width:900px){#setup{padding-block:40px}.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 34px;margin-top:24px}.steps li{display:grid;grid-row:auto;grid-template:auto/132px minmax(0,1fr);gap:18px;align-items:center}.steps li a{order:-1}.steps li img,.steps li:not(:first-child) img{aspect-ratio:1;border-width:5px}.steps li:not(:first-child) img{border-radius:20px}.steps li:nth-child(3) img{object-position:50% 47%}}
 @media(max-width:640px){.steps{grid-template-columns:minmax(0,1fr);gap:16px}}
 </style>
@@ -84,8 +85,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
     <li><div><h3>Pick your stop</h3><p>Search for it, then choose direction, lines and how many minutes you need to walk.</p></div><a href="photos/setup-3.jpg"><img src="photos/setup-3.jpg" width="720" height="1640" loading="lazy" alt="Settings page: stop Keiser Wilhelms gate, direction, lines and walking time"></a></li>
     <li><div><h3>Make it yours</h3><p>Dim it at night, add a greeting, or decide when it shows the list of departures.</p></div><a href="photos/setup-4.jpg"><img src="photos/setup-4.jpg" width="720" height="1640" loading="lazy" alt="Settings page: greeting, brightness by day and night, and the list of departures"></a></li>
   </ol>
-  <div class="langs"><div><h3>Speaks English, Norwegian and German</h3><p>You choose the language of the screen. The settings page follows the language of your phone. Missing yours? <a href="https://github.com/karkandreas/tinybus/blob/main/tinybus/tinybus_texts.h">Add it on GitHub.</a></p></div>
+  <div class="langs"><div><h3>Speaks English, Norwegian and German</h3><p>You choose the language of the screen. The settings page starts in the language of your phone. Missing yours? <a href="https://github.com/karkandreas/tinybus/blob/main/tinybus/tinybus_texts.h">Add it on GitHub.</a></p></div>
     <div id="langs"><figure><canvas width="460" height="460"></canvas><figcaption lang="en">English</figcaption></figure><figure><canvas width="460" height="460"></canvas><figcaption lang="no">Norsk</figcaption></figure><figure><canvas width="460" height="460"></canvas><figcaption lang="de">Deutsch</figcaption></figure></div></div>
+  <div class="langs upd"><h3>Updates over wifi</h3><p>New versions come on GitHub. Download <a href="https://github.com/karkandreas/tinybus/blob/main/firmware/tinybus.ota.bin">tinybus.ota.bin</a> and upload it on the settings page, under “Wifi and updates”. No cable, and your stops and wifi are kept.</p></div>
 </div></section>
 
 <style>
