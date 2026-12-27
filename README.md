@@ -28,15 +28,15 @@ Look up your stop on [transitous.org](https://transitous.org/) before you order 
 
 | Part | Note |
 |---|---|
-| ESP32-C3 SuperMini | About 18 x 22.5 mm, USB-C, 4 MB flash |
-| GC9A01 round screen, 1.28", 240 x 240, SPI, 7 pins | Blue board, round part 38 mm. Measure yours first |
-| 7 thin wires, about 10 cm | Soldered to the ESP32, female plugs towards the screen |
+| ESP32-C3 SuperMini | About 18 x 22.5 mm, USB-C, 4 MB flash. Easiest with the pins already on: no soldering |
+| GC9A01 round screen, 1.28", 240 x 240, SPI, 7 pins | Blue board with pins, round part 38 mm. Measure yours first |
+| 7 jumper wires, about 10 cm | Female to female. Soldered wires work too |
 | USB-C cable | Must carry data the first time |
 | PLA, about 95 g | Blue, black and yellow |
 
 ## Install
 
-Do this before you solder, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
+Do this first, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
 
 **From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin).
 
@@ -57,6 +57,13 @@ Build guide with photos: [TinyBus-build-guide.pdf](docs/TinyBus-build-guide.pdf)
 | DC | GPIO7 |
 | CS | GPIO6 |
 | RST | GPIO10 |
+
+Any wire colours will do. Solder it, or don't: the same chassis fits both, and **the wires always point up**.
+
+- **Pins already on the board:** lay it upside down in the bus and plug in the jumper wires.
+- **You solder pins or wires yourself:** do it from the side with the USB socket, and lay the board with that side up.
+
+<img src="docs/photos/inside.jpg" width="45%" alt="The open bus from behind: the ESP32 lies upside down in its cradle, with seven jumper wires to the screen">
 
 ## Set up
 
