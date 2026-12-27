@@ -64,7 +64,7 @@ export async function createBus(box,labels){
   for(const n of['pointerup','pointercancel'])box.addEventListener(n,()=>{grab=null;idle=performance.now()+9000});
   box.addEventListener('keydown',e=>{const d={ArrowLeft:-.25,ArrowRight:.25}[e.key];if(d){want.yaw+=d;idle=performance.now()+9000;e.preventDefault()}});
   await fonts;requestAnimationFrame(frame);
-  return{show(x){drawScreen(pic,x);tex.needsUpdate=true;dirty=true},color(c){paint.body.color.set(c);dirty=true},
+  return{show(x){drawScreen(pic,x);tex.needsUpdate=true;dirty=true},color(part,c){paint[part].color.set(c);dirty=true},
     apart(on){want.apart=on?1:0;if(on){want.yaw=-.72;want.pitch=.3}idle=performance.now()+4000},
     // For making pictures: one exact position, nothing moves by itself
     pose(p){still=true;Object.assign(now,p);render()}}
