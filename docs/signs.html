@@ -27,7 +27,7 @@ main{padding:clamp(26px,4vw,56px) max(5vw,18px)}main>div{max-width:1180px;margin
 h2{font-size:28px;margin-bottom:14px}section+section{margin-top:38px}.hint{color:var(--soft);font-size:16px;margin:-6px 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{display:flex;align-items:center;gap:8px;min-height:44px;padding:3px 14px 0 10px;border:2px solid var(--line);border-radius:10px;background:none;font-size:16px;font-weight:600}
 .chips button::before{content:attr(data-n);color:var(--t);font:800 14px/25px Overpass,Arial,sans-serif;text-align:center}.two button::before{content:""}.chips button::before,.two button::before{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px light-dark(#0006,#fff8);margin-top:-3px}.chips [aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}.chips .plus{border-style:dashed;border-color:currentColor;padding:3px 14px 0}.chips .plus::before{display:none}.pick{margin-top:16px}
-label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:5px}input:not([type=file],[type=range]){width:100%;min-height:50px;padding:4px 14px 0;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font:700 20px Overpass,Arial,sans-serif;text-transform:uppercase}
+label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:5px}input:not([type=file],[type=range],[type=color]){width:100%;min-height:50px;padding:4px 14px 0;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font:700 20px Overpass,Arial,sans-serif;text-transform:uppercase}
 .form{display:grid;gap:18px}.seg{display:grid;grid-template-columns:repeat(3,auto);border:2px solid var(--ink);border-radius:10px;overflow:hidden}.seg.half{grid-template-columns:1fr 1fr}.seg button{min-height:46px;padding:3px 8px 0;line-height:1.15;border:0;background:none;font-weight:700;font-size:16px}.seg [aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .two{display:flex;flex-wrap:wrap;gap:2px;margin-left:-7px}.two button{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.two button::before{width:28px;height:28px;margin:0}.two [aria-pressed=true]::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 #big{display:block;width:100%;height:auto;border-radius:5.2%/6.8%;box-shadow:0 0 0 1px light-dark(#0004,#fff6);cursor:grab;touch-action:none}#big:active{cursor:grabbing}#fbig label{margin-top:16px}
@@ -43,6 +43,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 @media(max-width:900px){header{grid-template-columns:minmax(0,1fr);padding:0}header>div:first-child{padding:26px max(5vw,18px) 0}#bus{height:62vw}body{overflow-x:visible}main>div{grid-template-columns:minmax(0,1fr)}
  .stage{position:sticky;top:0;z-index:2}header{display:contents}header>div{background:var(--sun)}.stage{border-bottom:2px solid var(--ink)}.stage #bus{height:min(52vw,270px)}}
 @media(max-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+#fpic #found{margin:8px 0 14px}#find{text-transform:none;-webkit-appearance:none;appearance:none}#find::placeholder{color:var(--soft);opacity:1;font-weight:500}.hits{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:262px;overflow-y:auto;margin-bottom:18px;padding:3px}.hits button{aspect-ratio:1;padding:6px;border:2px solid var(--line);border-radius:10px;background:#fff}.hits img{width:100%;height:100%}.hits [aria-pressed=true]{border-color:light-dark(#15161a,#ffc91a);box-shadow:0 0 0 1px light-dark(#15161a,#ffc91a)}
+.part{display:grid;grid-template-columns:34px 26px minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding:3px 0}.part::before{content:'→';grid-area:1/2;font-weight:700;text-align:center;color:var(--soft)}.part i{grid-area:1/1;width:34px;height:34px;border-radius:8px;background:var(--c);box-shadow:0 0 0 1px light-dark(#0006,#fff8)}.part .two{margin:0;grid-area:1/3}.part .two button::before{content:attr(data-n);color:var(--t);font:800 14px/31px Overpass,Arial,sans-serif;text-align:center}
+.mix{position:relative;width:44px;height:44px;margin:0;display:grid;place-items:center}.mix::before{content:'';width:28px;height:28px;border-radius:50%;background:var(--c,conic-gradient(#c12e1f,#f7d117,#1f8a4c,#8fcdea,#0078bf,#6b4a9e,#c12e1f));box-shadow:0 0 0 1px light-dark(#0006,#fff8)}.mix.on::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}.mix input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.mix:focus-within{outline:3px solid var(--link);border-radius:50%}
 [hidden]{display:none!important}.file{position:relative}.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.file span{display:flex;align-items:center;justify-content:center;min-height:50px;padding:4px 14px 0;border:2px dashed var(--ink);border-radius:10px;font-weight:700}.file input:focus-visible+span{outline:3px solid var(--link);outline-offset:3px}.form .hint{margin:8px 0 0}
 footer.band{padding-block:34px}
 </style>
@@ -52,21 +55,23 @@ footer.band{padding-block:34px}
 </header>
 <main><div>
   <div>
-    <section><h2>Colours you have</h2><p class="hint">Tap a place in the AMS, then the colour that sits there. Two nozzles, like the X2D? Put the spool on the side last.</p>
+    <section><h2>Colours you have</h2><p class="hint">Tap a place in the AMS, then the colour that sits there. Two nozzles, like the X2D? Put the spool on the side last. The closest colour is good enough: what you load is what you get.</p>
       <div class="chips" id="slots" role="group" aria-label="Filaments"></div>
       <div class="pick"><div class="row"><span class="lab" id="which"></span><button id="drop" class="link" type="button">Remove</button></div><div class="two" id="palette" role="group" aria-label="Colour"></div></div></section>
     <section><h2>This sign</h2><div class="form">
       <div class="seg" id="style" role="group" aria-label="Layout"><button type="button" data-s="line">Number and place</button><button type="button" data-s="name">Two lines</button><button type="button" data-s="picture">Picture</button></div>
-      <div id="fpic"><div class="file"><input id="pic" type="file" accept="image/*" aria-label="Choose a picture"><span id="picname">Choose a picture</span></div><p class="hint">Simple logos and drawings work best. The picture stays on your device. Only use ones you are allowed to.</p></div>
+      <div id="fpic"><label for="find">Search for a drawing</label><input id="find" type="search" placeholder="Try santa, cinema or zoo" autocomplete="off" spellcheck="false" enterkeyhint="search"><p class="hint" id="found" role="status"></p><div class="hits" id="hits"></div>
+        <div class="file"><input id="pic" type="file" accept="image/*" aria-label="Use your own picture"><span id="picname">Or use your own picture</span></div><p class="hint">Simple logos and drawings work best. The picture stays on your device. Only use ones you are allowed to.</p></div>
       <div id="fbig"><canvas id="big" width="921" height="702" tabindex="0" role="img" aria-label="The sign, enlarged. Drag, or use the arrow keys, to move the picture."></canvas><p class="hint">Just what gets printed, enlarged. Drag to move the picture.</p><p class="warn" id="thin" role="status">Some lines are thinner than the printer can draw, so they are missing. Make the picture larger and show just a part of it, or use a simpler one.</p>
         <label for="zoom">Size of the picture: <output id="zn" for="zoom"></output></label><input id="zoom" type="range" min="50" max="400" step="5"></div>
+      <div id="fone"><span class="lab">Drawing</span><div class="seg half" id="one" role="group" aria-label="Drawing"><button type="button">In colours</button><button type="button">One colour</button></div></div>
+      <div id="fparts"><span class="lab">Which filament each colour gets</span><div id="parts"></div></div>
       <div id="fmiss"><p id="miss"></p><button id="add" class="btn" type="button">Add them to my colours</button></div>
       <div id="ftop"><label for="top" id="ltop">Number</label><input id="top" maxlength="16" autocomplete="off" spellcheck="false"></div>
       <div><label for="name" id="lname">Place</label><input id="name" maxlength="18" autocomplete="off" spellcheck="false"></div>
       <div><span class="lab">Border</span><div class="seg half" id="border" role="group" aria-label="Border"><button type="button">With</button><button type="button">Without</button></div></div>
       <div><span class="lab">Background</span><div class="two" id="bg" role="group" aria-label="Background"></div></div>
       <div id="ffg"><span class="lab" id="lfg">Text and border</span><div class="two" id="fg" role="group" aria-label="Text and border"></div></div>
-      <div id="fcount"><span class="lab">Colours in the picture, at most</span><div class="seg" id="count" role="group" aria-label="Colours in the picture"><button type="button">2</button><button type="button">3</button><button type="button">4</button></div></div>
       <p id="note" role="status"></p></div></section>
   </div>
   <div>
@@ -76,34 +81,37 @@ footer.band{padding-block:34px}
   </div>
 </div></main>
 <style>footer{background:var(--sun);font-size:16px}footer a{color:inherit}footer .in{max-width:1180px;margin:auto}</style>
-<footer class="band"><div class="in"><p>Everything happens in your browser, and nothing you write is sent anywhere. The signs fit the <a href="https://makerworld.com/en/models/3928372">TinyBus on MakerWorld</a>. The letters are Overpass, a font drawn for road signs.</p></div></footer>
+<footer class="band"><div class="in"><p>Everything happens in your browser, and nothing you write is sent anywhere. The signs fit the <a href="https://makerworld.com/en/models/3928372">TinyBus on MakerWorld</a>. The letters are Overpass, a font drawn for road signs. The drawings are <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji</a> by Microsoft, and the search words come from <a href="https://emojibase.dev">Emojibase</a>, both under the <a href="icons/LICENSE.txt">MIT license</a>.</p></div></footer>
 <script type="module">
-import*as S from'./3d/signs.js?v=7';import{fonts}from'./3d/screen.js?v=2';
+import*as S from'./3d/signs.js?v=9';import*as I from'./3d/icons.js?v=1';import{fonts}from'./3d/screen.js?v=2';
 const $=i=>document.getElementById(i),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const COLORS=[['White','#ffffff'],['Black','#17181b'],['Yellow','#f7d117'],['Blue','#0078bf'],['Red','#c12e1f'],['Green','#1f8a4c'],['Orange','#f0781e'],['Pink','#f2a3b8'],['Light blue','#8fcdea'],['Grey','#9b9ea0'],['Brown','#7d4f34'],['Purple','#6b4a9e']];
 // What the plate shows before you make your own
 const DEMO=[['12','Beach','line','#0078bf'],['School','Bus','name','#f7d117'],['Thanks','Transitous','name','#ffffff']];
 let bad='',slot=0,have=COLORS.slice(0,4).map(c=>c[1]),signs,cur=0,bus,n=0;
-const nameOf=c=>COLORS.find(x=>x[1]==c)[0],lum=c=>{const v=parseInt(c.slice(1),16);return(.3*(v>>16)+.59*(v>>8&255)+.11*(v&255))/255};
+const far=(a,b)=>[16,8,0].reduce((t,k)=>t+((parseInt(a.slice(1),16)>>k&255)-(parseInt(b.slice(1),16)>>k&255))**2,0),nameOf=c=>COLORS.find(x=>x[1]==c)?.[0]??`Own ${COLORS.reduce((a,b)=>far(b[1],c)<far(a[1],c)?b:a)[0].toLowerCase()}`,all=()=>[...COLORS.map(c=>c[1]),...have.filter(c=>!COLORS.some(x=>x[1]==c))],lum=c=>{const v=parseInt(c.slice(1),16);return(.3*(v>>16)+.59*(v>>8&255)+.11*(v&255))/255};
 const against=c=>have.filter(x=>x!=c).sort((a,b)=>Math.abs(lum(b)-lum(c))-Math.abs(lum(a)-lum(c)))[0];
-const make=([top,name,style],bg=have[(n++*3+3)%have.length])=>({top,name,style,bg,fg:against(bg),count:3,caption:'',border:true,zoom:1,dx:0,dy:0});
+const make=([top,name,style],bg=have[(n++*3+3)%have.length])=>({top,name,style,bg,fg:against(bg),one:false,to:{},caption:'',border:true,zoom:1,dx:0,dy:0});
 signs=DEMO.map(d=>make(d,d[3]));
 const pic=s=>{const c=el('canvas',{width:307,height:234});S.draw(c,s);return c};
 const press=(b,on)=>b.setAttribute('aria-pressed',!!on);
+// A drawing from the search comes in two kinds: in colours, and as clean lines in one colour when the sign has only two
+function drawing(s){if(!s.icon)return;if(!s.one){s.picture=s.icon.full;s.parts=s.icon.parts;return}const m=s.icon.one,t=s.icon.tints??={};if(!t[s.fg]){const c=el('canvas',{width:m.width,height:m.height}),x=c.getContext('2d');x.drawImage(m,0,0);x.globalCompositeOperation='source-in';x.fillStyle=s.fg;x.fillRect(0,0,c.width,c.height);t[s.fg]=c}s.picture=t[s.fg];s.parts=[{c:s.fg,n:1}]}
 function show(){
-  const s=signs[cur],count=signs.length,pic_=s.style=='picture';for(const x of signs)x.have=have;
+  const s=signs[cur],count=signs.length,pic_=s.style=='picture';for(const x of signs){x.have=have;drawing(x)}
   // Filament places: tap one, then give it a colour
   const chip=(t,c,i)=>{const b=el('button',{type:'button',textContent:t,onclick(){slot=i;show()}});b.dataset.n=i+1;b.style.setProperty('--c',c);b.style.setProperty('--t',lum(c)>.55?'#15161a':'#fff');b.setAttribute('aria-label',`Filament ${i+1}, ${t}`);press(b,i==slot);return b};
   $('slots').replaceChildren(...have.map((c,i)=>chip(nameOf(c),c,i)),...have.length<8?[el('button',{type:'button',className:'plus',textContent:'Add',onclick(){have.push(COLORS.find(c=>!have.includes(c[1]))[1]);slot=have.length-1;show()}})]:[]);
   $('which').textContent=`Filament ${slot+1} is ${nameOf(have[slot]).toLowerCase()}. Change it to:`;$('drop').hidden=have.length<3;
-  $('palette').replaceChildren(...COLORS.map(([t,c])=>{const b=el('button',{type:'button',title:t,onclick(){const was=have[slot],at=have.indexOf(c);if(at>=0)have[at]=was;else for(const s of signs)for(const k of['bg','fg'])if(s[k]==was)s[k]=c;have[slot]=c;show()}});b.style.setProperty('--c',c);b.setAttribute('aria-label',t);press(b,c==have[slot]);return b}));
+  const change=c=>{const was=have[slot],at=have.indexOf(c);if(at>=0)have[at]=was;else for(const s of signs){for(const k of['bg','fg'])if(s[k]==was)s[k]=c;for(const k in s.to)if(s.to[k]==was)s.to[k]=c}have[slot]=c;show()},own=!COLORS.some(x=>x[1]==have[slot]),mix=el('input',{type:'color',value:have[slot],onchange(){change(this.value.toLowerCase())}});mix.setAttribute('aria-label','Another colour');
+  $('palette').replaceChildren(...COLORS.map(([t,c])=>{const b=el('button',{type:'button',title:t,onclick(){change(c)}});b.style.setProperty('--c',c);b.setAttribute('aria-label',t);press(b,c==have[slot]);return b}),el('label',{className:'mix'+(own?' on':''),title:'Another colour'},mix));if(own)mix.parentNode.style.setProperty('--c',have[slot]);
   for(const k of['bg','fg']){const o=k=='bg'?'fg':'bg';$(k).replaceChildren(...have.map(c=>{const b=el('button',{type:'button',onclick(){if(s[o]==c)s[o]=s[k];s[k]=c;show()}});b.style.setProperty('--c',c);b.setAttribute('aria-label',nameOf(c));press(b,s[k]==c);return b}))}
   for(const b of $('style').children)press(b,b.dataset.s==s.style);
-  const lack=pic_&&s.picture?s.main.filter(c=>!have.includes(c)):[],w=lack.map(c=>nameOf(c).toLowerCase());$('fmiss').hidden=!lack.length;$('miss').textContent=`The picture also has ${w.join(' and ')}, which ${w.length>1?'are':'is'} not among your colours. The closest one you have is used instead.`;$('add').textContent=w.length>1?'Add them to my colours':`Add ${w[0]} to my colours`;
+  const lines=pic_&&s.icon&&s.one,lack=pic_&&s.picture&&!lines&&!Object.keys(s.to).length?s.main.filter(c=>!have.includes(c)):[],w=lack.map(c=>nameOf(c).toLowerCase());$('fmiss').hidden=!lack.length;$('miss').textContent=`The picture also has ${w.join(' and ')}, which ${w.length>1?'are':'is'} not among your colours. The closest one you have is used instead.`;$('add').textContent=w.length>1?'Add them to my colours':`Add ${w[0]} to my colours`;
   $('fbig').hidden=!(pic_&&s.picture);if(pic_&&s.picture){S.draw($('big'),s);$('thin').hidden=S.thin(s)<.35;$('zoom').value=s.zoom*100;$('zn').textContent=Math.round(s.zoom*100)+' %'}
-  $('ftop').hidden=pic_;$('fpic').hidden=$('fcount').hidden=!pic_;$('picname').textContent=s.picture?'Change the picture':'Choose a picture';[...$('count').children].forEach((b,i)=>press(b,s.count==i+2));
+  $('ftop').hidden=pic_;$('fpic').hidden=!pic_;$('fone').hidden=!(pic_&&s.icon);[...$('one').children].forEach((b,i)=>press(b,s.one==!!i));$('fparts').hidden=!(pic_&&s.picture&&!lines);if(!$('fparts').hidden){const gets=S.filaments(s);$('parts').replaceChildren(...s.parts.map((p,i)=>{const from=el('i',{title:nameOf(p.c)});from.style.setProperty('--c',p.c);const row=el('div',{className:'two'},...have.map((c,j)=>{const b=el('button',{type:'button',title:nameOf(c),onclick(){s.to={...s.to,[i]:c};show()}});b.dataset.n=j+1;b.style.setProperty('--c',c);b.style.setProperty('--t',lum(c)>.55?'#15161a':'#fff');b.setAttribute('aria-label',`Filament ${j+1}, ${nameOf(c)}`);press(b,gets[i]==c);return b}));row.setAttribute('role','group');row.setAttribute('aria-label',`Colour ${i+1} in the picture, ${nameOf(p.c).replace('Own ','')}`);return el('div',{className:'part'},from,row)}))}$('picname').textContent=s.picture&&!s.icon?'Change your own picture':'Or use your own picture';for(const b of $('hits').children)press(b,s.icon?.id==b.dataset.id);
   $('ltop').textContent=s.style=='line'?'Number':'Small line';$('lname').textContent={line:'Place',name:'Large line',picture:'Text below, if you want'}[s.style];
-  const box=pic_?'caption':'name';$('top').value!=s.top&&($('top').value=s.top);$('name').value!=s[box]&&($('name').value=s[box]);[...$('border').children].forEach((b,i)=>press(b,s.border==!i));$('ffg').hidden=pic_&&!s.border&&!s.caption.trim();$('lfg').textContent=s.border?'Text and border':'Text';
+  const box=pic_?'caption':'name';$('top').value!=s.top&&($('top').value=s.top);$('name').value!=s[box]&&($('name').value=s[box]);[...$('border').children].forEach((b,i)=>press(b,s.border==!i));$('ffg').hidden=pic_&&!s.border&&!s.caption.trim()&&!lines;$('lfg').textContent=lines?'Drawing, text and border':s.border?'Text and border':'Text';
   $('plate').replaceChildren(...signs.map((x,i)=>{const b=el('button',{type:'button',onclick(){cur=i;show()}},pic(x));b.setAttribute('aria-label',S.label(x));press(b,i==cur);const li=el('li',{},b);if(count>1){const r=el('button',{type:'button',className:'x',onclick(){signs.splice(i,1);cur=Math.min(cur>i?cur-1:cur,signs.length-1);show()}});r.setAttribute('aria-label','Remove '+S.label(x));li.append(r)}return li}),
     ...count<20?[el('li',{},el('button',{type:'button',className:'add',textContent:'New sign',onclick(){signs.push(make(['','','line']));cur=signs.length-1;show();$('top').focus({preventScroll:innerWidth>900})}}))]:[]);
   const p=S.plan(signs,have),k=p.colors.length;
@@ -112,7 +120,7 @@ function show(){
   if(bus){const o=S.solids(s,p.back);bus.sign(o)}
 }
 for(const k of['top','name'])$(k).addEventListener('input',e=>{const s=signs[cur];s[k=='name'&&s.style=='picture'?'caption':k]=e.target.value;show()});
-$('style').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].style=b.dataset.s;show()}});
+$('style').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].style=b.dataset.s;show();if(b.dataset.s=='picture'&&!$('hits').childElementCount)find()}});
 let soon=0;const later=()=>{soon||=requestAnimationFrame(()=>{soon=0;show()})},move=(x,y)=>{const s=signs[cur],m=n=>Math.max(-30,Math.min(30,n));s.dx=m(s.dx+x);s.dy=m(s.dy+y);later()};
 $('zoom').addEventListener('input',e=>{const s=signs[cur],z=e.target.value/100;s.dx*=z/s.zoom;s.dy*=z/s.zoom;s.zoom=z;later()});
 let grab=null;$('big').addEventListener('pointerdown',e=>{grab=[e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId)});
@@ -121,9 +129,16 @@ for(const n of['pointerup','pointercancel'])$('big').addEventListener(n,()=>grab
 $('big').addEventListener('keydown',e=>{const d={ArrowLeft:[-.5,0],ArrowRight:[.5,0],ArrowUp:[0,.5],ArrowDown:[0,-.5]}[e.key];if(d){e.preventDefault();move(...d)}});
 $('add').addEventListener('click',()=>{have.push(...signs[cur].main.filter(c=>!have.includes(c)));have.length=Math.min(have.length,8);const s=signs[cur];if(s.own&&have.includes(s.own)&&s.bg!=s.own){s.bg=s.own;s.fg=against(s.bg)}show()});
 $('border').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].border=b==b.parentNode.firstElementChild;show()}});
-$('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].count=+b.textContent;show()}});
-$('pic').addEventListener('change',async e=>{const s=signs[cur],f=e.target.files[0];if(!f)return;bad='';try{s.picture=await S.readPicture(f);s.count=4;s.zoom=1;s.dx=s.dy=0;const t=S.studyPicture(s.picture,COLORS.map(c=>c[1]),have,s.bg);s.main=t.main;s.own=t.own;if(t.bg!=s.bg){s.bg=t.bg;s.fg=against(t.bg)}}catch(x){console.warn(x);bad='That file could not be read. Try a PNG, JPG or SVG.'}e.target.value='';show();bad=''});
-$('drop').addEventListener('click',()=>{have.splice(slot,1);slot=Math.min(slot,have.length-1);for(const s of signs){if(!have.includes(s.bg))s.bg=against(s.fg);if(!have.includes(s.fg)||s.fg==s.bg)s.fg=against(s.bg)}show()});
+$('one').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].one=b!=b.parentNode.firstElementChild;show()}});
+const use=(s,m,icon)=>{s.picture=m;s.icon=icon;s.zoom=1;s.dx=s.dy=0;s.to={};s.parts=S.partsOf(m);if(icon)icon.parts=s.parts;else s.one=false;const t=S.studyPicture(m,all(),have,s.bg);s.main=t.main;s.own=t.own;if(t.bg!=s.bg){s.bg=t.bg;s.fg=against(t.bg)}};
+$('pic').addEventListener('change',async e=>{const s=signs[cur],f=e.target.files[0];if(!f)return;bad='';try{use(s,await S.readPicture(f))}catch(x){console.warn(x);bad='That file could not be read. Try a PNG, JPG or SVG.'}e.target.value='';show();bad=''});
+let asked=0;async function find(){
+  const me=++asked,q=$('find').value.trim();try{const list=await I.search(q),img=await Promise.all(list.map(x=>I.svg(x)));if(me!=asked)return;
+    $('found').textContent=q?list.length?'':'Nothing for that word. Try a simpler one, in English, Spanish, German or Norwegian.':'';$('found').hidden=!$('found').textContent;$('hits').hidden=!list.length;
+    $('hits').replaceChildren(...list.map((x,i)=>{const b=el('button',{type:'button',title:x.names[0],async onclick(){const s=signs[cur];try{const[full,one]=await Promise.all([I.file(x).then(S.readPicture),I.file(x,true).then(S.readPicture)]);use(s,full,{id:x.id,full,one})}catch(e){console.warn(e);bad='The drawing did not load. Try again.'}show();bad=''}},el('img',{alt:x.names[0],src:'data:image/svg+xml,'+encodeURIComponent(img[i])}));b.dataset.id=x.id;press(b,signs[cur].icon?.id==x.id);return b}));$('hits').scrollTop=0
+  }catch(e){console.warn(e);if(me==asked){$('found').hidden=false;$('found').textContent='The drawings did not load. Check the connection and try again.'}}}
+$('find').addEventListener('input',find);
+$('drop').addEventListener('click',()=>{have.splice(slot,1);slot=Math.min(slot,have.length-1);for(const s of signs){s.to=Object.fromEntries(Object.entries(s.to).filter(e=>have.includes(e[1])));if(!have.includes(s.bg))s.bg=against(s.fg);if(!have.includes(s.fg)||s.fg==s.bg)s.fg=against(s.bg)}show()});
 $('clear').addEventListener('click',()=>{signs=[make(['','','line'],have[0])];cur=0;$("ex").textContent="Up to 20 signs on one plate.";show();$("top").focus()});
 $('get').addEventListener('click',async()=>{const a=el('a',{href:URL.createObjectURL(await S.project(signs,have)),download:'tinybus-signs.3mf'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)});
 show();

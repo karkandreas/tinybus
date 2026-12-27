@@ -52,6 +52,8 @@ const PX=10,NX=W*PX|0,NY=H*PX|0;
 const lab=(r,g,b)=>{const f=v=>(v/=255)>.04045?((v+.055)/1.055)**2.4:v/12.92;r=f(r);g=f(g);b=f(b);const l=Math.cbrt(.4122*r+.5363*g+.0515*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),n=Math.cbrt(.0883*r+.2817*g+.63*b);return[.2105*l+.7936*m-.0041*n,1.978*l-2.4286*m+.4506*n,.0259*l+.7828*m-.8087*n]};
 const labOf=c=>{const v=parseInt(c.slice(1),16);return lab(v>>16,v>>8&255,v&255)};
 const far=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+// From a colour in the picture to a filament. A pale grey with a hint of blue should become white, not blue
+const miss=(q,l)=>{const c=Math.hypot(q[1],q[2]);return far(q,l)+(c<.06?9*Math.max(0,Math.hypot(l[1],l[2])-c-.01)**2:0)};
 // Reads a file into a canvas, takes away a plain background and the empty edge
 export async function readPicture(file){
   const im=new Image(),url=URL.createObjectURL(file);im.src=url;await im.decode();
@@ -71,7 +73,7 @@ export function studyPicture(m,palette,have,bg){
   const labs=palette.map(labOf),n=palette.map(()=>0),blur=palette.map(()=>0),edge=[],on=(a,y)=>a>=0&&y>=0&&a<w&&y<h&&p[(y*w+a)*4+3]>150;let all=0,flat=0;
   // Along an edge two colours blend into a third that is not in the picture, so only even spots count
   const same=(i,j)=>Math.abs(p[i]-p[j])+Math.abs(p[i+1]-p[j+1])+Math.abs(p[i+2]-p[j+2])<30;
-  for(let y=0;y<h;y++)for(let a=0;a<w;a++){if(!on(a,y))continue;const i=(y*w+a)*4,q=lab(p[i],p[i+1],p[i+2]);let b=0;labs.forEach((l,j)=>{if(far(q,l)<far(q,labs[b]))b=j});blur[b]++;all++;if(on(a-1,y)&&on(a+1,y)&&on(a,y-1)&&on(a,y+1)&&same(i,i-4)&&same(i,i+4)&&same(i,i-w*4)&&same(i,i+w*4)){n[b]++;flat++}
+  for(let y=0;y<h;y++)for(let a=0;a<w;a++){if(!on(a,y))continue;const i=(y*w+a)*4,q=lab(p[i],p[i+1],p[i+2]);let b=0;labs.forEach((l,j)=>{if(miss(q,l)<miss(q,labs[b]))b=j});blur[b]++;all++;if(on(a-1,y)&&on(a+1,y)&&on(a,y-1)&&on(a,y+1)&&same(i,i-4)&&same(i,i+4)&&same(i,i-w*4)&&same(i,i+w*4)){n[b]++;flat++}
     if(!on(a-3,y)||!on(a+3,y)||!on(a,y-3)||!on(a,y+3))edge.push(q)}
   const use=flat>all*.1?n:blur,sum=use==n?flat:all,main=palette.filter((_,j)=>use[j]>sum*.05).sort((a,b)=>use[palette.indexOf(b)]-use[palette.indexOf(a)]);
   // How well the outline shows: the part of it that differs clearly from the background
@@ -80,10 +82,25 @@ export function studyPicture(m,palette,have,bg){
   if(m.plain){const q=lab(m.plain[0],m.plain[1],m.plain[2]),own=palette.reduce((a,b)=>far(labOf(b),q)<far(labOf(a),q)?b:a);if(!main.includes(own))main.push(own);return{main,own,bg:have.includes(own)?own:[...have].sort((a,b)=>shows(b)-shows(a))[0]}}
   return{main,bg:shows(bg)>.6?bg:[...have].sort((a,b)=>shows(b)-shows(a))[0]}
 }
-// s: {style:'picture',picture,name,bg,fg,count,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
+// The picture's own colours, the largest first, at most six: [{c:'#rrggbb',n}]. Shades of the same colour count as one
+export function partsOf(m){
+  const z=300/Math.max(m.width,m.height),w=Math.max(1,Math.round(m.width*z)),h=Math.max(1,Math.round(m.height*z)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(m,0,0,w,h);const p=x.getImageData(0,0,w,h).data;
+  const count=even=>{const bins=new Map();let all=0;for(let y=1;y<h-1;y++)for(let a=1;a<w-1;a++){const i=(y*w+a)*4;if(p[i+3]<200)continue;if(even&&[i-4,i+4,i-w*4,i+w*4].some(j=>p[j+3]<200||Math.abs(p[i]-p[j])+Math.abs(p[i+1]-p[j+1])+Math.abs(p[i+2]-p[j+2])>24))continue;const g=p[i]>>3<<10|p[i+1]>>3<<5|p[i+2]>>3,b=bins.get(g)||[0,0,0,0];b[0]++;b[1]+=p[i];b[2]+=p[i+1];b[3]+=p[i+2];bins.set(g,b);all++}return[bins,all]};
+  let[bins,all]=count(true);const[every,sum]=count(false);if(all<sum*.1)[bins,all]=[every,sum];
+  const list=[...bins.values()].map(([n,r,g,b])=>({n,rgb:[r/n,g/n,b/n].map(Math.round)})).sort((a,b)=>b.n-a.n).map(o=>({...o,q:lab(...o.rgb)}));
+  for(let near=.008;;near*=1.5){const out=[];for(const o of list){const t=out.find(t=>far(t.q,o.q)<near);t?t.n+=o.n:out.push({...o})}const big=out.filter(o=>o.n>all*.02).sort((a,b)=>b.n-a.n);if(big.length<=6||near>1)return big.slice(0,6).map(o=>({n:o.n,c:'#'+o.rgb.map(v=>v.toString(16).padStart(2,'0')).join('')}))}
+}
+// Which filament each of those colours gets: what you chose in s.to, otherwise the closest. No more than four on one sign if it can choose
+export function filaments(s){
+  const labs=s.have.map(labOf),q=s.parts.map(p=>labOf(p.c)),own=s.parts.map((p,i)=>s.to?.[i]?s.have.indexOf(s.to[i]):-1),bg=s.have.indexOf(s.bg),pick=[...new Set([bg,...own.filter(j=>j>=0)])],
+    cost=(i,j)=>miss(q[i],labs[j])+(j==bg&&far(q[i],labs[j])>.006?.1:0); // what gets the colour of the background disappears
+  while(pick.length<Math.min(4,s.have.length)){let best=-1,low=1e9;s.have.forEach((_,j)=>{if(pick.includes(j))return;let e=0;s.parts.forEach((p,i)=>{if(own[i]<0)e+=p.n*Math.min(cost(i,j),...pick.map(k=>cost(i,k)))});if(e<low-1e-9){low=e;best=j}});pick.push(best)}
+  return s.parts.map((p,i)=>s.have[own[i]>=0?own[i]:pick.reduce((a,b)=>cost(i,b)<cost(i,a)?b:a)])
+}
+// s: {style:'picture',picture,parts,to,name,bg,fg,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
 const maps=new WeakMap();
 function pictureMap(s){
-  const key=[s.caption,s.border,s.bg,s.fg,s.count,s.have,s.zoom,s.dx,s.dy].join();const old=maps.get(s);if(old?.key==key&&old.picture==s.picture)return old;
+  const key=[s.caption,s.border,s.bg,s.fg,s.parts.map(p=>p.c),JSON.stringify(s.to||{}),s.have,s.zoom,s.dx,s.dy].join();const old=maps.get(s);if(old?.key==key&&old.picture==s.picture)return old;
   const c=document.createElement('canvas');c.width=NX;c.height=NY;const x=c.getContext('2d',{willReadFrequently:true}),flip=()=>x.setTransform(PX,0,0,-PX,NX/2,NY/2),fill=(shapes,rule='evenodd')=>{x.beginPath();for(const p of shapes)for(const r of p){r.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath()}x.fill(rule)};
   const text=letters(s.caption||'').length?line(s.caption,5.4,-8,25,5.4).shapes:[],full=s.border===false,y1=full?10.9:9.1,y0=text.length?-2.1:-y1,wide=full?29:25.4;
   // 1: the picture, to find its colours
@@ -91,25 +108,21 @@ function pictureMap(s){
   // Enlarged, it is cut off by the border and by the text
   x.beginPath();(full?EDGE:IN).forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.clip();if(text.length){x.beginPath();x.rect(-W/2,y0,W,H);x.clip()}
   x.translate(s.dx||0,(y0+y1)/2+(s.dy||0));x.scale(1,-1);x.drawImage(m,-m.width*k/2,-m.height*k/2,m.width*k,m.height*k);x.restore();
-  const p=x.getImageData(0,0,NX,NY).data,N=NX*NY,labs=s.have.map(labOf),bins=new Map();
-  for(let i=0;i<N;i++)if(p[i*4+3]>127){const g=p[i*4]>>4<<8|p[i*4+1]>>4<<4|p[i*4+2]>>4;bins.set(g,(bins.get(g)||0)+1)}
-  const list=[...bins].map(([g,n])=>[lab((g>>8)*17,(g>>4&15)*17,(g&15)*17),n]),pick=[s.have.indexOf(s.bg)];
-  // Take the colours that help the most, one at a time
-  while(pick.length<Math.min(s.count,s.have.length)){let best=-1,low=1e9;s.have.forEach((_,j)=>{if(pick.includes(j))return;let e=0;for(const[q,n]of list)e+=n*Math.min(far(q,labs[j]),...pick.map(i=>far(q,labs[i])));if(e<low){low=e;best=j}});pick.push(best)}
-  const fg=s.have.indexOf(s.fg);const colors=[...new Set(full&&!text.length?pick:[...pick,fg])];
+  const p=x.getImageData(0,0,NX,NY).data,N=NX*NY,part=s.parts.map(q=>labOf(q.c)),gets=filaments(s),fg=s.fg;
+  const colors=[...new Set([s.bg,...gets,...full&&!text.length?[]:[fg]])],to=gets.map(c=>colors.indexOf(c));
   const map=new Uint8Array(N),memo=new Map();
-  for(let i=0;i<N;i++){if(p[i*4+3]<=127){map[i]=0;continue}const g=p[i*4]<<16|p[i*4+1]<<8|p[i*4+2];let v=memo.get(g);if(v===undefined){const q=lab(p[i*4],p[i*4+1],p[i*4+2]);v=0;let e=1e9;pick.forEach((j,t)=>{const z=far(q,labs[j]);if(z<e){e=z;v=t}});memo.set(g,v)}map[i]=v}
+  for(let i=0;i<N;i++){if(p[i*4+3]<=127){map[i]=0;continue}const g=p[i*4]<<16|p[i*4+1]<<8|p[i*4+2];let v=memo.get(g);if(v===undefined){const q=lab(p[i*4],p[i*4+1],p[i*4+2]);v=0;let e=1e9;part.forEach((l,t)=>{const z=far(q,l);if(z<e){e=z;v=to[t]}});memo.set(g,v)}map[i]=v}
   // 2: dots and lines thinner than the nozzle go to the colour around them
   const R=2,sharp=map.slice();for(let turn=0;turn<3;turn++){const was=map.slice();for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a,n=new Uint8Array(8);for(let q=-R;q<=R;q++)for(let e=-R;e<=R;e++)n[was[i+q*NX+e]]++;let b=was[i];for(let q=0;q<8;q++)if(n[q]>n[b])b=q;map[i]=b}}
   // How much of the picture got lost that way, as a part of its outlines
-  let gone=0,line=0;for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a;if(sharp[i]!=map[i])gone++;if(sharp[i]!=sharp[i+1]||sharp[i]!=sharp[i+NX])line++}
+  let gone=0,edges=0;for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a;if(sharp[i]!=map[i])gone++;if(sharp[i]!=sharp[i+1]||sharp[i]!=sharp[i+NX])edges++}
   // 3: border, text and the edge of the plate on top
   const over=(shapes,v)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill(shapes);const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]>127)map[i]=v};
   const top=[...frame(s),...text];if(top.length)over(top,colors.indexOf(fg));
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill([[EDGE]]);{const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]<=127)map[i]=255}
   // 4: two squares may not meet in just a corner, slicers dislike that
   for(let again=true,t=0;again&&t<50;t++){again=false;for(let y=0;y<NY-1;y++)for(let a=0;a<NX-1;a++){const i=y*NX+a,A=map[i],B=map[i+1],C=map[i+NX],D=map[i+NX+1];if(A==D&&A!=B&&A!=C){if(B!=255)map[i+1]=A;else map[i+NX]=A;again=true}else if(B==C&&B!=A&&B!=D){if(A!=255)map[i]=B;else map[i+NX+1]=B;again=true}}}
-  const out={key,picture:s.picture,thin:line?gone/line:0,map,colors:colors.map(j=>s.have[j])};maps.set(s,out);return out
+  const out={key,picture:s.picture,thin:edges?gone/edges:0,map,colors};maps.set(s,out);return out
 }
 // The outlines of one colour in the map
 function trace(map,v){
