@@ -1,5 +1,7 @@
 # TinyBus
 
+> **This is the test branch for the Home Assistant version. It has not been tried on a real bus yet.** The tested version is on [main](https://github.com/karkandreas/tinybus).
+
 [<img src="docs/photos/tinybus.gif" width="100%" alt="TinyBus in 3D: the countdown runs, then the bus comes apart and goes back together">](https://karkandreas.github.io/tinybus/)
 
 **[Turn it, take it apart and try the countdown in 3D](https://karkandreas.github.io/tinybus/)**
@@ -10,7 +12,8 @@
 
 A 3D-printed city bus with a round screen. It shows how many minutes you have left before you must walk out the door to catch the real one.
 
-- Works on its own over wifi. No account, no API key, no Home Assistant.
+- Works on its own over wifi. No account, no API key.
+- Got [Home Assistant](#home-assistant)? The same bus can join it. Everybody else can ignore that part.
 - Real-time departures where the operator shares them.
 - Norway through [Entur](https://developer.entur.org/), other countries through [Transitous](https://transitous.org/).
 - Bus, tram, metro, train and boat. Screen texts in English, Spanish, German and Norwegian.
@@ -38,7 +41,7 @@ Look up your stop on [transitous.org](https://transitous.org/) before you order 
 
 Do this first, so you know that the board works. **Hold down BOOT while you plug the board in, and let go after two seconds.** A new, empty board often restarts again and again, so the computer keeps finding and losing it. BOOT stops that.
 
-**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin).
+**From a file:** open [web.esphome.io](https://web.esphome.io/), connect the board, choose Install and pick [`firmware/tinybus.factory.bin`](firmware/tinybus.factory.bin), or [`firmware/tinybus-ha.factory.bin`](firmware/tinybus-ha.factory.bin) if you have Home Assistant.
 
 **From source:** `pip install esphome`, then `esphome run tinybus.yaml`.
 
@@ -76,7 +79,7 @@ To find the settings again, unplug the bus and plug it back in. The code is show
 
 Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
 
-## Home Assistant (test version, not tried on a real bus yet)
+## Home Assistant
 
 `tinybus-ha.yaml` is the same bus with a connection to Home Assistant on top. The departures still come straight from the timetable service, so the bus works the same when Home Assistant is off. Don't have Home Assistant? Use the normal firmware.
 
