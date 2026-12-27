@@ -20,8 +20,8 @@ int main(int, char **a) {
   while (f >> k >> c >> w) W[k][c == "SP" ? " " : c] = w;
   Out l;
   time_t t0 = 1798266000;  // 06:20
-  struct Place { const char *stop, *l1, *t1, *l2, *t2; } P[3] = {{"Market Street", "12", "City Centre", "N7", "Harbour"}, {"Torget", "12", "Sentrum", "31", "Havna"}, {"Marktplatz", "12", "Hauptbahnhof", "M4", "Hafen"}};
-  for (int g = 0; g < 3; g++) {
+  struct Place { const char *stop, *l1, *t1, *l2, *t2; } P[4] = {{"Market Street", "12", "City Centre", "N7", "Harbour"}, {"Torget", "12", "Sentrum", "31", "Havna"}, {"Marktplatz", "12", "Hauptbahnhof", "M4", "Hafen"}, {"Plaza Mayor", "12", "Centro", "N7", "Puerto"}};
+  for (int g = 0; g < 4; g++) {
     Config o; o.language = g; auto &p = P[g];
     Board b; b.walk = 4;
     b.departures = {dep(t0 + 1680, p.l1, p.t1, p.stop), dep(t0 + 2580, p.l2, p.t2, p.stop, 0, false), dep(t0 + 3480, p.l1, p.t1, p.stop), dep(t0 + 4680, p.l2, p.t2, p.stop)};

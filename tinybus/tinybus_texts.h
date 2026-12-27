@@ -23,7 +23,12 @@ inline constexpr Strings STRINGS[] = {
     {{"Nächste Abfahrt", "Nächster Bus", "Nächste Tram", "Nächste U-Bahn", "Nächster Zug", "Nächstes Schiff"},
      "Min. bis du losmusst", "LOS!", "dann ", "letzte heute", "letzte ", "fällt aus", "Ankunft ", "um ",
      "Keine Abfahrten", "in den nächsten 24 Std.", "SIMULIERT", "TEST",
-     "Mit WLAN verbinden", "WLAN nicht gefunden", "Netz: ", "Verbinde mit WLAN", "Stopp wählen", "Einstellungen", "scannen",
+     "WLAN wählen", "Kein WLAN", "Netz: ", "Verbinde mit WLAN", "Halt wählen", "Einstellungen", "scannen",
      "Hole die Uhrzeit", "Keine Fahrten", "gerade aktiv", "Keine Antwort", "vom Fahrplandienst", "Neuer Versuch", "Hole Abfahrten"},
+    {{"Próxima salida", "Próximo bus", "Próximo tranvía", "Próximo metro", "Próximo tren", "Próximo barco"},
+     "min para irte", "¡SAL YA!", "luego ", "último de hoy", "último ", "cancelado", "llegada ", "salida ",
+     "Sin salidas", "en las próximas 24 h", "SIMULADO", "PRUEBA",
+     "Conectar al wifi", "No hay wifi", "Red: ", "Conectando al wifi", "Elige parada", "Ajustes", "escanéame",
+     "Obteniendo la hora", "Ningún viaje", "a esta hora", "Sin respuesta", "del servicio de horarios", "Reintentando", "Buscando salidas"},
 };
 }  // namespace tinybus

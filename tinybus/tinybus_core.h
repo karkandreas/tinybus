@@ -44,7 +44,7 @@ struct TimeZone {
 
 struct Config {
   int source{TRANSITOUS};
-  int language{0};                           // 0 English, 1 Norwegian, 2 German
+  int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
   bool clock12{false};
   TimeZone tz;
   std::string greeting;
@@ -171,7 +171,7 @@ inline bool read_config(const std::string &text, Config &out) {
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return false;
   Config o;
   o.source = clamp(d["source"] | (int) TRANSITOUS, 0, 1);
-  o.language = clamp(d["language"] | 0, 0, 2);
+  o.language = clamp(d["language"] | 0, 0, 3);
   o.clock12 = d["clock12"] | false;
   JsonObject z = d["tz"];
   if (!z.isNull()) {

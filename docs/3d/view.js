@@ -1,7 +1,7 @@
 // The bus in 3D. The shapes come from the print files (bus.js), the screen is drawn by screen.js
 import*as THREE from'../lib/three.module.min.js';
 import parts from'./bus.js';
-import{drawScreen,fonts}from'./screen.js';
+import{drawScreen,fonts}from'./screen.js?v=2';
 
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 // How far each part moves when the bus is taken apart, in mm: right, back, up

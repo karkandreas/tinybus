@@ -13,7 +13,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 - Works on its own over wifi. No account, no API key, no Home Assistant.
 - Real-time departures where the operator shares them.
 - Norway through [Entur](https://developer.entur.org/), other countries through [Transitous](https://transitous.org/).
-- Bus, tram, metro, train and boat. Screen texts in English, Norwegian and German.
+- Bus, tram, metro, train and boat. Screen texts in English, Spanish, German and Norwegian.
 - Set up from your phone. The settings page lives inside the bus.
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)

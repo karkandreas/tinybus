@@ -1,6 +1,6 @@
 // Draws the round 240 x 240 screen the same way as the firmware does (tinybus/tinybus_screens.h)
 const WHITE='#fff',GREY='#969696',GREEN='#28d25a',YELLOW='#ffc800',RED='#ff2828',FONT={huge:'700 84px TinyRoboto',large:'700 52px TinyRoboto',small:'500 20px TinyRoboto',tiny:'500 16px TinyRoboto'};
-export const TEXTS={en:{left:'min to leave',go:'GO NOW',then:'then '},no:{left:'min til du må gå',go:'GÅ NÅ',then:'så '},de:{left:'Min. bis du losmusst',go:'LOS!',then:'dann '}};
+export const TEXTS={en:{left:'min to leave',go:'GO NOW',then:'then '},no:{left:'min til du må gå',go:'GÅ NÅ',then:'så '},de:{left:'Min. bis du losmusst',go:'LOS!',then:'dann '},es:{left:'min para irte',go:'¡SAL YA!',then:'luego '}};
 export function drawScreen(canvas,s){
   const c=canvas.getContext('2d'),k=canvas.width/240,T=TEXTS[s.lang||'en'];
   c.setTransform(k,0,0,k,0,0);c.fillStyle='#000';c.fillRect(0,0,240,240);c.textAlign='center';c.textBaseline='middle';

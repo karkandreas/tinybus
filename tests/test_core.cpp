@@ -29,7 +29,7 @@ int main() {
   Config c;
   CHECK(!read_config("[]", c) && !read_config("{", c));
   CHECK(read_config(R"({"source":1,"language":9,"clock12":true,"light":500,"tz":{"std":-300,"dst":-240,"start":[3,2,0,7200],"end":[11,1,0,7200]},"trips":[{"fromId":"us x:1","from":"5 Av","walk":99,"towards":["Up","Down"],"lines":["M 1"]},{"fromId":""}]})", c));
-  CHECK(c.language == 2 && c.light == 100 && c.tz.std == -300 && c.tz.start[1] == 2 && c.tz.end[0] == 11 && c.trips.size() == 1 && c.trips[0].walk == 60 && c.trips[0].towards.size() == 2);
+  CHECK(c.language == 3 && c.light == 100 && c.tz.std == -300 && c.tz.start[1] == 2 && c.tz.end[0] == 11 && c.trips.size() == 1 && c.trips[0].walk == 60 && c.trips[0].towards.size() == 2);
   Config c2;
   CHECK(read_config(config_json(c), c2) && config_json(c) == config_json(c2));
 
@@ -94,7 +94,7 @@ int main() {
   CHECK(!entur_read("{\"errors\":[]}", e, b.departures));
   Choice v = choose({b}, now);  // the first can't be reached in four minutes
   CHECK(v.found && v.a.line == "17" && v.in == 12 && v.leave == 8 && v.late == 2 && v.has_next);
-  for (int lang = 0; lang < 3; lang++) {
+  for (int lang = 0; lang < 4; lang++) {
     Config o;
     o.language = lang;
     Picture p = countdown_picture(v, false, o, clock_, 0);
