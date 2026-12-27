@@ -81,11 +81,14 @@ export function studyPicture(m,palette,have,bg){
 // s: {style:'picture',picture,name,bg,fg,count,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
 const maps=new WeakMap();
 function pictureMap(s){
-  const key=[s.caption,s.border,s.bg,s.fg,s.count,s.have].join();const old=maps.get(s);if(old?.key==key&&old.picture==s.picture)return old;
+  const key=[s.caption,s.border,s.bg,s.fg,s.count,s.have,s.zoom,s.dx,s.dy].join();const old=maps.get(s);if(old?.key==key&&old.picture==s.picture)return old;
   const c=document.createElement('canvas');c.width=NX;c.height=NY;const x=c.getContext('2d',{willReadFrequently:true}),flip=()=>x.setTransform(PX,0,0,-PX,NX/2,NY/2),fill=(shapes,rule='evenodd')=>{x.beginPath();for(const p of shapes)for(const r of p){r.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath()}x.fill(rule)};
   const text=letters(s.caption||'').length?line(s.caption,5.4,-8,25,5.4).shapes:[],full=s.border===false,y1=full?10.9:9.1,y0=text.length?-2.1:-y1,wide=full?29:25.4;
   // 1: the picture, to find its colours
-  const m=s.picture,k=Math.min(wide/m.width,(y1-y0)/m.height);flip();x.imageSmoothingQuality='high';x.save();x.translate(0,(y0+y1)/2);x.scale(1,-1);x.drawImage(m,-m.width*k/2,-m.height*k/2,m.width*k,m.height*k);x.restore();
+  const m=s.picture,k=Math.min(wide/m.width,(y1-y0)/m.height)*(s.zoom||1);flip();x.imageSmoothingQuality='high';x.save();
+  // Enlarged, it is cut off by the border and by the text
+  x.beginPath();(full?EDGE:IN).forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.clip();if(text.length){x.beginPath();x.rect(-W/2,y0,W,H);x.clip()}
+  x.translate(s.dx||0,(y0+y1)/2+(s.dy||0));x.scale(1,-1);x.drawImage(m,-m.width*k/2,-m.height*k/2,m.width*k,m.height*k);x.restore();
   const p=x.getImageData(0,0,NX,NY).data,N=NX*NY,labs=s.have.map(labOf),bins=new Map();
   for(let i=0;i<N;i++)if(p[i*4+3]>127){const g=p[i*4]>>4<<8|p[i*4+1]>>4<<4|p[i*4+2]>>4;bins.set(g,(bins.get(g)||0)+1)}
   const list=[...bins].map(([g,n])=>[lab((g>>8)*17,(g>>4&15)*17,(g&15)*17),n]),pick=[s.have.indexOf(s.bg)];
@@ -95,14 +98,16 @@ function pictureMap(s){
   const map=new Uint8Array(N),memo=new Map();
   for(let i=0;i<N;i++){if(p[i*4+3]<=127){map[i]=0;continue}const g=p[i*4]<<16|p[i*4+1]<<8|p[i*4+2];let v=memo.get(g);if(v===undefined){const q=lab(p[i*4],p[i*4+1],p[i*4+2]);v=0;let e=1e9;pick.forEach((j,t)=>{const z=far(q,labs[j]);if(z<e){e=z;v=t}});memo.set(g,v)}map[i]=v}
   // 2: dots and lines thinner than the nozzle go to the colour around them
-  const R=2;for(let turn=0;turn<3;turn++){const was=map.slice();for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a,n=new Uint8Array(8);for(let q=-R;q<=R;q++)for(let e=-R;e<=R;e++)n[was[i+q*NX+e]]++;let b=was[i];for(let q=0;q<8;q++)if(n[q]>n[b])b=q;map[i]=b}}
+  const R=2,sharp=map.slice();for(let turn=0;turn<3;turn++){const was=map.slice();for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a,n=new Uint8Array(8);for(let q=-R;q<=R;q++)for(let e=-R;e<=R;e++)n[was[i+q*NX+e]]++;let b=was[i];for(let q=0;q<8;q++)if(n[q]>n[b])b=q;map[i]=b}}
+  // How much of the picture got lost that way, as a part of its outlines
+  let gone=0,line=0;for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a;if(sharp[i]!=map[i])gone++;if(sharp[i]!=sharp[i+1]||sharp[i]!=sharp[i+NX])line++}
   // 3: border, text and the edge of the plate on top
   const over=(shapes,v)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill(shapes);const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]>127)map[i]=v};
   const top=[...frame(s),...text];if(top.length)over(top,colors.indexOf(fg));
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill([[EDGE]]);{const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]<=127)map[i]=255}
   // 4: two squares may not meet in just a corner, slicers dislike that
   for(let again=true,t=0;again&&t<50;t++){again=false;for(let y=0;y<NY-1;y++)for(let a=0;a<NX-1;a++){const i=y*NX+a,A=map[i],B=map[i+1],C=map[i+NX],D=map[i+NX+1];if(A==D&&A!=B&&A!=C){if(B!=255)map[i+1]=A;else map[i+NX]=A;again=true}else if(B==C&&B!=A&&B!=D){if(A!=255)map[i]=B;else map[i+NX+1]=B;again=true}}}
-  const out={key,picture:s.picture,map,colors:colors.map(j=>s.have[j])};maps.set(s,out);return out
+  const out={key,picture:s.picture,thin:line?gone/line:0,map,colors:colors.map(j=>s.have[j])};maps.set(s,out);return out
 }
 // The outlines of one colour in the map
 function trace(map,v){
@@ -121,6 +126,7 @@ function trace(map,v){
 }
 const frame=s=>s.border===false?[]:[[OUT,IN]];
 const isPicture=s=>s.style=='picture'&&s.picture;
+export const thin=s=>isPicture(s)?pictureMap(s).thin:0;
 export const colorsOf=s=>isPicture(s)?pictureMap(s).colors:[s.bg,s.fg];
 
 // The solids of a sign: the back, then one for each colour of the face
