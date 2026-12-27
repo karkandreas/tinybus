@@ -11,7 +11,8 @@ const PAINT={chassis:'dark',windscreen:'dark',shell:'body',front:'body',esp:'boa
 // Name, part, and the point the label belongs to
 const LABELS=[['Shell','shell',[0,60,70]],['Front','front',[10,8,72]],['Windscreen','windscreen',[0,0,66]],['Screen ring','ring',[0,0,24]],['Round screen','screen',[0,4,68]],['ESP32-C3','esp',[0,72,20]],['Chassis','chassis',[26,30,20]]];
 
-export async function createBus(box,labels){
+// home: the angle it rests at, and how far it sways
+export async function createBus(box,labels,home=[0,.5]){
   const canvas=box.querySelector('canvas'),R=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NeutralToneMapping;
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,1,50,2500),turn=new THREE.Group(),bus=new THREE.Group();
@@ -28,6 +29,7 @@ export async function createBus(box,labels){
     const g=new THREE.BufferGeometry(),p=Float32Array.from(new Int16Array(bytes(v)),x=>x/100);
     g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(bytes(n)),3,true));g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(i)),1));
     const m=mesh[name]=new THREE.Mesh(g,paint[PAINT[name]||'trim']);m.castShadow=m.receiveShadow=true;bus.add(m)}
+  const hung=new THREE.Group();hung.matrixAutoUpdate=false;hung.matrix.set(0,0,-1,29.6, -1,0,0,63.05, 0,1,0,47, 0,0,0,1);bus.add(hung);
   // The screen: a blue board with a round glass
   const s=mesh.screen=new THREE.Group(),blue=pla('#1d4fa3'),disc=(r,d,mat,y)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d,64),mat);m.position.set(0,y,43);m.castShadow=true;s.add(m)};
   disc(19,1.6,blue,5);disc(17.8,1.5,new THREE.MeshStandardMaterial({color:'#050507',roughness:.25}),3.5);
@@ -37,7 +39,7 @@ export async function createBus(box,labels){
 
   const tags=LABELS.map(([t])=>{const e=document.createElement('span');e.textContent=t;labels.append(e);return e});
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const now={apart:0,yaw:.5,pitch:.3},want={apart:0,yaw:.5,pitch:.3};
+  const now={apart:0,yaw:home[0]+home[1],pitch:.3},want={...now};
   let w=0,h=0,seen=true,dirty=true,still=false,last=0,idle=0;
   const ease=t=>t*t*(3-2*t),v=new THREE.Vector3();
   function render(){
@@ -52,7 +54,7 @@ export async function createBus(box,labels){
   }
   function frame(ms){
     requestAnimationFrame(frame);const dt=Math.min(.05,(ms-last)/1000);last=ms;if(!seen||still||!w)return;
-    if(!calm&&ms-idle>2500&&want.apart==0)want.yaw+=(.5*Math.sin(ms/3800)-want.yaw)*dt*.8;
+    if(!calm&&ms-idle>2500&&want.apart==0)want.yaw+=(home[0]+home[1]*Math.sin(ms/3800)-want.yaw)*dt*.8;
     for(const k in want){const d=want[k]-now[k];if(Math.abs(d)>.0004){now[k]+=calm?d:k=='apart'?Math.sign(d)*Math.min(Math.abs(d),dt/1.5):d*Math.min(1,dt*7);dirty=true}}
     if(dirty){dirty=false;render()}
   }
@@ -66,6 +68,9 @@ export async function createBus(box,labels){
   await fonts;requestAnimationFrame(frame);
   return{show(x){drawScreen(pic,x);tex.needsUpdate=true;dirty=true},color(part,c){paint[part].color.set(c);dirty=true},
     apart(on){want.apart=on?1:0;if(on){want.yaw=-.72;want.pitch=.3}idle=performance.now()+4000},
+    // A sign from signs.js in place of the two rear windows on the street side: solids with a colour each, or nothing
+    sign(list){hung.clear();for(const k of['street3','street4'])mesh[k].visible=!list;
+      for(const{v,f,color}of list||[]){let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(v,3));g.setIndex(new THREE.BufferAttribute(f,1));g=g.toNonIndexed();g.computeVertexNormals();const m=new THREE.Mesh(g,pla(color));m.castShadow=m.receiveShadow=true;hung.add(m)}dirty=true},
     // For making pictures: one exact position, nothing moves by itself
     pose(p){still=true;Object.assign(now,p);render()}}
 }

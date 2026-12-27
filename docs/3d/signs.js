@@ -1,0 +1,169 @@
+// The sign editor: lays out the text, builds the solids and writes a Bambu Studio project.
+// A sign is printed face down. The colours are in the first 0.6 mm, the rest is one colour, so there are few filament changes.
+// Millimetres. In the layout x goes right and y up, as you read the sign.
+import{ShapeUtils,Vector2}from'../lib/three.module.min.js';
+import{BACK,GLYPHS}from'./signparts.js?v=2';
+
+export const W=30.7,H=23.4,INK=.6,DEEP=3.8;
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const back={v:Float32Array.from(new Int16Array(bytes(BACK[0])),x=>x/1000),f:new Uint16Array(bytes(BACK[1]))};
+
+function rounded(w,h,r){const p=[];for(const[x,y,a]of[[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]])for(let i=0;i<=8;i++){const t=(a+i*11.25)*Math.PI/180;p.push([x*(w/2-r)+r*Math.cos(t),y*(h/2-r)+r*Math.sin(t)])}return p}
+const EDGE=rounded(W,H,1.6),OUT=rounded(29,21.7,2.05),IN=rounded(27.2,19.9,1.15);
+const pairs=a=>{const p=[];for(let i=0;i<a.length;i+=2)p.push([a[i],a[i+1]]);return p};
+
+export const letters=t=>[...t.toUpperCase().trim().replace(/\s+/g,' ')];
+export const unknown=t=>[...new Set(letters(t).filter(c=>!GLYPHS[c]))];
+// One line of text, centred, no wider than wide and with accents no taller than tall. Returns shapes: [outline,hole,hole...]
+function line(text,size,base,wide,tall){
+  const cs=letters(text).filter(c=>GLYPHS[c]);let x=0,l=1e9,r=-1e9,top=0,low=0;const raw=[];
+  for(const c of cs){const[adv,polys]=GLYPHS[c];for(const p of polys)raw.push(p.map(q=>pairs(q).map(([a,b])=>{a+=x;l=Math.min(l,a);r=Math.max(r,a);top=Math.max(top,b);if(b<-700)low=Math.min(low,b);return[a,b]})));x+=adv}
+  if(!raw.length)return{shapes:[],size:99};
+  const k=Math.min(size,wide*1e4/(r-l),tall*1e4/(top-low))/1e4,mid=(l+r)/2;
+  return{size:k*1e4,shapes:raw.map(p=>p.map(q=>q.map(([a,b])=>[(a-mid)*k,(b-low)*k+base])))}
+}
+// s: {top,name,style:'line'|'name'}. Line: a large number over a name. Name: a small line over a large name
+export function layout(s){
+  if(s.style=='picture')s={top:'',name:s.caption||''};
+  const a=letters(s.top).length,b=letters(s.name).length;let l;
+  if(a&&b)l=s.style=='name'?[line(s.top,5.6,2.6,23.5,6.4),line(s.name,9.6,-6.2,25,7.8)]:[line(s.top,13,-1.9,25,11),line(s.name,5.4,-8,25,5.4)];
+  else{const one=line(s.top||s.name,14,0,25,15);let h=0;for(const p of one.shapes)for(const q of p[0])h=Math.max(h,q[1]);for(const p of one.shapes)for(const q of p)for(const c of q)c[1]-=h/2;l=[one]}
+  return{shapes:l.flatMap(x=>x.shapes),small:Math.min(...l.map(x=>x.size))}
+}
+
+// A solid from flat shapes. Every edge is shared by exactly two triangles, so slicers accept it
+function solid(shapes,z0,z1){
+  const v=[],f=[];
+  for(const shape of shapes){
+    const rings=shape.map((r,i)=>{let p=r.map(([x,y])=>new Vector2(-x,y));if(ShapeUtils.isClockWise(p)==(i==0))p=p.reverse();return p}); // mirrored: the face lies on the bed
+    const n=v.length/3,all=rings.flat(),m=all.length;
+    for(const z of[z0,z1])for(const p of all)v.push(p.x,p.y,z);
+    // Letters stand on one line. A nudge too small to matter keeps the triangulation from skipping points that lie in a row
+    let q=1,flat=[];const nudge=r=>r.map(p=>{const a=q=q*48271%2147483647,b=q=q*48271%2147483647;return new Vector2(p.x+a/2147483647*4e-5,p.y+b/2147483647*4e-5)});
+    for(let i=0;i<40&&flat.length!=m+2*rings.length-4;i++)flat=ShapeUtils.triangulateShape(nudge(rings[0]),rings.slice(1).map(nudge));
+    for(const[a,b,c]of flat)f.push(n+a,n+c,n+b,n+m+a,n+m+b,n+m+c);
+    let o=0;for(const r of rings){r.forEach((_,i)=>{const a=n+o+i,b=n+o+(i+1)%r.length;f.push(a,b,b+m,a,b+m,a+m)});o+=r.length}
+  }
+  return{v:Float32Array.from(v),f:Uint32Array.from(f)}
+}
+// ---- Pictures ----
+// A picture becomes a map with one colour per 0.1 mm, and each colour becomes a solid. Nothing leaves the browser
+const PX=10,NX=W*PX|0,NY=H*PX|0;
+const lab=(r,g,b)=>{const f=v=>(v/=255)>.04045?((v+.055)/1.055)**2.4:v/12.92;r=f(r);g=f(g);b=f(b);const l=Math.cbrt(.4122*r+.5363*g+.0515*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),n=Math.cbrt(.0883*r+.2817*g+.63*b);return[.2105*l+.7936*m-.0041*n,1.978*l-2.4286*m+.4506*n,.0259*l+.7828*m-.8087*n]};
+const labOf=c=>{const v=parseInt(c.slice(1),16);return lab(v>>16,v>>8&255,v&255)};
+const far=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+// Reads a file into a canvas, takes away a plain background and the empty edge
+export async function readPicture(file){
+  const im=new Image(),url=URL.createObjectURL(file);im.src=url;await im.decode();
+  const w0=im.naturalWidth||800,h0=im.naturalHeight||800,k=900/Math.max(w0,h0),w=Math.max(1,Math.round(w0*k)),h=Math.max(1,Math.round(h0*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
+  const d=x.getImageData(0,0,w,h),p=d.data,at=i=>[p[i*4],p[i*4+1],p[i*4+2],p[i*4+3]],near=(i,q)=>{const o=at(i);return Math.abs(o[0]-q[0])+Math.abs(o[1]-q[1])+Math.abs(o[2]-q[2])<48};
+  const corners=[0,w-1,w*(h-1),w*h-1],q=at(0);
+  if(q[3]>200&&corners.every(i=>near(i,q))){const todo=[...corners],seen=new Uint8Array(w*h);while(todo.length){const i=todo.pop();if(seen[i]||!near(i,q))continue;seen[i]=1;p[i*4+3]=0;const a=i%w;if(a)todo.push(i-1);if(a<w-1)todo.push(i+1);if(i>=w)todo.push(i-w);if(i<w*(h-1))todo.push(i+w)}x.putImageData(d,0,0)}
+  let l=w,r=-1,t=h,b=-1;for(let i=0;i<w*h;i++)if(p[i*4+3]>60){const a=i%w,e=i/w|0;l=Math.min(l,a);r=Math.max(r,a);t=Math.min(t,e);b=Math.max(b,e)}
+  if(r<0)throw Error('empty');
+  const o=document.createElement('canvas');o.width=r-l+1;o.height=b-t+1;o.getContext('2d').drawImage(c,-l,-t);return o
+}
+// s: {style:'picture',picture,name,bg,fg,count,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
+const maps=new WeakMap();
+function pictureMap(s){
+  const key=[s.caption,s.border,s.bg,s.fg,s.count,s.have].join();const old=maps.get(s);if(old?.key==key&&old.picture==s.picture)return old;
+  const c=document.createElement('canvas');c.width=NX;c.height=NY;const x=c.getContext('2d',{willReadFrequently:true}),flip=()=>x.setTransform(PX,0,0,-PX,NX/2,NY/2),fill=(shapes,rule='evenodd')=>{x.beginPath();for(const p of shapes)for(const r of p){r.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath()}x.fill(rule)};
+  const text=letters(s.caption||'').length?line(s.caption,5.4,-8,25,5.4).shapes:[],full=s.border===false,y1=full?10.9:9.1,y0=text.length?-2.1:-y1,wide=full?29:25.4;
+  // 1: the picture, to find its colours
+  const m=s.picture,k=Math.min(wide/m.width,(y1-y0)/m.height);flip();x.imageSmoothingQuality='high';x.save();x.translate(0,(y0+y1)/2);x.scale(1,-1);x.drawImage(m,-m.width*k/2,-m.height*k/2,m.width*k,m.height*k);x.restore();
+  const p=x.getImageData(0,0,NX,NY).data,N=NX*NY,labs=s.have.map(labOf),bins=new Map();
+  for(let i=0;i<N;i++)if(p[i*4+3]>127){const g=p[i*4]>>4<<8|p[i*4+1]>>4<<4|p[i*4+2]>>4;bins.set(g,(bins.get(g)||0)+1)}
+  const list=[...bins].map(([g,n])=>[lab((g>>8)*17,(g>>4&15)*17,(g&15)*17),n]),pick=[s.have.indexOf(s.bg)];
+  // Take the colours that help the most, one at a time
+  while(pick.length<Math.min(s.count,s.have.length)){let best=-1,low=1e9;s.have.forEach((_,j)=>{if(pick.includes(j))return;let e=0;for(const[q,n]of list)e+=n*Math.min(far(q,labs[j]),...pick.map(i=>far(q,labs[i])));if(e<low){low=e;best=j}});pick.push(best)}
+  const fg=s.have.indexOf(s.fg);const colors=[...new Set(full&&!text.length?pick:[...pick,fg])];
+  const map=new Uint8Array(N),memo=new Map();
+  for(let i=0;i<N;i++){if(p[i*4+3]<=127){map[i]=0;continue}const g=p[i*4]<<16|p[i*4+1]<<8|p[i*4+2];let v=memo.get(g);if(v===undefined){const q=lab(p[i*4],p[i*4+1],p[i*4+2]);v=0;let e=1e9;pick.forEach((j,t)=>{const z=far(q,labs[j]);if(z<e){e=z;v=t}});memo.set(g,v)}map[i]=v}
+  // 2: dots and lines thinner than the nozzle go to the colour around them
+  const R=2;for(let turn=0;turn<3;turn++){const was=map.slice();for(let y=R;y<NY-R;y++)for(let a=R;a<NX-R;a++){const i=y*NX+a,n=new Uint8Array(8);for(let q=-R;q<=R;q++)for(let e=-R;e<=R;e++)n[was[i+q*NX+e]]++;let b=was[i];for(let q=0;q<8;q++)if(n[q]>n[b])b=q;map[i]=b}}
+  // 3: border, text and the edge of the plate on top
+  const over=(shapes,v)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill(shapes);const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]>127)map[i]=v};
+  const top=[...frame(s),...text];if(top.length)over(top,colors.indexOf(fg));
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,NX,NY);flip();fill([[EDGE]]);{const q=x.getImageData(0,0,NX,NY).data;for(let i=0;i<N;i++)if(q[i*4+3]<=127)map[i]=255}
+  // 4: two squares may not meet in just a corner, slicers dislike that
+  for(let again=true,t=0;again&&t<50;t++){again=false;for(let y=0;y<NY-1;y++)for(let a=0;a<NX-1;a++){const i=y*NX+a,A=map[i],B=map[i+1],C=map[i+NX],D=map[i+NX+1];if(A==D&&A!=B&&A!=C){if(B!=255)map[i+1]=A;else map[i+NX]=A;again=true}else if(B==C&&B!=A&&B!=D){if(A!=255)map[i]=B;else map[i+NX+1]=B;again=true}}}
+  const out={key,picture:s.picture,map,colors:colors.map(j=>s.have[j])};maps.set(s,out);return out
+}
+// The outlines of one colour in the map
+function trace(map,v){
+  const region=new Int32Array(NX*NY),shapes=[];
+  const at=(a,y)=>a>=0&&y>=0&&a<NX&&y<NY&&map[y*NX+a]==v;
+  for(let s=0;s<NX*NY;s++)if(map[s]==v&&!region[s]){
+    const id=shapes.length+1,todo=[s],next=new Map(),put=(x0,y0,x1,y1)=>next.set(y0*(NX+1)+x0,y1*(NX+1)+x1);region[s]=id;
+    while(todo.length){const i=todo.pop(),a=i%NX,y=i/NX|0;
+      for(const[e,q,j]of[[a-1,y,i-1],[a+1,y,i+1],[a,y-1,i-NX],[a,y+1,i+NX]])if(at(e,q)&&!region[j]){region[j]=id;todo.push(j)}
+      if(!at(a,y-1))put(a,y,a+1,y);if(!at(a+1,y))put(a+1,y,a+1,y+1);if(!at(a,y+1))put(a+1,y+1,a,y+1);if(!at(a-1,y))put(a,y+1,a,y)}
+    const rings=[];while(next.size){const first=next.keys().next().value;let k=first,r=[];do{const n=next.get(k);next.delete(k);r.push([k%(NX+1),k/(NX+1)|0]);k=n}while(k!=first);
+      r=r.filter((q,i)=>{const a=r[(i||r.length)-1],b=r[(i+1)%r.length];return(q[0]-a[0])*(b[1]-q[1])!=(q[1]-a[1])*(b[0]-q[0])});
+      let area=0;r.forEach((q,i)=>{const b=r[(i+1)%r.length];area+=q[0]*b[1]-b[0]*q[1]});rings.push([area,r.map(([a,y])=>[a/PX-W/2,H/2-y/PX])])}
+    rings.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]));shapes.push(rings.map(r=>r[1]))}
+  return shapes
+}
+const frame=s=>s.border===false?[]:[[OUT,IN]];
+const isPicture=s=>s.style=='picture'&&s.picture;
+export const colorsOf=s=>isPicture(s)?pictureMap(s).colors:[s.bg,s.fg];
+
+// The solids of a sign: the back, then one for each colour of the face
+export function solids(s,rest=s.bg){
+  const list=[{...back,name:'Back',color:rest}];
+  if(isPicture(s)){const{map,colors}=pictureMap(s);colors.forEach((color,i)=>{const t=trace(map,i);if(t.length)list.push({...solid(t,0,INK),name:'Colour '+(i+1),color})});return list}
+  const{shapes}=layout(s),holes=shapes.map(p=>p[0]),islands=shapes.flatMap(p=>p.slice(1).map(h=>[h]));
+  const ink=[...frame(s),...shapes],face=s.border===false?[[EDGE,...holes],...islands]:[[EDGE,OUT],[IN,...holes],...islands];
+  list.push({...solid(face,0,INK),name:'Face',color:s.bg});if(ink.length)list.push({...solid(ink,0,INK),name:'Text',color:s.fg});return list
+}
+// Flat drawing for the list
+export function draw(canvas,s){
+  const x=canvas.getContext('2d');
+  if(isPicture(s)){const{map,colors}=pictureMap(s),c=document.createElement('canvas');c.width=NX;c.height=NY;const y=c.getContext('2d'),d=y.createImageData(NX,NY),v=colors.map(h=>parseInt(h.slice(1),16));
+    for(let i=0;i<map.length;i++){const q=v[map[i]==255?0:map[i]];d.data.set([q>>16,q>>8&255,q&255,255],i*4)}y.putImageData(d,0,0);x.setTransform(1,0,0,1,0,0);x.drawImage(c,0,0,canvas.width,canvas.height);return}
+  const k=canvas.width/W;x.setTransform(k,0,0,-k,canvas.width/2,canvas.height/2);x.fillStyle=s.bg;x.fillRect(-W/2,-H/2,W,H);x.fillStyle=s.fg;x.beginPath();
+  for(const p of[...frame(s),...layout(s).shapes])for(const r of p){r.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath()}x.fill('evenodd')
+}
+
+// ---- The project file ----
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n});
+const crc=b=>{let c=-1;for(const x of b)c=CRC[(c^x)&255]^c>>>8;return~c>>>0};
+async function zip(files){
+  const out=[],dir=[];let at=0;
+  const head=(sig,list)=>{const b=new DataView(new ArrayBuffer(list.reduce((a,[n])=>a+n,4)));b.setUint32(0,sig,true);let o=4;for(const[n,x]of list){n==2?b.setUint16(o,x,true):b.setUint32(o,x,true);o+=n}return new Uint8Array(b.buffer)};
+  for(const[name,text]of Object.entries(files)){
+    const n=new TextEncoder().encode(name),raw=new TextEncoder().encode(text);let data=raw,how=0;
+    try{data=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());how=8}catch{}
+    const same=[[2,20],[2,2048],[2,how],[2,0],[2,0x5b9b],[4,crc(raw)],[4,data.length],[4,raw.length],[2,n.length],[2,0]];
+    const h=head(0x04034b50,same);out.push(h,n,data);
+    dir.push(head(0x02014b50,[[2,20],...same,[2,0],[2,0],[2,0],[4,0],[4,at]]),n);at+=h.length+n.length+data.length}
+  const size=dir.reduce((a,b)=>a+b.length,0),count=Object.keys(files).length;
+  return new Blob([...out,...dir,head(0x06054b50,[[2,0],[2,0],[2,count],[2,count],[4,size],[4,at],[2,0]])],{type:'model/3mf'})
+}
+const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+export const label=s=>letters(s.style=='picture'?s.caption||'':`${s.top} ${s.name}`).join('')||(s.style=='picture'?'Picture':'Sign');
+// Which colours the plate uses, in the order you have them. The one used most is also used for the backs
+export function plan(signs,have){
+  const n={};for(const s of signs)colorsOf(s).forEach((c,i)=>n[c]=(n[c]||0)+(i?1:1.01));
+  const colors=have.filter(c=>n[c]);return{colors,back:[...colors].sort((a,b)=>n[b]-n[a])[0]}
+}
+// have: colours in the order of the filaments in Bambu Studio. The file only names filament numbers, so it keeps the printer you have chosen
+export async function project(signs,have){
+  const{back:rest}=plan(signs,have),cols=Math.min(5,Math.ceil(Math.sqrt(signs.length))),rows=Math.ceil(signs.length/cols);
+  let id=1,res='',items='',conf='',inst='';
+  signs.forEach((s,i)=>{
+    const o=solids(s,rest),x=128+(i%cols-(cols-1)/2)*34,y=128-((i/cols|0)-(rows-1)/2)*27;let comp='',parts='';
+    for(const{v,f,name,color:c}of o){
+      let a='',b='';for(let j=0;j<v.length;j+=3)a+=`<vertex x="${+v[j].toFixed(4)}" y="${+v[j+1].toFixed(4)}" z="${+v[j+2].toFixed(4)}"/>`;for(let j=0;j<f.length;j+=3)b+=`<triangle v1="${f[j]}" v2="${f[j+1]}" v3="${f[j+2]}"/>`;
+      res+=`<object id="${id}" type="model"><mesh><vertices>${a}</vertices><triangles>${b}</triangles></mesh></object>\n`;comp+=`<component objectid="${id}"/>`;
+      parts+=`<part id="${id}" subtype="normal_part"><metadata key="name" value="${name}"/><metadata key="extruder" value="${have.indexOf(c)+1}"/></part>\n`;id++}
+    res+=`<object id="${id}" type="model"><components>${comp}</components></object>\n`;items+=`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${x} ${y} 0" printable="1"/>\n`;
+    conf+=`<object id="${id}"><metadata key="name" value="${esc(label(s))}"/><metadata key="extruder" value="${have.indexOf(rest)+1}"/><metadata key="wall_loops" value="3"/><metadata key="sparse_infill_density" value="100%"/><metadata key="sparse_infill_pattern" value="zig-zag"/><metadata key="enable_support" value="0"/>\n${parts}</object>\n`;
+    inst+=`<model_instance><metadata key="object_id" value="${id}"/><metadata key="instance_id" value="0"/></model_instance>\n`;id++});
+  const xml='<?xml version="1.0" encoding="UTF-8"?>\n';
+  return zip({'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>',
+    '_rels/.rels':xml+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>',
+    '3D/3dmodel.model':xml+`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">\n<metadata name="Application">BambuStudio-02.00.00.00</metadata>\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n<metadata name="Title">TinyBus signs</metadata>\n<resources>\n${res}</resources>\n<build>\n${items}</build>\n</model>`,
+    'Metadata/model_settings.config':xml+`<config>\n${conf}<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="TinyBus signs"/>\n${inst}</plate>\n</config>`})
+}

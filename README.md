@@ -18,6 +18,8 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
 
+**Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio. They click into the two rear windows on the street side.
+
 ## Does it cover my stop?
 
 Look up your stop on [transitous.org](https://transitous.org/) before you order parts. If departures show up there, they should show up on the bus. In Norway all public transport is covered by Entur.
