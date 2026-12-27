@@ -1,5 +1,5 @@
 # TinyBus: a 3D-printed bus with a round screen that tells you when to leave for the real one.
-# Works on its own over wifi. No Home Assistant, no account, no API key.
+# Works on its own over wifi. No account, no API key. Home Assistant is optional.
 #
 # Wiring:  screen VCC -> 3V3 (not 5V)   GND -> GND   SCL -> GPIO4   SDA -> GPIO5
 #          CS -> GPIO6   DC -> GPIO7   RST -> GPIO10
@@ -7,7 +7,7 @@
 # Build:   pip install esphome && esphome run tinybus.yaml
 
 substitutions:
-  version: "1.0.6"
+  version: "1.1.0"
   # Where the timetable services can reach the maker of this firmware. Transitous requires it.
   # If you publish your own build, put your own project page here.
   contact: "https://github.com/karkandreas/tinybus"
@@ -70,7 +70,43 @@ time:
     id: clock_source
     timezone: Europe/Oslo  # only until a stop is chosen, then the time zone of the stop is used
 
+# Optional: Home Assistant finds the bus by itself. The bus works the same without it.
+# There is no key here on purpose: Home Assistant makes one for each bus the first time it connects.
+api:
+  reboot_timeout: 0s  # don't restart when Home Assistant is away
+  encryption:
+  actions:
+    - action: show_message
+      variables:
+        message: string
+        seconds: int
+      then:
+        - lambda: tinybus::app.show_note(message, seconds);
+
 interval:
+  - interval: 10s
+    then:
+      - if:
+          condition:
+            api.connected:
+          then:
+            - lambda: tinybus::app.seen_home_assistant();
+
+  - interval: 2s
+    then:
+      - lambda: |-
+          // Only what has changed is sent
+          static tinybus::TinyBus::Next last;
+          static bool first = true;
+          auto n = tinybus::app.next();
+          if (first || n.found != last.found || n.leave != last.leave) id(ha_leave).publish_state(n.found ? n.leave : NAN);
+          if (first || n.found != last.found || n.late != last.late || n.live != last.live) id(ha_delay).publish_state(n.found && n.live ? n.late : NAN);
+          if (first || n.line != last.line) id(ha_line).publish_state(n.line);
+          if (first || n.stop != last.stop) id(ha_stop).publish_state(n.stop);
+          if (first || n.at != last.at) id(ha_at).publish_state(n.at);
+          if (first || n.live != last.live) id(ha_live).publish_state(n.live);
+          last = n;
+          first = false;
   - interval: 1s
     then:
       - lambda: tinybus::app.tick();
@@ -120,3 +156,158 @@ display:
     buffer_size: 25%
     update_interval: never
     lambda: tinybus::app.draw_screen(it);
+
+# ---- shown in Home Assistant ----
+sensor:
+  - platform: template
+    name: Minutes to leave
+    id: ha_leave
+    icon: mdi:walk
+    unit_of_measurement: min
+    accuracy_decimals: 0
+  - platform: template
+    name: Delay
+    id: ha_delay
+    icon: mdi:clock-alert-outline
+    unit_of_measurement: min
+    accuracy_decimals: 0
+  - platform: template
+    name: Free memory
+    unit_of_measurement: kB
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: return heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024.0f;
+
+text_sensor:
+  - platform: template
+    name: Next departure
+    icon: mdi:bus-clock
+    update_interval: 5s
+    lambda: |-
+      static std::string last = "?";
+      std::string s = tinybus::app.next_text();
+      if (s == last) return {};
+      last = s;
+      return s;
+  - platform: template
+    name: Line
+    id: ha_line
+    icon: mdi:bus
+  - platform: template
+    name: Stop
+    id: ha_stop
+    icon: mdi:bus-stop
+  - platform: template
+    name: Departure time
+    id: ha_at
+    icon: mdi:clock-outline
+
+binary_sensor:
+  - platform: template
+    name: Live time
+    id: ha_live
+    icon: mdi:access-point
+  - platform: template
+    name: Timetable service
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: return tinybus::app.contact_ok();
+
+number:
+  - platform: template
+    name: Walk to stop 1
+    id: ha_walk1
+    icon: mdi:walk
+    unit_of_measurement: min
+    entity_category: config
+    min_value: 0
+    max_value: 60
+    step: 1
+    update_interval: 5s
+    lambda: |-
+      int m = tinybus::app.walk(0);
+      if (m < 0 || m == id(ha_walk1).state) return {};
+      return m;
+    set_action:
+      - lambda: tinybus::app.set_walk(0, (int) x);
+  - platform: template
+    name: Walk to stop 2
+    id: ha_walk2
+    icon: mdi:walk
+    unit_of_measurement: min
+    entity_category: config
+    min_value: 0
+    max_value: 60
+    step: 1
+    update_interval: 5s
+    lambda: |-
+      int m = tinybus::app.walk(1);
+      if (m < 0 || m == id(ha_walk2).state) return {};
+      return m;
+    set_action:
+      - lambda: tinybus::app.set_walk(1, (int) x);
+  - platform: template
+    name: Brightness by day
+    id: ha_day
+    icon: mdi:brightness-6
+    unit_of_measurement: "%"
+    entity_category: config
+    min_value: 10
+    max_value: 100
+    step: 5
+    update_interval: 5s
+    lambda: |-
+      int m = tinybus::app.light(false);
+      if (m == id(ha_day).state) return {};
+      return m;
+    set_action:
+      - lambda: tinybus::app.set_light(false, (int) x);
+  - platform: template
+    name: Brightness at night
+    id: ha_night
+    icon: mdi:brightness-4
+    unit_of_measurement: "%"
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 5
+    update_interval: 5s
+    lambda: |-
+      int m = tinybus::app.light(true);
+      if (m == id(ha_night).state) return {};
+      return m;
+    set_action:
+      - lambda: tinybus::app.set_light(true, (int) x);
+
+switch:
+  - platform: template
+    name: Screen
+    icon: mdi:monitor
+    restore_mode: ALWAYS_ON  # otherwise the bus starts with a black screen
+    lambda: return tinybus::app.screen_on();
+    turn_on_action:
+      - lambda: tinybus::app.set_screen(true);
+    turn_off_action:
+      - lambda: tinybus::app.set_screen(false);
+  - platform: template
+    name: Extra info
+    icon: mdi:information-outline
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    lambda: return tinybus::app.info_on();
+    turn_on_action:
+      - lambda: tinybus::app.set_info_on(true);
+    turn_off_action:
+      - lambda: tinybus::app.set_info_on(false);
+
+# Shown for a few seconds every other minute, up to three lines with | between them
+text:
+  - platform: template
+    name: Extra info text
+    icon: mdi:message-text-outline
+    mode: text
+    max_length: 120
+    optimistic: true
+    on_value:
+      - lambda: tinybus::app.set_info(x);

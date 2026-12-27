@@ -209,7 +209,7 @@ class TinyBus final : public AsyncWebHandler {
     draw(l, picture_);
   }
 
-  // ---- for Home Assistant (tinybus-ha.yaml). The bus works the same without it ----
+  // ---- for Home Assistant. The bus works the same without it ----
   struct Next {
     bool found{false}, live{false};
     int leave{0}, late{0};
