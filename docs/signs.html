@@ -30,7 +30,7 @@ h2{font-size:28px;margin-bottom:14px}section+section{margin-top:38px}.hint{color
 label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:5px}input:not([type=file]){width:100%;min-height:50px;padding:4px 14px 0;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font:700 20px Overpass,Arial,sans-serif;text-transform:uppercase}
 .form{display:grid;gap:18px}.seg{display:grid;grid-template-columns:repeat(3,auto);border:2px solid var(--ink);border-radius:10px;overflow:hidden}.seg.half{grid-template-columns:1fr 1fr}.seg button{min-height:46px;padding:3px 8px 0;line-height:1.15;border:0;background:none;font-weight:700;font-size:16px}.seg [aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .two{display:flex;flex-wrap:wrap;gap:2px;margin-left:-7px}.two button{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.two button::before{width:28px;height:28px;margin:0}.two [aria-pressed=true]::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
-#note{color:var(--soft);font-size:16px;min-height:1.55em}
+#fmiss{padding:14px 16px;border-radius:10px;background:light-dark(#fff3c4,#1d3570);font-size:16px}#fmiss .btn{border:0;margin-top:12px;min-height:46px;font-size:16px}#note{color:var(--soft);font-size:16px;min-height:1.55em}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px}.grid li{position:relative}.grid button{display:block;width:100%;padding:0;border:0;border-radius:9px;background:none}.grid canvas{display:block;width:100%;border-radius:8px;box-shadow:0 0 0 1px light-dark(#0004,#fff6)}.grid [aria-pressed=true] canvas{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 .grid .x{position:absolute;right:-10px;top:-12px;width:44px;height:44px;display:grid;place-items:center}.x::before{content:"×";width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);font:700 20px/27px Arial,sans-serif;text-align:center}
 .grid .add{aspect-ratio:30.7/23.4;border:2px dashed currentColor;font-weight:700}
@@ -54,6 +54,7 @@ footer.band{padding-block:34px}
     <section><h2>This sign</h2><div class="form">
       <div class="seg" id="style" role="group" aria-label="Layout"><button type="button" data-s="line">Number and place</button><button type="button" data-s="name">Two lines</button><button type="button" data-s="picture">Picture</button></div>
       <div id="fpic"><div class="file"><input id="pic" type="file" accept="image/*" aria-label="Choose a picture"><span id="picname">Choose a picture</span></div><p class="hint">Simple logos and drawings work best. The picture stays on your device. Only use ones you are allowed to.</p></div>
+      <div id="fmiss"><p id="miss"></p><button id="add" class="btn" type="button">Add them to my colours</button></div>
       <div id="ftop"><label for="top" id="ltop">Number</label><input id="top" maxlength="16" autocomplete="off" spellcheck="false"></div>
       <div><label for="name" id="lname">Place</label><input id="name" maxlength="18" autocomplete="off" spellcheck="false"></div>
       <div><span class="lab">Border</span><div class="seg half" id="border" role="group" aria-label="Border"><button type="button">With</button><button type="button">Without</button></div></div>
@@ -71,7 +72,7 @@ footer.band{padding-block:34px}
 <style>footer{background:var(--sun);font-size:16px}footer a{color:inherit}footer .in{max-width:1180px;margin:auto}</style>
 <footer class="band"><div class="in"><p>Everything happens in your browser, and nothing you write is sent anywhere. The signs fit the <a href="https://makerworld.com/en/models/3928372">TinyBus on MakerWorld</a>. The letters are Overpass, a font drawn for road signs.</p></div></footer>
 <script type="module">
-import*as S from'./3d/signs.js?v=3';import{fonts}from'./3d/screen.js?v=2';
+import*as S from'./3d/signs.js?v=4';import{fonts}from'./3d/screen.js?v=2';
 const $=i=>document.getElementById(i),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const COLORS=[['White','#ffffff'],['Black','#17181b'],['Yellow','#f7d117'],['Blue','#0078bf'],['Red','#c12e1f'],['Green','#1f8a4c'],['Orange','#f0781e'],['Pink','#f2a3b8'],['Light blue','#8fcdea'],['Grey','#9b9ea0'],['Brown','#7d4f34'],['Purple','#6b4a9e']];
 // What the plate shows before you make your own
@@ -92,6 +93,7 @@ function show(){
   $('palette').replaceChildren(...COLORS.map(([t,c])=>{const b=el('button',{type:'button',title:t,onclick(){const was=have[slot],at=have.indexOf(c);if(at>=0)have[at]=was;else for(const s of signs)for(const k of['bg','fg'])if(s[k]==was)s[k]=c;have[slot]=c;show()}});b.style.setProperty('--c',c);b.setAttribute('aria-label',t);press(b,c==have[slot]);return b}));
   for(const k of['bg','fg']){const o=k=='bg'?'fg':'bg';$(k).replaceChildren(...have.map(c=>{const b=el('button',{type:'button',onclick(){if(s[o]==c)s[o]=s[k];s[k]=c;show()}});b.style.setProperty('--c',c);b.setAttribute('aria-label',nameOf(c));press(b,s[k]==c);return b}))}
   for(const b of $('style').children)press(b,b.dataset.s==s.style);
+  const lack=pic_&&s.picture?s.main.filter(c=>!have.includes(c)):[],w=lack.map(c=>nameOf(c).toLowerCase());$('fmiss').hidden=!lack.length;$('miss').textContent=`The picture also has ${w.join(' and ')}, which ${w.length>1?'are':'is'} not among your colours. The closest one you have is used instead.`;$('add').textContent=w.length>1?'Add them to my colours':`Add ${w[0]} to my colours`;
   $('ftop').hidden=pic_;$('fpic').hidden=$('fcount').hidden=!pic_;$('picname').textContent=s.picture?'Change the picture':'Choose a picture';[...$('count').children].forEach((b,i)=>press(b,s.count==i+2));
   $('ltop').textContent=s.style=='line'?'Number':'Small line';$('lname').textContent={line:'Place',name:'Large line',picture:'Text below, if you want'}[s.style];
   const box=pic_?'caption':'name';$('top').value!=s.top&&($('top').value=s.top);$('name').value!=s[box]&&($('name').value=s[box]);[...$('border').children].forEach((b,i)=>press(b,s.border==!i));$('ffg').hidden=pic_&&!s.border&&!s.caption.trim();$('lfg').textContent=s.border?'Text and border':'Text';
@@ -104,9 +106,10 @@ function show(){
 }
 for(const k of['top','name'])$(k).addEventListener('input',e=>{const s=signs[cur];s[k=='name'&&s.style=='picture'?'caption':k]=e.target.value;show()});
 $('style').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].style=b.dataset.s;show()}});
+$('add').addEventListener('click',()=>{have.push(...signs[cur].main.filter(c=>!have.includes(c)));have.length=Math.min(have.length,8);show()});
 $('border').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].border=b==b.parentNode.firstElementChild;show()}});
 $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b){signs[cur].count=+b.textContent;show()}});
-$('pic').addEventListener('change',async e=>{const s=signs[cur],f=e.target.files[0];if(!f)return;bad='';try{s.picture=await S.readPicture(f)}catch(x){console.warn(x);bad='That file could not be read. Try a PNG, JPG or SVG.'}e.target.value='';show();bad=''});
+$('pic').addEventListener('change',async e=>{const s=signs[cur],f=e.target.files[0];if(!f)return;bad='';try{s.picture=await S.readPicture(f);s.count=4;const t=S.studyPicture(s.picture,COLORS.map(c=>c[1]),have,s.bg);s.main=t.main;if(t.bg!=s.bg){s.bg=t.bg;s.fg=against(t.bg)}}catch(x){console.warn(x);bad='That file could not be read. Try a PNG, JPG or SVG.'}e.target.value='';show();bad=''});
 $('drop').addEventListener('click',()=>{have.splice(slot,1);slot=Math.min(slot,have.length-1);for(const s of signs){if(!have.includes(s.bg))s.bg=against(s.fg);if(!have.includes(s.fg)||s.fg==s.bg)s.fg=against(s.bg)}show()});
 $('clear').addEventListener('click',()=>{signs=[make(['','','line'],have[0])];cur=0;$("ex").textContent="Up to 20 signs on one plate.";show();$("top").focus()});
 $('get').addEventListener('click',async()=>{const a=el('a',{href:URL.createObjectURL(await S.project(signs,have)),download:'tinybus-signs.3mf'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)});

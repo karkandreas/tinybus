@@ -64,6 +64,18 @@ export async function readPicture(file){
   if(r<0)throw Error('empty');
   const o=document.createElement('canvas');o.width=r-l+1;o.height=b-t+1;o.getContext('2d').drawImage(c,-l,-t);return o
 }
+// What a picture needs. palette: every colour there is, have: the ones you own.
+// main: colours that fill a visible part of it. bg: the background it stands out most from, or the one you chose if that works
+export function studyPicture(m,palette,have,bg){
+  const w=160,h=Math.max(1,Math.round(160*m.height/m.width)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(m,0,0,w,h);const p=x.getImageData(0,0,w,h).data;
+  const labs=palette.map(labOf),n=palette.map(()=>0),edge=[],on=(a,y)=>a>=0&&y>=0&&a<w&&y<h&&p[(y*w+a)*4+3]>150;let all=0;
+  for(let y=0;y<h;y++)for(let a=0;a<w;a++){if(!on(a,y))continue;const i=(y*w+a)*4,q=lab(p[i],p[i+1],p[i+2]);let b=0;labs.forEach((l,j)=>{if(far(q,l)<far(q,labs[b]))b=j});n[b]++;all++;
+    if(!on(a-3,y)||!on(a+3,y)||!on(a,y-3)||!on(a,y+3))edge.push(q)}
+  const main=palette.filter((_,j)=>n[j]>all*.05).sort((a,b)=>n[palette.indexOf(b)]-n[palette.indexOf(a)]);
+  // How well the outline shows: the part of it that differs clearly from the background
+  const shows=c=>{const l=labOf(c);return edge.reduce((t,q)=>t+Math.min(far(q,l),.09),0)/edge.length/.09};
+  return{main,bg:shows(bg)>.6?bg:[...have].sort((a,b)=>shows(b)-shows(a))[0]}
+}
 // s: {style:'picture',picture,name,bg,fg,count,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
 const maps=new WeakMap();
 function pictureMap(s){
