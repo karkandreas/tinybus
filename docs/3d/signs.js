@@ -67,11 +67,13 @@ export async function readPicture(file){
 // What a picture needs. palette: every colour there is, have: the ones you own.
 // main: colours that fill a visible part of it. bg: the background it stands out most from, or the one you chose if that works
 export function studyPicture(m,palette,have,bg){
-  const w=160,h=Math.max(1,Math.round(160*m.height/m.width)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(m,0,0,w,h);const p=x.getImageData(0,0,w,h).data;
-  const labs=palette.map(labOf),n=palette.map(()=>0),edge=[],on=(a,y)=>a>=0&&y>=0&&a<w&&y<h&&p[(y*w+a)*4+3]>150;let all=0;
-  for(let y=0;y<h;y++)for(let a=0;a<w;a++){if(!on(a,y))continue;const i=(y*w+a)*4,q=lab(p[i],p[i+1],p[i+2]);let b=0;labs.forEach((l,j)=>{if(far(q,l)<far(q,labs[b]))b=j});n[b]++;all++;
+  const z=400/Math.max(m.width,m.height),w=Math.max(1,Math.round(m.width*z)),h=Math.max(1,Math.round(m.height*z)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(m,0,0,w,h);const p=x.getImageData(0,0,w,h).data;
+  const labs=palette.map(labOf),n=palette.map(()=>0),blur=palette.map(()=>0),edge=[],on=(a,y)=>a>=0&&y>=0&&a<w&&y<h&&p[(y*w+a)*4+3]>150;let all=0,flat=0;
+  // Along an edge two colours blend into a third that is not in the picture, so only even spots count
+  const same=(i,j)=>Math.abs(p[i]-p[j])+Math.abs(p[i+1]-p[j+1])+Math.abs(p[i+2]-p[j+2])<30;
+  for(let y=0;y<h;y++)for(let a=0;a<w;a++){if(!on(a,y))continue;const i=(y*w+a)*4,q=lab(p[i],p[i+1],p[i+2]);let b=0;labs.forEach((l,j)=>{if(far(q,l)<far(q,labs[b]))b=j});blur[b]++;all++;if(on(a-1,y)&&on(a+1,y)&&on(a,y-1)&&on(a,y+1)&&same(i,i-4)&&same(i,i+4)&&same(i,i-w*4)&&same(i,i+w*4)){n[b]++;flat++}
     if(!on(a-3,y)||!on(a+3,y)||!on(a,y-3)||!on(a,y+3))edge.push(q)}
-  const main=palette.filter((_,j)=>n[j]>all*.05).sort((a,b)=>n[palette.indexOf(b)]-n[palette.indexOf(a)]);
+  const use=flat>all*.1?n:blur,sum=use==n?flat:all,main=palette.filter((_,j)=>use[j]>sum*.05).sort((a,b)=>use[palette.indexOf(b)]-use[palette.indexOf(a)]);
   // How well the outline shows: the part of it that differs clearly from the background
   const shows=c=>{const l=labOf(c);return edge.reduce((t,q)=>t+Math.min(far(q,l),.09),0)/edge.length/.09};
   // A plain background was taken away: the sign should have that colour, so it looks like the picture
