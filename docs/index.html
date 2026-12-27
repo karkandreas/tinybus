@@ -70,15 +70,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 <style>
 #setup{background:var(--sun)}.steps{list-style:none;margin:38px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}.steps li{display:grid;grid-template-rows:auto 1fr;grid-row:span 2;grid-template-rows:subgrid;gap:16px}.steps p{margin-top:6px;font-size:16px}
 .steps img{width:100%;border:7px solid #15161a;border-radius:30px;box-shadow:0 0 0 1px #ffffff2e}.steps li:first-child img{border-radius:50%;border-width:12px;background:#000}
-@media(max-width:900px){.steps{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*max(5vw,18px));padding:2px max(5vw,18px) 12px;scroll-padding-inline:max(5vw,18px)}.steps li{flex:0 0 min(70vw,280px);scroll-snap-align:start;display:block}.steps p{min-height:6.4em;margin-bottom:14px}}
+.steps a{display:block}.steps li:not(:first-child) img{aspect-ratio:2/3;object-fit:cover;object-position:top}
+@media(max-width:900px){#setup{padding-block:40px}.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 34px;margin-top:24px}.steps li{display:grid;grid-row:auto;grid-template:auto/132px minmax(0,1fr);gap:18px;align-items:center}.steps li a{order:-1}.steps li img,.steps li:not(:first-child) img{aspect-ratio:1;border-width:5px}.steps li:not(:first-child) img{border-radius:20px}.steps li:nth-child(3) img{object-position:50% 47%}}
+@media(max-width:640px){.steps{grid-template-columns:minmax(0,1fr);gap:16px}}
 </style>
 <section class="band" id="setup"><div class="in"><h2>Set it up from your phone</h2>
   <p style="margin-top:14px">The settings page lives inside the bus, so there is no app to install and no account to make.</p>
-  <ol class="steps" tabindex="0" aria-label="Setup in four steps">
-    <li><div><h3>Scan the screen</h3><p>The bus starts its own wifi. The code on the screen lets your phone in.</p></div><img src="photos/setup-1.png" width="720" height="720" loading="lazy" alt="The round screen with a code to scan and the network name TinyBus"></li>
-    <li><div><h3>Give it your wifi</h3><p>Pick your network and type the password. The bus goes online and shows a new code to scan.</p></div><img src="photos/setup-2.jpg" width="720" height="1640" loading="lazy" alt="Settings page: choose a network, network name and password"></li>
-    <li><div><h3>Pick your stop</h3><p>Search for it, then choose direction, lines and how many minutes you need to walk.</p></div><img src="photos/setup-3.jpg" width="720" height="1640" loading="lazy" alt="Settings page: stop Keiser Wilhelms gate, direction, lines and walking time"></li>
-    <li><div><h3>Make it yours</h3><p>Dim it at night, add a greeting, or decide when it shows the list of departures.</p></div><img src="photos/setup-4.jpg" width="720" height="1640" loading="lazy" alt="Settings page: greeting, brightness by day and night, and the list of departures"></li>
+  <ol class="steps">
+    <li><div><h3>Scan the screen</h3><p>The bus starts its own wifi. The code on the screen lets your phone in.</p></div><a href="photos/setup-1.png"><img src="photos/setup-1.png" width="720" height="720" loading="lazy" alt="The round screen with a code to scan and the network name TinyBus"></a></li>
+    <li><div><h3>Give it your wifi</h3><p>Pick your network and type the password. The bus goes online and shows a new code to scan.</p></div><a href="photos/setup-2.jpg"><img src="photos/setup-2.jpg" width="720" height="1640" loading="lazy" alt="Settings page: choose a network, network name and password"></a></li>
+    <li><div><h3>Pick your stop</h3><p>Search for it, then choose direction, lines and how many minutes you need to walk.</p></div><a href="photos/setup-3.jpg"><img src="photos/setup-3.jpg" width="720" height="1640" loading="lazy" alt="Settings page: stop Keiser Wilhelms gate, direction, lines and walking time"></a></li>
+    <li><div><h3>Make it yours</h3><p>Dim it at night, add a greeting, or decide when it shows the list of departures.</p></div><a href="photos/setup-4.jpg"><img src="photos/setup-4.jpg" width="720" height="1640" loading="lazy" alt="Settings page: greeting, brightness by day and night, and the list of departures"></a></li>
   </ol></div></section>
 
 <style>
