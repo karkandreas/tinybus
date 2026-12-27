@@ -58,11 +58,11 @@ export async function readPicture(file){
   const w0=im.naturalWidth||800,h0=im.naturalHeight||800,k=900/Math.max(w0,h0),w=Math.max(1,Math.round(w0*k)),h=Math.max(1,Math.round(h0*k));
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
   const d=x.getImageData(0,0,w,h),p=d.data,at=i=>[p[i*4],p[i*4+1],p[i*4+2],p[i*4+3]],near=(i,q)=>{const o=at(i);return Math.abs(o[0]-q[0])+Math.abs(o[1]-q[1])+Math.abs(o[2]-q[2])<48};
-  const corners=[0,w-1,w*(h-1),w*h-1],q=at(0);
-  if(q[3]>200&&corners.every(i=>near(i,q))){const todo=[...corners],seen=new Uint8Array(w*h);while(todo.length){const i=todo.pop();if(seen[i]||!near(i,q))continue;seen[i]=1;p[i*4+3]=0;const a=i%w;if(a)todo.push(i-1);if(a<w-1)todo.push(i+1);if(i>=w)todo.push(i-w);if(i<w*(h-1))todo.push(i+w)}x.putImageData(d,0,0)}
+  const corners=[0,w-1,w*(h-1),w*h-1],q=at(0);let plain;
+  if(q[3]>200&&corners.every(i=>near(i,q))){plain=q;const todo=[...corners],seen=new Uint8Array(w*h);while(todo.length){const i=todo.pop();if(seen[i]||!near(i,q))continue;seen[i]=1;p[i*4+3]=0;const a=i%w;if(a)todo.push(i-1);if(a<w-1)todo.push(i+1);if(i>=w)todo.push(i-w);if(i<w*(h-1))todo.push(i+w)}x.putImageData(d,0,0)}
   let l=w,r=-1,t=h,b=-1;for(let i=0;i<w*h;i++)if(p[i*4+3]>60){const a=i%w,e=i/w|0;l=Math.min(l,a);r=Math.max(r,a);t=Math.min(t,e);b=Math.max(b,e)}
   if(r<0)throw Error('empty');
-  const o=document.createElement('canvas');o.width=r-l+1;o.height=b-t+1;o.getContext('2d').drawImage(c,-l,-t);return o
+  const o=document.createElement('canvas');o.width=r-l+1;o.height=b-t+1;o.getContext('2d').drawImage(c,-l,-t);o.plain=plain;return o
 }
 // What a picture needs. palette: every colour there is, have: the ones you own.
 // main: colours that fill a visible part of it. bg: the background it stands out most from, or the one you chose if that works
@@ -74,6 +74,8 @@ export function studyPicture(m,palette,have,bg){
   const main=palette.filter((_,j)=>n[j]>all*.05).sort((a,b)=>n[palette.indexOf(b)]-n[palette.indexOf(a)]);
   // How well the outline shows: the part of it that differs clearly from the background
   const shows=c=>{const l=labOf(c);return edge.reduce((t,q)=>t+Math.min(far(q,l),.09),0)/edge.length/.09};
+  // A plain background was taken away: the sign should have that colour, so it looks like the picture
+  if(m.plain){const q=lab(m.plain[0],m.plain[1],m.plain[2]),own=palette.reduce((a,b)=>far(labOf(b),q)<far(labOf(a),q)?b:a);if(!main.includes(own))main.push(own);return{main,own,bg:have.includes(own)?own:[...have].sort((a,b)=>shows(b)-shows(a))[0]}}
   return{main,bg:shows(bg)>.6?bg:[...have].sort((a,b)=>shows(b)-shows(a))[0]}
 }
 // s: {style:'picture',picture,name,bg,fg,count,have}. Returns {map,colors}: map holds the number of a colour, 255 outside the sign
