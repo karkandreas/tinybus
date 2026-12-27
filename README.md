@@ -96,11 +96,23 @@ It runs on my own bus. Mine was known to Home Assistant from before, so adding a
 | Brightness by day and at night, Walk to stop 1 and 2 | The same settings as on the bus's own page |
 | Extra info text | Up to three short lines with <code>&#124;</code> between them, shown for a few seconds every other minute when there is no hurry. Empty means nothing |
 | Extra info | Turns those short glimpses on or off |
-| Action `esphome.tinybus_xxxxxx_show_message` | Shows a message on top of the departures for as many seconds as you choose |
 
-The bus doesn't need to know what you want to show. It shows the text it gets, and you decide what and when in your own automations: a parcel, the oven, a birthday.
+### Show your own messages
 
-Example: say it on the bus when the washing is done. Replace the names with your own.
+The bus shows any text you send it. You decide what and when in Home Assistant: the washing, a parcel, the oven, a birthday. No code needed:
+
+<img src="docs/photos/ha-message.png" width="300" align="right" alt="The show_message action in Home Assistant, with a field for the message and one for the seconds">
+
+1. Open **Settings > Automations & scenes** and create a new automation.
+2. **When:** press Add trigger and choose what should start it, for example that your washing machine is done.
+3. **Then do:** press Add action, search for **show message** and pick the one that starts with `tinybus`.
+4. Write the message, and how many seconds it should stay on the screen. Save.
+
+That's all. Your washing machine must already be in Home Assistant, of course. The bus only shows the text.
+
+<br clear="right">
+
+<details><summary>The same as YAML</summary>
 
 ```yaml
 triggers:
@@ -114,12 +126,19 @@ actions:
       seconds: 30
 ```
 
-Example: a short glimpse now and then with something from a sensor.
+</details>
+
+<details><summary>Quiet extra info that comes and goes, for example the temperature outside</summary>
+
+A message covers the departures. If it isn't important, fill in **Extra info text** instead. The bus shows it for six seconds every other minute, and only when there is no hurry. Up to three lines, with `|` between them. This automation keeps it up to date, also after the bus has been unplugged. Put your own names in:
 
 ```yaml
 triggers:
   - trigger: state
     entity_id: sensor.outdoor_temperature
+  - trigger: state
+    entity_id: text.tinybus_xxxxxx_extra_info_text
+    from: unavailable
 actions:
   - action: text.set_value
     target:
@@ -127,6 +146,12 @@ actions:
     data:
       value: "Outside|{{ states('sensor.outdoor_temperature') }} °C"
 ```
+
+Want several things in one text, such as the washing and the 3D printer? Make a **template sensor** helper that writes the whole text, and use that sensor here.
+
+</details>
+
+### Giving it away
 
 "Forget wifi" and "Delete everything" also delete the key. Remove the bus from Home Assistant and add it again after that.
 
