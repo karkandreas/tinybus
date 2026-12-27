@@ -128,7 +128,7 @@ $('leave').addEventListener('input',e=>{hands=Date.now();list=false;leave=+e.tar
 $('apart').addEventListener('click',e=>{const on=e.target.getAttribute('aria-pressed')!='true';e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Put it together':'Take it apart';bus?.apart(on)});
 fonts.then(()=>[14,6,2,0].forEach((m,i)=>drawScreen($('rings').children[i].firstElementChild,{...CITIES[0],list:null,leave:m})));
 try{
-  const{createBus}=await import('./3d/view.js');bus=window.tinybus=await createBus($('bus'),$('tags'));show();
+  const{createBus}=await import('./3d/view.js?v=2');bus=window.tinybus=await createBus($('bus'),$('tags'));show();
   // The demo counts down by itself until you take over
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){let pause=0;setInterval(()=>{if(document.hidden||Date.now()-hands<15000||pause-->0)return;
     if(list){leave=12;return pick((city+1)%CITIES.length)}if(leave>0){leave--;if(!leave)pause=2;show()}else{list=true;pause=3;show()}},1300)}
