@@ -1,5 +1,9 @@
 # TinyBus
 
+[<img src="docs/photos/tinybus.gif" width="100%" alt="TinyBus in 3D: the countdown runs, then the bus comes apart and goes back together">](https://karkandreas.github.io/tinybus/)
+
+**[Turn it, take it apart and try the countdown in 3D](https://karkandreas.github.io/tinybus/)**
+
 <img src="docs/photos/cover.jpg" width="100%" alt="TinyBus on a table, showing go now for a train from New York Penn Station">
 
 <img src="docs/photos/new-york.jpg" width="32%" alt="TinyBus showing New York Penn Station, 5 minutes to leave"> <img src="docs/photos/zurich.jpg" width="32%" alt="TinyBus showing Zürich HB, go now"> <img src="docs/photos/berlin.jpg" width="32%" alt="TinyBus showing U Hermannplatz in Berlin">
