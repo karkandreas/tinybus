@@ -204,7 +204,7 @@ int main() {
     p = fixtures_picture(matches({&a}, o.tz, at("2026-12-28T12:00:00Z")), o, clk);
     CHECK(p.rows.size() == 3 && p.rows[0].time == "30.12." && p.rows[0].route == "Fulham (B)" && p.rows[0].in == "20:30" && p.rows[1].route == "Leeds (H)");
     p = fixtures_picture(all, o, clk);
-    CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Bodø/Glimt–Atlético");
+    CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Glimt–Atlético");
     o.clock12 = true;
     CHECK(short_date(days_from_1970(2026, 12, 30), o) == "12/30");
     // a match stays while it's on, and a repeat gets its next date as well
@@ -264,6 +264,7 @@ int main() {
       auto q = table_picture(t, in, "Arsenal", o, league_name("CL"));
       o.club = 0;
       CHECK(q.t1 == "Champions League" && q.rows[4].c_route == RED && q.rows[3].c_route == YELLOW && q.rows[2].c_route == 0xC8C8C8);
+      CHECK(both_clubs("Club Brugge", "Bodø/Glimt") == "Brugge–Bodø/Glimt" && both_clubs("Viking", "Shakhtar Donetsk") == "Viking–Shakhtar" && both_clubs("Fulham", "Arsenal") == "Fulham–Arsenal" && both_clubs("Arsenal", "Crystal Palace") == "Arsenal–Palace" && both_clubs("1. FC Köln", "SV Werder Bremen") == "1. FC Köln–Bremen");
       // the big match: the main club, unless another one plays first within a day
       CHECK(headline(two, 900) == &two[1] && headline({}, 0) == nullptr);
       Event far{1000000, false, "Arsenal - Leeds", ""}, soon{900000, false, "Viking - Brann", ""};

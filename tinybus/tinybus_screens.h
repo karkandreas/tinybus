@@ -407,6 +407,29 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   }
   return b;
 }
+// "Club Brugge" -> Brugge, "Shakhtar Donetsk" -> Shakhtar, "Bodø/Glimt" -> Glimt
+inline std::string short_club(const std::string &s) {
+  static const char *const FRONT[] = {"Club", "Crystal", "Aston", "Real", "Eintracht", "Borussia", "FC", "SC", "SV", "RB", "RC", "VfL", "VfB", "TSG", "DSC", "1.", "Union", "Fortuna", "Dynamo", "Hapoel", "Slovan"};
+  size_t slash = s.find('/');
+  if (slash != std::string::npos && slash + 1 < s.size()) return s.substr(slash + 1);
+  size_t space = s.find(' ');
+  if (space == std::string::npos) return s;
+  std::string first = s.substr(0, space);
+  for (auto *x : FRONT)
+    if (first == x) return s.substr(s.rfind(' ') + 1);
+  return first;
+}
+// Both clubs on one row. The longest name is made shorter first
+inline std::string both_clubs(std::string home, std::string away) {
+  auto length = [](const std::string &s) { return std::count_if(s.begin(), s.end(), [](char c) { return (c & 0xC0) != 0x80; }); };
+  bool home_first = length(home) >= length(away);
+  for (bool turn : {true, false})
+    if (length(home) + length(away) > 16) {
+      std::string &x = turn == home_first ? home : away;
+      x = short_club(x);
+    }
+  return home + "–" + away;
+}
 // The next four. With one club, the row shows who it meets, and H or A for home and away
 template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, const Config &o, Clock clock, const std::string &club = "") {
   const Strings &S = STRINGS[o.language];
@@ -431,7 +454,7 @@ template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, co
       r.route = other + " (" + (home == own ? S.home : S.away) + ")";
       if (!e.all_day) r.in = clock(e.at);
     } else {
-      r.route = two ? home + "–" + away : e.title;
+      r.route = two ? both_clubs(home, away) : e.title;
     }
     b.rows.push_back(r);
   }
@@ -521,7 +544,7 @@ template<class Clock> Picture today_picture(const std::vector<Followed> &all, co
     Picture::Row r;
     bool known = !o.hide && f.score.known();
     r.time = known ? f.score.text() : clock(f.event.at);
-    r.route = teams(f.event.title, home, away) ? home + "–" + away : f.event.title;
+    r.route = teams(f.event.title, home, away) ? both_clubs(home, away) : f.event.title;
     r.c_time = known && f.playing() ? RED : WHITE;
     r.c_route = 0xC8C8C8;
     r.c_in = GREY;
