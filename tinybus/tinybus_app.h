@@ -181,19 +181,19 @@ class TinyBus final : public AsyncWebHandler {
         }
       }
       // The next event from a calendar, half a round later. Several calendars take turns
-      if (info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 78) {
+      if (info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 82) {
         std::vector<const Event *> soon;
         for (auto &k : calendars_)
           if (const Event *e = next_event(k.events, config_.tz, now)) soon.push_back(e);
         if (!soon.empty()) {
-          bool test = b.test;
           const Event &e = *soon[(size_t) (now / 128) % soon.size()];
-          b = event_picture(e, config_, now, clock, way_to(e));
-          b.test = test;
+          Picture p = event_picture(e, config_, now, clock, way_to(e));
+          p.test = b.test;
+          if (now % 128 < (p.t3.empty() ? 80 : 82)) b = p;  // the way there takes longer to read
         }
       }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 28 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST)) {
+      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
