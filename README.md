@@ -155,6 +155,29 @@ Want several things in one text, such as the washing and the 3D printer? Make a 
 
 "Forget wifi" and "Delete everything" also delete the key. Remove the bus from Home Assistant and add it again after that.
 
+## Calendars and events
+
+The bus can show the next thing in a calendar: a football match, a concert, bin collection, a birthday. This works in every country and doesn't need Home Assistant.
+
+1. Find the calendar's link. It ends in `.ics` or starts with `webcal://`, and is often called "subscribe" or "add to calendar".
+2. Open the settings page of the bus, find **Calendars** and paste the link.
+3. Want only some of the events? Enter a word that they have in common, such as `Champions League`.
+4. Press **Save**. Within a minute, the page shows the next event it found.
+
+You can add up to five calendars. The next event within a week appears for a few seconds about every other minute.
+
+**Your own events:** make a separate calendar in Google Calendar or iCloud, make it public, and paste its public link. Whatever you add on your phone then turns up on the bus, usually within six hours.
+
+**How to get there (Norway only):** tick **Show how to get there** on a calendar. The bus reads the place from the event and shows when to leave, which line to take and the last one home. It starts from the first stop in your settings.
+
+- The event must have a place with a name and town, such as `Parken kulturhus, Ålesund`, or a street address. If the bus can't find it, the settings page says so.
+- Only places within 60 km are used, so an away match abroad just shows the match.
+- Trips can include changes. The screen shows the first line only, so check the whole trip in your travel app.
+
+**Privacy:** the bus fetches the calendar straight from the link. With the way there turned on, it sends the place and the time to Entur, but never the title. Anyone on your wifi can open the settings page and see the link, so don't use a private calendar.
+
+**Not supported:** repeats such as "the second Tuesday of the month", and calendars that need a login.
+
 ## On the screen
 
 | You see | It means |
