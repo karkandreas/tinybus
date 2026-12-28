@@ -243,6 +243,11 @@ int main() {
     auto p = table_picture(t, "Arsenal", true, o);
     CHECK(p.rows.size() == 5 && p.rows[0].time == "3" && p.rows[4].route == "Arsenal" && p.rows[4].c_time == YELLOW && p.rows[3].c_time != YELLOW);
     p = table_picture(t, "Arsenal", false, o);
+    {  // several clubs: the one that is in the table is marked, and only that
+      Event x1{1000, false, "Viking - Brann", ""}, x2{2000, false, "Molde - Viking", ""}, y1{1500, false, "Fulham - Arsenal", ""}, y2{2500, false, "Arsenal - Leeds", ""};
+      std::vector<Match> two{{&x1, 0}, {&y1, 1}, {&x2, 0}, {&y2, 1}};
+      CHECK(own_club(two).empty() && table_club(two, t) == "Arsenal" && table_club({{&x1, 0}, {&x2, 0}}, t).empty() && table_club({}, t).empty() && table_club(two, {}).empty());
+    }
     CHECK(p.rows[0].time == "1" && p.rows[4].time == "5" && table_picture({}, "", true, o).rows.empty() && table_picture(t, "Manchester City", true, o).rows[0].c_time == YELLOW);
     auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
     Event e = ev("Fulham vs Arsenal (A)");

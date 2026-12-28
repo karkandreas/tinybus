@@ -448,6 +448,20 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
   b.c4 = WHITE;
   return b;
 }
+// Which of your clubs is in this table? One calendar is one club, and the first one that fits is chosen
+inline std::string table_club(const std::vector<Match> &all, const std::vector<TableRow> &table) {
+  size_t calendars = 0;
+  for (auto &m : all) calendars = std::max(calendars, m.calendar + 1);
+  for (size_t c = 0; c < calendars; c++) {
+    std::vector<Match> mine;
+    for (auto &m : all)
+      if (m.calendar == c) mine.push_back(m);
+    std::string own = own_club(mine);
+    for (auto &r : table)
+      if (!own.empty() && same_club(own, r.names) > 3) return own;
+  }
+  return "";
+}
 // Five places: the top, or the places around your own club every other time
 inline Picture table_picture(const std::vector<TableRow> &all, const std::string &own, bool around, const Config &o) {
   Picture b;

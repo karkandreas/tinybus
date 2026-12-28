@@ -658,7 +658,7 @@ class TinyBus final : public AsyncWebHandler {
     if (b.leave > 0) return b;
     // The list and the table take turns, 9 of every 32 seconds, but not in the last hour
     if (now % 32 >= 23) {
-      if (!config_.hide && !table_.empty() && (now / 64) % 2 == 1) return table_picture(table_, own_club(games), (now / 128) % 2 == 1, config_);
+      if (!config_.hide && !table_.empty() && (now / 64) % 2 == 1) return table_picture(table_, table_club(games, table_), (now / 128) % 2 == 1, config_);
       if (games.size() > 1) return fixtures_picture(games, config_, clock);
     }
     if (show && !mine && score_.state == Score::DONE && now - score_event_.at < 14 * 3600 && now % 64 >= 38 && now % 64 < 48) return result_picture(score_event_, score_, config_);
