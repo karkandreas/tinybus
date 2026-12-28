@@ -8,27 +8,33 @@ struct Strings {
   const char *none, *next_24h, *simulated, *test;
   const char *join_wifi, *no_wifi, *network, *joining, *pick_stop, *settings, *on_phone;
   const char *clock, *no_trips, *shown_now, *no_contact, *timetable, *retrying, *fetching;
+  const char *today, *tomorrow;
+  const char *weekday[7];  // from Sunday
 };
 inline constexpr Strings STRINGS[] = {
     {{"Next departure", "Next bus", "Next tram", "Next metro", "Next train", "Next boat"},
      "min to leave", "GO NOW", "then ", "last tonight", "last ", "cancelled", "arrives ", "at ",
      "No departures", "in the next 24 hours", "SIMULATED", "TEST",
      "Connect to wifi", "Can't find wifi", "Network: ", "Joining wifi", "Choose a stop", "Settings", "scan me",
-     "Getting the time", "No trips", "to show now", "No answer", "from the timetable", "Trying again", "Getting departures"},
+     "Getting the time", "No trips", "to show now", "No answer", "from the timetable", "Trying again", "Getting departures",
+     "Today", "Tomorrow", {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}},
     {{"Neste avgang", "Neste buss", "Neste trikk", "Neste T-bane", "Neste tog", "Neste båt"},
      "min til du må gå", "GÅ NÅ", "så ", "siste i kveld", "siste ", "innstilt", "fremme ", "kl. ",
      "Ingen avganger", "det neste døgnet", "SIMULERT", "TEST",
      "Koble til wifi", "Finner ikke wifi", "Nett: ", "Kobler til wifi", "Velg stopp", "Innstillinger", "på mobilen",
-     "Henter klokka", "Ingen reiser", "vises nå", "Får ikke svar", "fra rutetjenesten", "Prøver igjen", "Henter avganger"},
+     "Henter klokka", "Ingen reiser", "vises nå", "Får ikke svar", "fra rutetjenesten", "Prøver igjen", "Henter avganger",
+     "I dag", "I morgen", {"Søndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag"}},
     {{"Nächste Abfahrt", "Nächster Bus", "Nächste Tram", "Nächste U-Bahn", "Nächster Zug", "Nächstes Schiff"},
      "Min. bis du losmusst", "LOS!", "dann ", "letzte heute", "letzte ", "fällt aus", "Ankunft ", "um ",
      "Keine Abfahrten", "in den nächsten 24 Std.", "SIMULIERT", "TEST",
      "WLAN wählen", "Kein WLAN", "Netz: ", "Verbinde mit WLAN", "Halt wählen", "Einstellungen", "scannen",
-     "Hole die Uhrzeit", "Keine Fahrten", "gerade aktiv", "Keine Antwort", "vom Fahrplandienst", "Neuer Versuch", "Hole Abfahrten"},
+     "Hole die Uhrzeit", "Keine Fahrten", "gerade aktiv", "Keine Antwort", "vom Fahrplandienst", "Neuer Versuch", "Hole Abfahrten",
+     "Heute", "Morgen", {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}},
     {{"Próxima salida", "Próximo bus", "Próximo tranvía", "Próximo metro", "Próximo tren", "Próximo barco"},
      "min para irte", "¡SAL YA!", "luego ", "último de hoy", "último ", "cancelado", "llegada ", "salida ",
      "Sin salidas", "en las próximas 24 h", "SIMULADO", "PRUEBA",
      "Conectar al wifi", "No hay wifi", "Red: ", "Conectando al wifi", "Elige parada", "Ajustes", "escanéame",
-     "Obteniendo la hora", "Ningún viaje", "a esta hora", "Sin respuesta", "del servicio de horarios", "Reintentando", "Buscando salidas"},
+     "Obteniendo la hora", "Ningún viaje", "a esta hora", "Sin respuesta", "del servicio de horarios", "Reintentando", "Buscando salidas",
+     "Hoy", "Mañana", {"Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"}},
 };
 }  // namespace tinybus

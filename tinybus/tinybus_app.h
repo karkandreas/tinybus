@@ -180,6 +180,17 @@ class TinyBus final : public AsyncWebHandler {
           from = to + 1;
         }
       }
+      // The next event from a calendar, half a round later. Several calendars take turns
+      if (info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 78) {
+        std::vector<const Event *> soon;
+        for (auto &k : calendars_)
+          if (const Event *e = next_event(k.events, config_.tz, now)) soon.push_back(e);
+        if (!soon.empty()) {
+          bool test = b.test;
+          b = event_picture(*soon[(size_t) (now / 128) % soon.size()], config_, now, clock);
+          b.test = test;
+        }
+      }
       // Codes and the greeting must be readable at night too
       if (b.type != Picture::QR && b.type != Picture::GREETING) {
         if (!note_.empty() && (int32_t) (note_until_ - ms) > 0) {
@@ -306,6 +317,18 @@ class TinyBus final : public AsyncWebHandler {
         d["freeLowest"] = (uint32_t) heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
         d["errors"] = errors_;
         d["httpStatus"] = (int) http_status_;
+        JsonArray a = d["calendars"].to<JsonArray>();
+        time_t now = clock_now();
+        for (auto &k : calendars_) {
+          JsonObject x = a.add<JsonObject>();
+          x["url"] = k.from.url;
+          x["ok"] = k.ok;
+          if (const Event *e = next_event(k.events, config_.tz, now)) {
+            Picture b = event_picture(*e, config_, now, [this](time_t t) { return clock_text(t, config_.clock12); });
+            std::replace(b.t1.begin(), b.t1.end(), '\n', ' ');
+            x["next"] = b.t1 + ", " + b.t2;
+          }
+        }
       } else if (u == "/api/config") {
         std::lock_guard<std::mutex> lock(m_);
         write_config(has_new_config_ ? new_config_ : config_, d.to<JsonObject>());
@@ -689,6 +712,77 @@ class TinyBus final : public AsyncWebHandler {
     errors_ = 0;
     return true;
   }
+  // ---- calendars: every six hours, and right after they are changed ----
+  struct CalendarState {
+    Calendar from;
+    std::vector<Event> events;
+    bool ok{false};
+  };
+  bool read_calendar(const Calendar &from, const TimeZone &zone, std::vector<Event> &out) {
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = from.url.c_str();
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 2048;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c == nullptr) return false;
+    esp_http_client_set_header(c, "Accept", "text/calendar, */*;q=0.5");
+    CalendarReader reader(from.filter, zone, ::time(nullptr));
+    size_t total = 0;
+    bool ok = false;
+    for (int jump = 0; jump < 5; jump++) {
+      ok = request(c, "", [&](const char *p, size_t n) {
+        total += n;
+        return total < 3000000 && reader.feed(p, n);
+      });
+      int s = http_status_;
+      if (s != 301 && s != 302 && s != 303 && s != 307 && s != 308) break;
+      if (esp_http_client_set_redirection(c) != ESP_OK) break;
+    }
+    ok = ok && reader.finish();
+    ESP_LOGI(TAG, "Calendar: HTTP %d, %u bytes, %u events", (int) http_status_, (unsigned) total, (unsigned) reader.out.size());
+    esp_http_client_cleanup(c);
+    if (ok) out = std::move(reader.out);
+    return ok;
+  }
+  void fetch_calendars() {
+    std::vector<Calendar> want;
+    TimeZone zone;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      want = config_.calendars;
+      zone = config_.tz;
+      if (want.empty()) {
+        calendars_.clear();
+        calendars_asked_.clear();
+        return;
+      }
+    }
+    uint32_t ms = millis();
+    bool changed = want != calendars_asked_;
+    if (!changed && (int32_t) (ms - calendars_next_) < 0) return;
+    calendars_asked_ = want;
+    bool all = true;
+    std::vector<CalendarState> fresh;
+    for (auto &k : want) {
+      CalendarState s;
+      s.from = k;
+      s.ok = read_calendar(k, zone, s.events);
+      if (!s.ok) {
+        all = false;
+        std::lock_guard<std::mutex> lock(m_);
+        for (auto &old : calendars_)  // yesterday's fixtures are better than nothing
+          if (old.from == k) s.events = old.events;
+      }
+      fresh.push_back(std::move(s));
+    }
+    calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600) * 1000;
+    std::lock_guard<std::mutex> lock(m_);
+    calendars_ = std::move(fresh);
+  }
   void fetch_loop() {
     uint32_t wait = 1;
     while (true) {
@@ -703,9 +797,11 @@ class TinyBus final : public AsyncWebHandler {
         continue;
       }
       bool ok = fetch();
+      int status = http_status_;
+      if (ok) fetch_calendars();
       vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
       std::lock_guard<std::mutex> lock(m_);
-      int status = http_status_;
+      http_status_ = status;
       if (ok) wait = pause_ + esp_random() % 5;  // spread many devices a little
       else if (status == 429 || status == 403) wait = 1800;  // we are asked to stay away
       else if (status == 404 && errors_ >= 3) wait = 1800;  // the stop is gone, asking often doesn't help
@@ -729,6 +825,8 @@ class TinyBus final : public AsyncWebHandler {
   time_t evening_fetched_{0};
   uint32_t evening_edition_{0};
   uint8_t evening_mask_{0};
+  std::vector<Calendar> calendars_asked_;
+  uint32_t calendars_next_{0};
 
   std::atomic<int> shift_{0}, http_status_{0};
   std::atomic<bool> screen_on_{true}, info_on_{true};
@@ -744,6 +842,7 @@ class TinyBus final : public AsyncWebHandler {
   uint8_t mask_fetched_{0}, mask_asked_{0};
   time_t fetched_{0};
   std::vector<Board> boards_;
+  std::vector<CalendarState> calendars_;
 };
 
 inline TinyBus app;

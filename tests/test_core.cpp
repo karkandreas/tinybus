@@ -130,6 +130,93 @@ int main() {
   mid.in = 40, mid.leave = 25;
   CHECK(fetch_pause(mid, TRANSITOUS, false) == 300 && fetch_pause(mid, ENTUR, false) == 60);
   CHECK(fetch_pause(v, TRANSITOUS, false) == 120 && fetch_pause(v, TRANSITOUS, true) == 600 && fetch_pause(far, TRANSITOUS, false) == 900 && fetch_pause(v, ENTUR, false) == 30);
+  // calendars
+  {
+    TimeZone oslo;
+    auto at = [](const char *x) { return parse_time(x); };
+    CHECK(from_local(oslo, at("2026-12-30T20:30:00Z")) == at("2026-12-30T19:30:00Z") && from_local(oslo, at("2026-07-01T20:30:00Z")) == at("2026-07-01T18:30:00Z"));
+    CHECK(to_local(oslo, at("2027-03-28T00:59:00Z")) == at("2027-03-28T01:59:00Z") && to_local(oslo, at("2027-03-28T01:00:00Z")) == at("2027-03-28T03:00:00Z"));
+    CHECK(to_local(oslo, at("2027-10-31T00:59:00Z")) == at("2027-10-31T02:59:00Z") && to_local(oslo, at("2027-10-31T03:00:00Z")) == at("2027-10-31T04:00:00Z"));
+    CHECK(weekday_of(days_from_1970(2026, 12, 30)) == 3 && weekday_of(0) == 4);
+    TimeZone sydney;
+    sydney.std = 600, sydney.dst = 660;
+    int a[] = {10, 1, 0, 7200}, b[] = {4, 1, 0, 10800};
+    std::copy(a, a + 4, sydney.start), std::copy(b, b + 4, sydney.end);
+    CHECK(offset_for_local(sydney, at("2026-12-30T12:00:00Z")) == 660 && offset_for_local(sydney, at("2026-07-30T12:00:00Z")) == 600);
+    // links
+    CHECK(calendar_url(" webcal://a.b/c.ics\n") == "https://a.b/c.ics" && calendar_url("https://a.b/c?x=1&y=%20") == "https://a.b/c?x=1&y=%20" && calendar_url("HTTP://a.b/cde") == "HTTP://a.b/cde");
+    CHECK(calendar_url("ftp://a.b/c.ics") == "" && calendar_url("javascript:alert(1)//") == "" && calendar_url("https://a.b/c d") == "" && calendar_url("https://a.b/\"x") == "" && calendar_url("https://" + std::string(400, 'a')) == "");
+    CHECK(calendar_text("\xE2\x9A\xBD\xEF\xB8\x8F Bod\xC3\xB8/Glimt - Atl\xC3\xA9tico\\, Madrid\\nx", 90) == "Bod\xC3\xB8/Glimt - Atl\xC3\xA9tico, Madrid x" && calendar_text("\xF0\x9F\x8E\x82 Ola", 90) == "Ola");
+    auto read = [&](std::string body, const char *now, const char *filter = "", size_t piece = 1000, bool *fine = nullptr) {
+      body = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTIMEZONE\r\nBEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n" + body + "END:VCALENDAR\r\n";
+      CalendarReader r(filter, oslo, at(now));
+      for (size_t i = 0; i < body.size(); i += piece) r.feed(body.data() + i, std::min(piece, body.size() - i));
+      bool ok = r.finish();
+      if (fine) *fine = ok;
+      return r.out;
+    };
+    auto ev = [](const std::string &start, const char *title, const std::string &more = "") { return "BEGIN:VEVENT\r\nDTSTART" + start + "\r\nSUMMARY:" + title + "\r\n" + more + "END:VEVENT\r\n"; };
+    std::string games = ev(":20270128T200000Z", "Napoli - Viking", "DESCRIPTION:https://x/1\\nChampions League\r\n") + ev(":20270120T200000Z", "Viking - PSV", "DESCRIPTION:https://x/1\\nChamp\r\n ions League\r\nBEGIN:VALARM\r\nDTSTART:20200101T000000Z\r\nDESCRIPTION:Cup\r\nEND:VALARM\r\n") +
+                        ev(":20270113T200000Z", "Viking - KFUM", "DESCRIPTION:Cup\r\n") + ev(":20261213T200000Z", "Old") + ev(":20270114T200000Z", "Off", "STATUS:CANCELLED\r\n");
+    for (size_t piece : {1u, 7u, 64u, 9999u}) {
+      bool fine = false;
+      auto o = read(games, "2027-01-10T12:00:00Z", "champions league", piece, &fine);
+      CHECK(fine && o.size() == 2 && o[0].title == "Viking - PSV" && o[0].at == at("2027-01-20T20:00:00Z") && o[1].title == "Napoli - Viking");
+      CHECK(read(games, "2027-01-10T12:00:00Z", "", piece).size() == 3);
+    }
+    auto o = read(games, "2027-01-14T12:00:00Z", "Champions");
+    CHECK(next_event(o, oslo, at("2027-01-13T12:00:00Z")) == nullptr && next_event(o, oslo, at("2027-01-14T12:00:00Z")) == &o[0] && next_event(o, oslo, at("2027-01-20T20:00:01Z")) == nullptr && next_event(o, oslo, at("2027-01-22T12:00:00Z")) == &o[1]);
+    // zones
+    o = read(ev(";TZID=Europe/London:20261230T193000", "Fulham vs Arsenal (A)"), "2026-12-28T12:00:00Z");
+    CHECK(o.size() == 1 && o[0].at == at("2026-12-30T19:30:00Z"));
+    o = read(ev(";TZID=\"Europe/Oslo\":20270701T180000", "X"), "2026-12-28T12:00:00Z");
+    CHECK(o.size() == 1 && o[0].at == at("2027-07-01T16:00:00Z"));
+    o = read(ev(";TZID=America/New_York:20270701T180000", "X"), "2026-12-28T12:00:00Z");
+    CHECK(o.size() == 1 && o[0].at == at("2027-07-01T22:00:00Z"));
+    o = read(ev(":20270701T180000", "X"), "2026-12-28T12:00:00Z");
+    CHECK(o.size() == 1 && o[0].at == at("2027-07-01T16:00:00Z"));
+    // all day, also today
+    o = read(ev(";VALUE=DATE:20261228", "Paper") + ev(";VALUE=DATE:20261227", "Glass"), "2026-12-28T21:00:00Z");
+    CHECK(o.size() == 1 && o[0].all_day && o[0].title == "Paper" && next_event(o, oslo, at("2026-12-28T21:00:00Z")) == &o[0] && next_event(o, oslo, at("2026-12-28T23:30:00Z")) == nullptr);
+    // repeats
+    auto first = [&](const std::string &start, const char *rule, const char *now, const std::string &more = "") {
+      auto x = read(ev(start, "R", std::string("RRULE:") + rule + "\r\n" + more), now);
+      return x.empty() ? std::string("-") : iso_utc(x[0].at);
+    };
+    CHECK(first(";VALUE=DATE:19800229", "FREQ=YEARLY", "2026-12-28T12:00:00Z") == "-");  // the next one is more than 400 days ahead
+    CHECK(first(";VALUE=DATE:19800105", "FREQ=YEARLY", "2026-12-28T12:00:00Z") == "2027-01-04T23:00:00Z");
+    CHECK(first(";VALUE=DATE:20200101", "FREQ=WEEKLY;INTERVAL=2", "2026-12-28T12:00:00Z") == "2027-01-05T23:00:00Z");
+    CHECK(first(";TZID=Europe/Oslo:20260105T180000", "FREQ=WEEKLY;BYDAY=MO,TH", "2026-12-28T18:00:00Z") == "2026-12-31T17:00:00Z");
+    CHECK(first(";TZID=Europe/Oslo:20260105T180000", "FREQ=WEEKLY;BYDAY=MO,TH", "2026-12-28T18:00:00Z", "EXDATE;TZID=Europe/Oslo:20261231T180000\r\n") == "2027-01-04T17:00:00Z");
+    CHECK(first(";TZID=Europe/Oslo:20260105T180000", "FREQ=WEEKLY;UNTIL=20261201T000000Z", "2026-12-28T18:00:00Z") == "-");
+    CHECK(first(";TZID=Europe/Oslo:20261207T180000", "FREQ=WEEKLY;COUNT=5", "2026-12-28T18:00:00Z") == "2027-01-04T17:00:00Z" && first(";TZID=Europe/Oslo:20261207T180000", "FREQ=WEEKLY;COUNT=4", "2026-12-28T18:00:00Z") == "-");
+    CHECK(first(";TZID=Europe/Oslo:20260131T180000", "FREQ=MONTHLY", "2027-02-01T18:00:00Z") == "2027-03-31T16:00:00Z");
+    CHECK(first(";TZID=Europe/Oslo:20260101T180000", "FREQ=DAILY;INTERVAL=3", "2026-12-28T18:00:00Z") != "-");
+    CHECK(first(";TZID=Europe/Oslo:20260113T180000", "FREQ=MONTHLY;BYDAY=2TU", "2026-12-28T18:00:00Z") == "-");
+    // not calendars
+    CalendarReader r("", oslo, at("2026-12-28T12:00:00Z"));
+    CHECK(!r.feed("<!doctype html>\n<html>\n", 23) && !r.finish());
+    CalendarReader r2("", oslo, 0);
+    CHECK(!r2.finish());
+    srand(1);
+    for (int k = 0; k < 3000; k++) {  // broken files must never crash or hang
+      std::string x = "BEGIN:VCALENDAR\n" + games + ev(":20260105T180000", "R", "RRULE:FREQ=WEEKLY;BYDAY=MO;INTERVAL=0\nEXDATE:,,20\n");
+      for (int i = 0; i < 12; i++) x[17 + rand() % (x.size() - 17)] = (char) (rand() % 256);
+      CalendarReader q("", oslo, at("2026-12-28T12:00:00Z"));
+      q.feed(x.data(), x.size());
+      q.finish();
+      CHECK(q.out.size() <= 4);
+    }
+    // settings
+    Config k, k2;
+    CHECK(read_config(R"({"trips":[],"calendars":[{"url":"webcal://a.b/c.ics","filter":"Champions League"},{"url":"nonsense"},{"url":"https://a.b/2"},{"url":"https://a.b/3"},{"url":"https://a.b/4"}]})", k) && k.calendars.size() == 3 && k.calendars[0].url == "https://a.b/c.ics" && k.calendars[0].filter == "Champions League");
+    CHECK(read_config(config_json(k), k2) && k.calendars == k2.calendars);
+    Event e{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)"};
+    k.language = 1;
+    Picture p = event_picture(e, k, at("2026-12-28T12:00:00Z"), clock_);
+    CHECK(p.t1 == "Fulham –\nArsenal" && event_title("Paper") == "Paper" && event_title("A - B - C") == "A - B - C" && event_title("Viking - PSV") == "Viking –\nPSV");
+    CHECK(p.t2 == "Onsdag 19:30" && event_picture(e, k, at("2026-12-29T12:00:00Z"), clock_).t2 == "I morgen 19:30" && event_picture(e, k, at("2026-12-30T12:00:00Z"), clock_).t2 == "I dag 19:30");
+  }
   std::cout << good << " good, " << bad << " bad\n";
   return bad != 0;
 }

@@ -1,7 +1,7 @@
 // The pictures on the round 240 x 240 screen.
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
-#include "tinybus_core.h"
+#include "tinybus_calendar.h"
 #include "tinybus_texts.h"
 #include <cmath>
 
@@ -9,7 +9,7 @@ namespace tinybus {
 enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3 };
 
 struct Picture {
-  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST } type{MESSAGE};
+  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT } type{MESSAGE};
   struct Row {
     std::string time, route, in;
     uint32_t c_time, c_route, c_in;
@@ -58,25 +58,30 @@ template<class L> void ring_of_dots(L &l, int radius, int step, int size, uint32
   }
 }
 
-// Free text over as many as five lines, in the middle of the screen
-template<class L> void wrapped(L &l, uint32_t color, const std::string &s) {
+// Free text over as many lines as there is room for, in the middle of the screen.
+// Returns the height of the next line
+template<class L> int wrapped(L &l, uint32_t color, const std::string &s, size_t max = 5, int middle = 120) {
   std::vector<std::string> rows{""};
+  bool next = false;  // a new line was asked for
   for (size_t i = 0; i < s.size();) {
-    size_t e = s.find(' ', i);
+    size_t e = s.find_first_of(" \n", i);
     if (e == std::string::npos) e = s.size();
     std::string word = s.substr(i, e - i);
+    bool fresh = next;
+    next = e < s.size() && s[e] == '\n';
     i = e + 1;
     if (word.empty()) continue;
     std::string longer = rows.back().empty() ? word : rows.back() + " " + word;
-    if (rows.back().empty() || l.width(SMALL, longer) <= 176) rows.back() = longer;
-    else if (rows.size() < 5) rows.push_back(word);
+    if (rows.back().empty() || (!fresh && l.width(SMALL, longer) <= 176)) rows.back() = longer;
+    else if (rows.size() < max) rows.push_back(word);
     else {
       rows.back() += "…";
       break;
     }
   }
-  int y = 120 - (int) (rows.size() - 1) * 13;
+  int y = middle - (int) (rows.size() - 1) * 13;
   for (auto &r : rows) line(l, y, color, r, 108), y += 26;
+  return y;
 }
 
 template<class L> void draw(L &l, const Picture &b) {
@@ -96,6 +101,11 @@ template<class L> void draw(L &l, const Picture &b) {
       ring_of_dots(l, 113, 6, 3, F(YELLOW));
       wrapped(l, F(WHITE), b.t1);
       return;
+    case Picture::EVENT: {
+      int y = wrapped(l, F(WHITE), b.t1, 3, 106);
+      line(l, y + 8, F(YELLOW), b.t2, 108);
+      return;
+    }
     case Picture::LIST: {
       if (b.test) l.text(120, 25, TINY, F(ORANGE), S.test);
       line(l, 46, F(GREY), b.t1, 114, TINY);
@@ -292,6 +302,30 @@ template<class Clock> Picture list_picture(const Page &p, time_t now, const Conf
   }
   if (marks && !has_marked && marked_at && !o.mark_name.empty()) b.t5 = o.mark_name + " " + clock(marked_at), b.c5 = GREEN;
   else if (!has_last && p.last) b.t5 = S.last + clock(p.last), b.c5 = GREY;
+  return b;
+}
+
+// "Fulham vs Arsenal (A)" -> "Fulham –", "Arsenal"
+inline std::string event_title(std::string s) {
+  for (const char *between : {" vs ", " vs. ", " v ", " - ", " – "}) {
+    size_t i = s.find(between), n = strlen(between);
+    if (i == std::string::npos || i == 0 || s.find(between, i + n) != std::string::npos) continue;
+    std::string home = s.substr(0, i), away = s.substr(i + n);
+    if (away.size() > 4 && (away.ends_with(" (A)") || away.ends_with(" (H)"))) away.resize(away.size() - 4);
+    return home + " –\n" + away;
+  }
+  return s;
+}
+// The event, and "Wednesday 20:30"
+template<class Clock> Picture event_picture(const Event &e, const Config &o, time_t now, Clock clock) {
+  const Strings &S = STRINGS[o.language];
+  int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
+  Picture b;
+  b.type = Picture::EVENT;
+  b.language = o.language;
+  b.t1 = event_title(e.title);
+  b.t2 = days <= 0 ? S.today : days == 1 ? S.tomorrow : S.weekday[weekday_of(day)];
+  if (!e.all_day) b.t2 += " " + clock(e.at);
   return b;
 }
 }  // namespace tinybus

@@ -14,6 +14,7 @@
 namespace tinybus {
 
 static constexpr size_t MAX_TRIPS = 4;
+static constexpr size_t MAX_CALENDARS = 3, MAX_CALENDAR_URL = 300;
 enum Source { ENTUR = 0, TRANSITOUS = 1 };  // Norway / everywhere else
 enum Mode { M_OTHER, M_BUS, M_TRAM, M_METRO, M_RAIL, M_BOAT };
 
@@ -42,6 +43,12 @@ struct TimeZone {
   int start[4]{3, 5, 0, 7200}, end[4]{10, 5, 0, 10800};
 };
 
+struct Calendar {
+  std::string url;     // .ics
+  std::string filter;  // only events with this in the text. Empty = all
+  bool operator==(const Calendar &o) const = default;
+};
+
 struct Config {
   int source{TRANSITOUS};
   int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
@@ -54,6 +61,7 @@ struct Config {
   int list_from{17 * 60}, list_to{4 * 60};
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
   std::vector<Trip> trips;
+  std::vector<Calendar> calendars;
 };
 
 struct Departure {
@@ -102,6 +110,26 @@ inline std::string url_encode(const std::string &s) {
     }
   }
   return out;
+}
+
+inline std::string lower(std::string s) {
+  for (auto &c : s) c = (char) tolower((unsigned char) c);
+  return s;
+}
+// webcal:// is https:// under another name. Empty = not a link we can use
+inline std::string calendar_url(std::string s) {
+  while (!s.empty() && isspace((unsigned char) s.back())) s.pop_back();
+  size_t i = 0;
+  while (i < s.size() && isspace((unsigned char) s[i])) i++;
+  s.erase(0, i);
+  std::string l = lower(s.substr(0, 10));
+  if (l.rfind("webcal://", 0) == 0) s = "https://" + s.substr(9);
+  else if (l.rfind("webcals://", 0) == 0) s = "https://" + s.substr(10);
+  else if (l.rfind("https://", 0) != 0 && l.rfind("http://", 0) != 0) return "";
+  if (s.size() > MAX_CALENDAR_URL || s.size() < 12) return "";
+  for (unsigned char c : s)
+    if (c <= 0x20 || c >= 0x7f || c == '"' || c == '<' || c == '>' || c == '\\') return "";
+  return s;
 }
 
 // ---------- settings ----------
@@ -157,6 +185,12 @@ inline void write_config(const Config &o, JsonObject j) {
     x["showFrom"] = r.show_from;
     x["showTo"] = r.show_to;
     x["days"] = r.days;
+  }
+  JsonArray k = j["calendars"].to<JsonArray>();
+  for (auto &c : o.calendars) {
+    JsonObject x = k.add<JsonObject>();
+    x["url"] = c.url;
+    x["filter"] = c.filter;
   }
 }
 inline std::string config_json(const Config &o) {
@@ -224,6 +258,13 @@ inline bool read_config(const std::string &text, Config &out) {
     r.show_to = clamp(x["showTo"] | 0, 0, 1439);
     r.days = clamp(x["days"] | 127, 0, 127);
     o.trips.push_back(r);
+  }
+  for (JsonObject x : d["calendars"].as<JsonArray>()) {
+    if (o.calendars.size() >= MAX_CALENDARS) break;
+    Calendar c;
+    c.url = calendar_url(x["url"] | "");
+    c.filter = clean(x["filter"] | "", 40);
+    if (!c.url.empty()) o.calendars.push_back(c);
   }
   out = o;
   return true;
