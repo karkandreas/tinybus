@@ -1,0 +1,32 @@
+# Fetches the football fixtures twice a day and puts them on the branch "fixtures", where the buses read them.
+# If the source doesn't answer, nothing is changed.
+name: Fixtures
+on:
+  schedule:
+    - cron: "17 4,14 * * *"
+  workflow_dispatch:
+  push:
+    branches: [football]
+    paths: [tools/fixtures.py, .github/workflows/fixtures.yml]
+permissions:
+  contents: write
+concurrency: fixtures
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python tools/fixtures.py /tmp/fixtures
+      - name: Put them on the branch
+        run: |
+          url="$(git config --get remote.origin.url)"
+          auth="$(git config --get http.https://github.com/.extraheader)"
+          cd /tmp/fixtures
+          git init -q -b fixtures
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "Fixtures $(date -u +%F)"
+          git -c http.https://github.com/.extraheader="$auth" push -q --force "$url" fixtures
