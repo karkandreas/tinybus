@@ -141,8 +141,11 @@ template<class L> void draw(L &l, const Picture &b) {
         l.text(left + wt / 2, y, SMALL, F(r.c_time), r.time);
         l.text(right - wi / 2, y, TINY, F(r.c_in), r.in);
         int from = left + wt + 7, max = right - wi - 4 - from;
-        std::string s = r.route;
-        while (!s.empty() && l.width(TINY, s) > max) drop_last_char(s);
+        std::string s = r.route, end;
+        size_t n = s.size();
+        if (n > 4 && s[n - 1] == ')' && s[n - 3] == '(') end = s.substr(n - 4), s.resize(n - 4);  // keep " (H)" when the name is too long
+        while (!s.empty() && l.width(TINY, s + end) > max) drop_last_char(s);
+        s += end;
         l.text(from + l.width(TINY, s) / 2, y, TINY, F(r.c_route), s);
         y += step;
       }

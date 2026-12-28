@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinyBus for football</title>
+<meta name="description" content="Set up TinyBus for football: countdown to the next match, coming matches, live score and league table. What works without an account, and what needs a free key.">
+<style>
+@font-face{font-family:Overpass;src:url(lib/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:TinyRoboto;src:url(lib/roboto-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:TinyRoboto;src:url(lib/roboto-700.woff2) format("woff2");font-weight:700}
+:root{color-scheme:light dark;--sun:light-dark(#c8202a,#4a1016);--paper:light-dark(#ffffff,#0b1533);--ink:light-dark(#15161a,#f3f5fb);--soft:light-dark(#4b4d55,#b4bdd6);--blue:light-dark(#1d5fc0,#2a66c4);--link:light-dark(#1553ad,#9cc1ff);--line:light-dark(#15161a26,#f3f5fb30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:800;letter-spacing:-.015em;text-wrap:balance}h2{font-size:clamp(30px,4.4vw,46px)}h3{font-size:22px}
+p{margin:0;max-width:62ch}a{color:var(--link);text-underline-offset:3px}img{max-width:100%;height:auto;display:block}
+.band{padding:clamp(44px,7vw,92px) max(5vw,18px)}.in{max-width:1180px;margin:auto}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:4px 24px 0;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;text-decoration:none}
+.btn.two{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--sun);color:#fff}header a{color:#fff}header .in{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:30px 60px;align-items:center}
+h1{font-size:clamp(42px,6.4vw,84px);font-weight:900;letter-spacing:-.035em}.lead{font-size:clamp(19px,2vw,23px);line-height:1.4;margin:16px 0 28px;max-width:28em}.go{display:flex;flex-wrap:wrap;gap:12px}
+header .btn{background:#fff;color:#15161a}header .btn.two{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}.back{display:inline-block;margin-bottom:22px;font-weight:700}
+.scr{width:100%;aspect-ratio:1;border-radius:50%;border:clamp(7px,1vw,11px) solid #15161a;box-shadow:0 0 0 1px #ffffff2e}header .scr{max-width:400px;margin:auto;border-width:clamp(12px,1.6vw,20px);border-color:#f7c600}
+.five{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:38px}.five h3{margin-top:16px}.five p,.soft{color:var(--soft)}.five p{margin-top:6px;font-size:16px}
+.alt{background:light-dark(#f6f1e4,#111f45)}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 40px;margin-top:34px}.plans>div{border-top:5px solid var(--ink);padding-top:16px}.plans ul{margin:14px 0 0;padding:0;list-style:none}.plans li{padding:9px 0;border-top:1px solid var(--line)}.plans li.no{color:var(--soft)}.plans p{margin-top:4px;color:var(--soft)}
+.set{counter-reset:s;list-style:none;margin:30px 0 0;padding:0}.set>li{counter-increment:s;display:grid;grid-template-columns:64px minmax(0,1fr);padding:26px 0;border-top:1px solid var(--line)}.set>li::before{content:counter(s);font-size:44px;font-weight:900;line-height:1}.set p{margin-top:8px}.set ol,.set ul{margin:10px 0 0;padding-left:22px;max-width:62ch}.set ol li,.set ul li{margin:6px 0}.opt{font-size:14px;font-weight:700;padding:5px 9px 3px;border-radius:6px;background:var(--ink);color:var(--paper);vertical-align:middle;letter-spacing:0;display:inline-block}
+pre{overflow-x:auto;padding:16px;border-radius:10px;background:#15161a;color:#f3f5fb;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;max-width:100%}summary{cursor:pointer;font-weight:700;padding:10px 0}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px 60px;margin-top:30px}.facts p{margin-top:8px}
+footer{background:var(--sun);color:#fff}footer a{color:#fff}footer p+p{margin-top:12px}
+@media(max-width:900px){.five{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}.plans,.facts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){header .in{grid-template-columns:minmax(0,1fr)}header .scr{max-width:270px}.set>li{grid-template-columns:44px minmax(0,1fr)}.set>li::before{font-size:32px}}
+</style></head><body>
+<header class="band"><div class="in"><div><a class="back" href="./">← TinyBus</a><h1>A bus for football</h1>
+<p class="lead">Counts down to the next match, shows the ones after it, and follows the score. The program is the same as in the ordinary bus. You just pick Football on the settings page.</p>
+<div class="go"><a class="btn" href="#setup">Set it up</a><a class="btn two" href="#account">Do I need an account?</a></div></div>
+<img class="scr" src="photos/football-live.png" width="460" height="460" alt="The round screen: Harbour against Northgate, 1-2, 63 minutes played"></div></header>
+
+<section class="band"><div class="in"><h2>On the screen</h2><p style="margin-top:14px">The screens change by themselves. The teams here are made up.</p>
+<div class="five">
+<div><img class="scr" src="photos/football-days.png" width="460" height="460" loading="lazy" alt="2 days to go, Monday 19:30"><h3>Next match</h3><p>Days, then hours, then minutes. A ring closes in during the last hour.</p></div>
+<div><img class="scr" src="photos/football-fixtures.png" width="460" height="460" loading="lazy" alt="A list of the next four matches with date and kick-off"><h3>Coming matches</h3><p>The next four. H is at home, A is away.</p></div>
+<div><img class="scr" src="photos/football-result.png" width="460" height="460" loading="lazy" alt="Harbour against Northgate, 1-2, full time"><h3>Result</h3><p>During the match, and afterwards. Needs a key.</p></div>
+<div><img class="scr" src="photos/football-table.png" width="460" height="460" loading="lazy" alt="The top five of a league table"><h3>Table</h3><p>The top five, and the places around your club. Needs a key.</p></div>
+</div></div></section>
+
+<section class="band alt" id="account"><div class="in"><h2>Do I need an account?</h2><p style="margin-top:14px">No. The bus works without one. An account at football-data.org adds the score and the table, and it is free.</p>
+<div class="plans">
+<div><h3>No account</h3><p>Nothing to sign up for</p><ul><li>Countdown to the next match</li><li>Coming matches</li><li>LIVE while the match is on</li><li>Your own picture</li><li>Home Assistant signal at kick-off</li><li class="no">No score, no result, no table</li></ul></div>
+<div><h3>Free account</h3><p>0 euro, your own key</p><ul><li>All of that, and also:</li><li>League table</li><li>Final result</li><li>Score during the match, some minutes late</li></ul></div>
+<div><h3>Paid account</h3><p>From 12 euro a month, paid to football-data.org</p><ul><li>All of the free account, and also:</li><li>Score during the match without that delay</li><li class="no">Not needed for anything else</li></ul></div>
+</div>
+<p style="margin-top:28px"><b>How late is the free score?</b> football-data.org says “delayed”, but not by how much. Others who use it report about five to six minutes. So your phone will probably know about a goal before the bus does.</p>
+<p style="margin-top:12px">The money goes to football-data.org, not to TinyBus. <a href="https://www.football-data.org/pricing">See their plans</a>.</p>
+</div></section>
+
+<section class="band" id="setup"><div class="in"><h2>Set it up</h2><p style="margin-top:14px">First get the bus on your wifi, <a href="./#setup">like any TinyBus</a>. Then open its settings page on your phone or computer.</p>
+<ol class="set">
+<li><div><h3>Choose Football</h3><p>It is at the top, under “What is the bus for?”. You can change back to Departures at any time, and your stops are kept.</p></div></li>
+<li><div><h3>Add your club's calendar</h3><p>The bus reads the matches from a calendar link. Many clubs and leagues have one on their own site, often called “add to calendar” or “subscribe”. The link ends in .ics or starts with webcal://.</p><ul><li>Paste it under Calendars. You can add up to five.</li><li>Only want some of the matches? Type a word they share, such as Champions League.</li><li>Kick-off is shown in your own time zone.</li></ul><p>Press Save. Within a minute, the page shows the next match it found.</p></div></li>
+<li><div><h3>Get the score and the table <span class="opt">Optional</span></h3><p>Skip this, and the bus shows LIVE instead of the score. You can add it later.</p>
+<ol><li><a href="https://www.football-data.org/client/register">Create a free account at football-data.org</a>.</li><li>Open the e-mail they send you, and confirm your address.</li><li>Copy the API token from the e-mail. That is your key.</li><li>On the settings page, find Scores and table, paste it under Your key, and press Save the key.</li><li>Wait for “The key works”. It takes up to half a minute.</li><li>Choose your league table, and press Save.</li></ol>
+<p>Use your own key and don't share it. It is stored on the bus, and the settings page never shows it again. “Remove the key” deletes it.</p></div></li>
+<li><div><h3>Hide the results <span class="opt">Optional</span></h3><p>Watching the match later? Tick Hide results. The bus then shows no score and no table until you turn it off. In Home Assistant, it's a switch.</p></div></li>
+<li><div><h3>Add your own picture <span class="opt">Optional</span></h3><p>It fills the screen for a few seconds now and then. Choose a picture under Your own picture, zoom, pick a background and send it. The picture goes straight from your phone to the bus. Only use pictures that you are allowed to use.</p></div></li>
+<li><div><h3>Play a song at kick-off <span class="opt">Optional</span></h3><p>This needs <a href="https://github.com/karkandreas/tinybus#home-assistant">Home Assistant</a>. The bus gives it a sensor, Event on now, that turns on at the planned kick-off. Use it to start music on a speaker, turn on a light, or both.</p>
+<details><summary>Example automation</summary><pre>alias: Song at kick-off
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.tinybus_event_on_now
+    from: "off"
+    to: "on"
+actions:
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.living_room
+    data:
+      media_content_id: media-source://media_source/local/song.mp3
+      media_content_type: music
+</pre><p>Change the two entity names to yours, and put your own song in Home Assistant's media folder.</p></details></div></li>
+</ol></div></section>
+
+<section class="band alt"><div class="in"><h2>Good to know</h2><div class="facts">
+<div><h3>Which leagues have scores?</h3><p>Premier League, Championship, Champions League, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Primeira Liga and Brasileirão, plus the World Cup and the European Championship while they are played. The countdown works for any match in a calendar.</p></div>
+<div><h3>The score doesn't show up</h3><p>The bus compares the club names and the kick-off with football-data.org. The calendar must have both teams in the title, like “Harbour - Northgate”. If it can't be sure, it shows LIVE.</p></div>
+<div><h3>The match was moved</h3><p>The bus reads the calendars every six hours, so it follows along when the calendar is changed.</p></div>
+<div><h3>The red bus</h3><p>An open-top parade bus with cheering figures is being test printed. It will be a model of its own. The same screen, board and wires go in it.</p></div>
+</div></div></section>
+<footer class="band"><div class="in"><p>Football data provided by the Football-Data.org API.</p><p>TinyBus is open source and has no ties to any club, league or football-data.org. <a href="./">Back to TinyBus</a> · <a href="https://github.com/karkandreas/tinybus">Code on GitHub</a></p></div></footer>
+</body></html>
