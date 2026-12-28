@@ -29,15 +29,18 @@ header .btn{background:#fff;color:#15161a}header .btn.two{background:none;color:
 pre{overflow-x:auto;padding:16px;border-radius:10px;background:#15161a;color:#f3f5fb;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;max-width:100%}summary{cursor:pointer;font-weight:700;padding:10px 0}
 .facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px 60px;margin-top:30px}.facts p{margin-top:8px}
 footer{background:var(--sun);color:#fff}footer a{color:#fff}footer p+p{margin-top:12px}
+.red .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px 60px;align-items:center}.red img{max-width:460px;width:100%;margin:auto}
 @media(max-width:900px){.five{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}.plans,.facts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){header .in{grid-template-columns:minmax(0,1fr)}header .scr{max-width:270px}.set>li{grid-template-columns:44px minmax(0,1fr)}.set>li::before{font-size:32px}}
+@media(max-width:760px){.red .in{grid-template-columns:minmax(0,1fr)}header .in{grid-template-columns:minmax(0,1fr)}header .scr{max-width:270px}.set>li{grid-template-columns:44px minmax(0,1fr)}.set>li::before{font-size:32px}}
 </style></head><body>
 <header class="band"><div class="in"><div><a class="back" href="./">← TinyBus</a><h1>A bus for football</h1>
 <p class="lead">Counts down to the next match, shows the ones after it, and follows the score. The program is the same as in the ordinary bus. You just pick Football on the settings page.</p>
 <div class="go"><a class="btn" href="#setup">Set it up</a><a class="btn two" href="#account">Do I need an account?</a></div></div>
 <img class="scr" src="photos/football-live.png" width="460" height="460" alt="The round screen: Harbour against Northgate, 1-2, 63 minutes played"></div></header>
 
-<section class="band"><div class="in"><h2>On the screen</h2><p style="margin-top:14px">The screens change by themselves. The teams here are made up.</p>
+<section class="band red"><div class="in"><div><h2>A bus of its own</h2><p style="margin-top:14px">An open-top parade bus with ten cheering figures, a trophy and signs on the sides. It takes the same screen, board and wires as the ordinary bus, and clicks together without glue.</p><p style="margin-top:14px"><b>It is being printed at home right now.</b> When it has been built and tested, the print files come on MakerWorld. This is a drawing, and photos will follow.</p><p style="margin-top:14px">You don't have to wait for it: the football program already runs in <a href="./">the ordinary TinyBus</a>.</p></div><img src="photos/champions.webp" width="1050" height="1200" loading="lazy" alt="Drawing of a red open-top bus with cheering figures on the roof, the word Champions on the side and a match score on the round screen"></div></section>
+
+<section class="band alt"><div class="in"><h2>On the screen</h2><p style="margin-top:14px">The screens change by themselves. The teams here are made up.</p>
 <div class="five">
 <div><img class="scr" src="photos/football-days.png" width="460" height="460" loading="lazy" alt="2 days to go, Monday 19:30"><h3>Next match</h3><p>Days, then hours, then minutes. A ring closes in during the last hour.</p></div>
 <div><img class="scr" src="photos/football-fixtures.png" width="460" height="460" loading="lazy" alt="A list of the next four matches with date and kick-off"><h3>Coming matches</h3><p>The next four. H is at home, A is away.</p></div>
@@ -45,17 +48,17 @@ footer{background:var(--sun);color:#fff}footer a{color:#fff}footer p+p{margin-to
 <div><img class="scr" src="photos/football-table.png" width="460" height="460" loading="lazy" alt="The top five of a league table"><h3>Table</h3><p>The top five, and then the places around each of your teams, wherever they are. The main team has the colour you choose, the others are yellow. Needs a key.</p></div>
 </div></div></section>
 
-<section class="band alt" id="account"><div class="in"><h2>Do I need an account?</h2><p style="margin-top:14px">No. The bus works without one. An account at football-data.org adds the score and the table, and it is free.</p>
+<section class="band" id="account"><div class="in"><h2>Do I need an account?</h2><p style="margin-top:14px">No. The bus works without one. An account at football-data.org adds the score and the table, and it is free.</p>
 <div class="plans">
 <div><h3>No account</h3><p>Nothing to sign up for</p><ul><li>Countdown to the next match</li><li>Coming matches</li><li>LIVE while the match is on</li><li>Your own picture</li><li>Home Assistant signal at kick-off</li><li class="no">No score, no result, no table</li></ul></div>
 <div><h3>Free account</h3><p>0 euro, your own key</p><ul><li>All of that, and also:</li><li>League table</li><li>Final result</li><li>Score during the match, some minutes late</li></ul></div>
 <div><h3>Paid account</h3><p>From 12 euro a month, paid to football-data.org</p><ul><li>All of the free account, and also:</li><li>Score during the match without that delay</li><li class="no">Not needed for anything else</li></ul></div>
 </div>
-<p style="margin-top:28px"><b>How late is the free score?</b> football-data.org says “delayed”, but not by how much. Others who use it report about five to six minutes. So your phone will probably know about a goal before the bus does.</p>
+<p style="margin-top:28px"><b>How late is the free score?</b> football-data.org says “delayed”, but not by how much. Others who use it report about five to six minutes. So your phone will probably know about a goal before the bus does. We have not measured it ourselves yet, and the score has not been tried during a real match.</p>
 <p style="margin-top:12px">The money goes to football-data.org, not to TinyBus. <a href="https://www.football-data.org/pricing">See their plans</a>.</p>
 </div></section>
 
-<section class="band" id="setup"><div class="in"><h2>Set it up</h2><p style="margin-top:14px">First get the bus on your wifi, <a href="./#setup">like any TinyBus</a>. Then open its settings page on your phone or computer.</p>
+<section class="band alt" id="setup"><div class="in"><h2>Set it up</h2><p style="margin-top:14px">You need version 1.3.0 or newer. <a href="./#setup">Update over wifi</a> if your bus is older, or <a href="install.html">install it on a new board</a>. First get the bus on your wifi, <a href="./#setup">like any TinyBus</a>. Then open its settings page on your phone or computer.</p>
 <ol class="set">
 <li><div><h3>Choose Football</h3><p>It is at the top, under “What is the bus for?”. You can change back to Departures at any time, and your stops are kept.</p></div></li>
 <li><div><h3>Choose your team</h3><p>Pick a league and a team, and press Save. The matches come by themselves, in your own time zone. </p><p>You can follow up to five teams. The main team has the countdown. The others take over when they play first within a day, and their next matches come in the list. In the tables, the main team has your colour and the others are yellow.</p><p>Premier League, Bundesliga 1 and 2, Eredivisie, and every club still in the Champions League or the Europa League are on the list.</p>
@@ -82,12 +85,11 @@ actions:
 </pre><p>Change the two entity names to yours, and put your own song in Home Assistant's media folder.</p></details></div></li>
 </ol></div></section>
 
-<section class="band alt"><div class="in"><h2>Good to know</h2><div class="facts">
+<section class="band"><div class="in"><h2>Good to know</h2><div class="facts">
 <div><h3>Which leagues have scores?</h3><p>Premier League, Championship, Champions League, Bundesliga, Serie A, La Liga, Ligue 1, Eredivisie, Primeira Liga and Brasileirão, plus the World Cup and the European Championship while they are played. The countdown works for every team, with or without scores.</p></div>
 <div><h3>The score doesn't show up</h3><p>The bus compares the club names and the kick-off with football-data.org. The calendar must have both teams in the title, like “Harbour - Northgate”. If it can't be sure, it shows LIVE.</p></div>
 <div><h3>How does the Champions League work?</h3><p>First there is one big table with 36 clubs, so the bus shows the top and the places around each of your teams. When everybody has played eight matches, the table goes away. The knock-out matches come by themselves when they are drawn.</p></div>
 <div><h3>The match was moved</h3><p>The match list is renewed twice a day, and the bus reads it every six hours. A new kick-off time is usually in place the day after it is announced.</p></div>
-<div><h3>The red bus</h3><p>An open-top parade bus with cheering figures is being test printed. It will be a model of its own. The same screen, board and wires go in it.</p></div>
 </div></div></section>
 <footer class="band"><div class="in"><p>Football data provided by the Football-Data.org API. Match list from <a href="https://www.openligadb.de/">OpenLigaDB</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>.</p><p>TinyBus is open source and has no ties to any club, league or football-data.org. <a href="./">Back to TinyBus</a> · <a href="https://github.com/karkandreas/tinybus">Code on GitHub</a></p></div></footer>
 </body></html>

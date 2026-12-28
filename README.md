@@ -20,7 +20,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new). A red parade bus for football fans is on its way, as a model of its own with the same software.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new). Version 1.3.0 has a [football mode](https://karkandreas.github.io/tinybus/football.html). A red parade bus for football fans is being printed at home now, and comes on MakerWorld as a model of its own when it has been tested.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 
@@ -194,6 +194,7 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 | League table and final result | No | Yes | Yes |
 | Score during the match | No | Some minutes late | Live |
 
+- New in 1.3.0. The tables and the countdown are tried on a real bus. The score during a match is not tried yet.
 - football-data.org doesn't say how late the free scores are. Others report about five to six minutes.
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
