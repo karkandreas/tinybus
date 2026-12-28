@@ -55,6 +55,8 @@ struct Calendar {
 enum { CITY = 0, FOOTBALL = 1 };
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
+  std::string league;                        // football: the table to show, a code from football-data.org
+  bool hide{false};                          // football: no scores and no table, for those who watch later
   int source{TRANSITOUS};
   int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
   bool clock12{false};
@@ -170,6 +172,8 @@ inline Position read_position(JsonVariant v) {
 }
 inline void write_config(const Config &o, JsonObject j) {
   j["mode"] = o.mode;
+  j["league"] = o.league;
+  j["hide"] = o.hide;
   j["source"] = o.source;
   j["language"] = o.language;
   j["clock12"] = o.clock12;
@@ -232,6 +236,13 @@ inline bool read_config(const std::string &text, Config &out) {
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return false;
   Config o;
   o.mode = clamp(d["mode"] | 0, 0, 1);
+  o.league = clean(d["league"] | "", 4);
+  for (unsigned char c : o.league)
+    if (!isupper(c) && !isdigit(c)) {
+      o.league.clear();
+      break;
+    }
+  o.hide = d["hide"] | false;
   o.source = clamp(d["source"] | (int) TRANSITOUS, 0, 1);
   o.language = clamp(d["language"] | 0, 0, 3);
   o.clock12 = d["clock12"] | false;

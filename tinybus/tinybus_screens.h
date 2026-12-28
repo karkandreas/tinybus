@@ -1,7 +1,7 @@
 // The pictures on the round 240 x 240 screen.
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
-#include "tinybus_way.h"
+#include "tinybus_scores.h"
 #include "tinybus_texts.h"
 #include <cmath>
 
@@ -121,8 +121,8 @@ template<class L> void draw(L &l, const Picture &b) {
           if (a <= b.leave / 60.0 * 360) l.dot(x, y, 5, F(b.c4));
           else l.dot(x, y, 1, F(0x3C3C3C));
         }
-      } else if (b.c4 == RED) {
-        ring_of_dots(l, 112, 6, 4, F(RED));
+      } else if (b.c4 == RED || b.c4 == GREEN) {
+        ring_of_dots(l, 112, 6, 4, F(b.c4));
       }
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
@@ -133,16 +133,18 @@ template<class L> void draw(L &l, const Picture &b) {
     case Picture::LIST: {
       if (b.test) l.text(120, 25, TINY, F(ORANGE), S.test);
       line(l, 46, F(GREY), b.t1, 114, TINY);
-      int y = 126 - (int) (b.rows.size() - 1) * 15;
+      // Five rows are closer together, and farther in from the round edge
+      bool five = b.rows.size() > 4;
+      int left = five ? 34 : 17, right = 240 - left, step = five ? 27 : 30, y = 126 - (int) (b.rows.size() - 1) * step / 2;
       for (auto &r : b.rows) {
         int wt = l.width(SMALL, r.time), wi = l.width(TINY, r.in);
-        l.text(17 + wt / 2, y, SMALL, F(r.c_time), r.time);
-        l.text(223 - wi / 2, y, TINY, F(r.c_in), r.in);
-        int from = 17 + wt + 7, max = 223 - wi - 4 - from;
+        l.text(left + wt / 2, y, SMALL, F(r.c_time), r.time);
+        l.text(right - wi / 2, y, TINY, F(r.c_in), r.in);
+        int from = left + wt + 7, max = right - wi - 4 - from;
         std::string s = r.route;
         while (!s.empty() && l.width(TINY, s) > max) drop_last_char(s);
         l.text(from + l.width(TINY, s) / 2, y, TINY, F(r.c_route), s);
-        y += 30;
+        y += step;
       }
       line(l, 206, F(b.c5), b.t5, 114, TINY);
       return;
@@ -358,7 +360,7 @@ template<class Clock> Picture event_picture(const Event &e, const Config &o, tim
 }
 
 // ---------- the football bus ----------
-template<class Clock> Picture match_picture(const Event &e, const Config &o, time_t now, Clock clock) {
+template<class Clock> Picture match_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score *score = nullptr) {
   const Strings &S = STRINGS[o.language];
   int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
   Picture b;
@@ -371,6 +373,12 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
     b.t3 = S.match_on;
     b.t4 = S.started + clock(e.at);
     b.c4 = RED;
+    if (score && score->known()) {
+      b.t2 = score->text();
+      if (score->state == Score::BREAK) b.t3 = S.half_time;
+      if (score->state == Score::PLAY && score->minute > 0) b.t3 = std::to_string(score->minute) + "'";
+      if (score->state == Score::DONE) b.t3 = S.full_time, b.c4 = GREEN;
+    }
     return b;
   }
   int minutes = (int) ((e.at - now + 59) / 60);
@@ -402,18 +410,8 @@ template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, co
   b.language = o.language;
   b.t1 = S.fixtures;
   size_t n = std::min<size_t>(all.size(), 4);
-  std::string home, away, own;
-  bool first = true, single = n > 1;
-  std::string both[2];
-  for (size_t i = 0; i < n && single; i++) {
-    single = teams(all[i].event->title, home, away);
-    if (first) both[0] = home, both[1] = away;
-    for (auto &x : both)
-      if (x != home && x != away) x.clear();
-    first = false;
-  }
-  own = !both[0].empty() && !both[1].empty() ? "" : both[0].empty() ? both[1] : both[0];
-  single = single && !own.empty();
+  std::string home, away, own = own_club({all.begin(), all.begin() + n});
+  bool single = !own.empty();
   for (size_t i = 0; i < n; i++) {
     const Event &e = *all[i].event;
     Picture::Row r;
@@ -430,6 +428,42 @@ template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, co
     } else {
       r.route = two ? home + "–" + away : e.title;
     }
+    b.rows.push_back(r);
+  }
+  return b;
+}
+// The last result, for the rest of the day
+inline Picture result_picture(const Event &e, const Score &score, const Config &o) {
+  const Strings &S = STRINGS[o.language];
+  Picture b;
+  b.type = Picture::MATCH;
+  b.language = o.language;
+  b.t1 = event_title(e.title);
+  b.t2 = score.text();
+  b.t3 = S.full_time;
+  b.t4 = short_date(local_day(o.tz, e.at), o);
+  b.c4 = WHITE;
+  return b;
+}
+// Five places: the top, or the places around your own club every other time
+inline Picture table_picture(const std::vector<TableRow> &all, const std::string &own, bool around, const Config &o) {
+  Picture b;
+  b.type = Picture::LIST;
+  b.language = o.language;
+  b.t1 = STRINGS[o.language].table;
+  size_t n = std::min<size_t>(all.size(), 5), from = 0, mine = all.size();
+  int most = 3;
+  for (size_t i = 0; i < all.size() && !own.empty(); i++) {
+    int k = same_club(own, all[i].names);
+    if (k > most) most = k, mine = i;
+  }
+  if (around && mine < all.size() && mine > 2) from = std::min(mine - 2, all.size() - n);
+  for (size_t i = from; i < from + n; i++) {
+    Picture::Row r;
+    r.time = std::to_string(all[i].place);
+    r.route = all[i].name;
+    r.in = std::to_string(all[i].points);
+    r.c_time = r.c_route = r.c_in = i == mine ? YELLOW : 0xC8C8C8;
     b.rows.push_back(r);
   }
   return b;

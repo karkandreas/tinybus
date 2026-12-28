@@ -23,6 +23,7 @@ esphome:
     - tinybus/tinybus_core.h
     - tinybus/tinybus_calendar.h
     - tinybus/tinybus_way.h
+    - tinybus/tinybus_scores.h
     - tinybus/tinybus_texts.h
     - tinybus/tinybus_screens.h
     - tinybus/tinybus_page.h
@@ -112,6 +113,7 @@ interval:
           if (first || e.title != seen.title) id(ha_event).publish_state(e.title);
           if (first || e.start != seen.start) id(ha_event_start).publish_state(e.start.empty() ? "unknown" : e.start);
           if (first || e.minutes != seen.minutes || e.title.empty() != seen.title.empty()) id(ha_event_in).publish_state(e.title.empty() ? NAN : e.minutes);
+          if (first || e.score != seen.score) id(ha_score).publish_state(e.score);
           if (first || e.on != seen.on) id(ha_event_on).publish_state(e.on);
           seen = e;
           last = n;
@@ -134,7 +136,7 @@ font:
     id: f_large
     size: 52
     bpp: 4
-    glyphs: "0123456789: GOWNÅLS¡AY!IVE"
+    glyphs: "0123456789: GOWNÅLS¡AY!IVE-"
   - file: fonts/Roboto-500.ttf
     id: f_small
     size: 20
@@ -209,6 +211,10 @@ text_sensor:
     name: Next event
     id: ha_event
     icon: mdi:calendar-star
+  - platform: template
+    name: Score
+    id: ha_score
+    icon: mdi:scoreboard-outline
   - platform: template
     name: Event start
     id: ha_event_start
@@ -317,6 +323,16 @@ switch:
       - lambda: tinybus::app.set_screen(true);
     turn_off_action:
       - lambda: tinybus::app.set_screen(false);
+  - platform: template
+    name: Hide results
+    icon: mdi:eye-off-outline
+    entity_category: config
+    restore_mode: DISABLED  # kept with the other settings on the bus
+    lambda: return tinybus::app.hide();
+    turn_on_action:
+      - lambda: tinybus::app.set_hide(true);
+    turn_off_action:
+      - lambda: tinybus::app.set_hide(false);
   - platform: template
     name: Extra info
     icon: mdi:information-outline

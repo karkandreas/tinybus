@@ -217,6 +217,44 @@ int main() {
     std::string raw;
     CHECK(base64_read("AAECAwQF", raw) && raw == std::string("\0\1\2\3\4\5", 6) && base64_read("/+8=", raw) && raw == "\xff\xef" && !base64_read("a b", raw) && base64_read("", raw) && raw.empty());
   }
+  // scores and tables
+  {
+    auto at = [](const char *x) { return parse_time(x); };
+    CHECK(plain_letters("Bodø/Glimt ÅTLÉTICO ß") == "bodo/glimt atletico s");
+    CHECK(same_club("Bodø/Glimt", "FK Bodø/Glimt Bodø/Glimt") > 3 && same_club("Wolves", "Wolverhampton Wanderers FC Wolverhampton") == 0 && same_club("Atlético Madrid", "Club Atlético de Madrid Atleti") > 3 && same_club("Arsenal", "Chelsea FC") == 0);
+    std::string json = R"({"filters":{},"matches":[
+      {"area":{"name":"England"},"utcDate":"2026-12-30T19:30:00Z","status":"IN_PLAY","minute":63,"score":{"winner":null,"fullTime":{"home":1,"away":2},"halfTime":{"home":1,"away":0}},"homeTeam":{"id":1,"name":"Fulham FC","shortName":"Fulham"},"awayTeam":{"id":2,"name":"Arsenal FC","shortName":"Arsenal"}},
+      {"utcDate":"2026-12-30T19:30:00Z","status":"PAUSED","minute":"45","score":{"fullTime":{"home":0,"away":0}},"homeTeam":{"name":"Manchester City FC","shortName":"Man City"},"awayTeam":{"name":"Leeds United FC","shortName":"Leeds United"}},
+      {"utcDate":"2026-12-30T19:30:00Z","status":"TIMED","minute":null,"score":{"fullTime":{"home":null,"away":null}},"homeTeam":{"name":"Manchester United FC","shortName":"Man United"},"awayTeam":{"name":"Newcastle United FC","shortName":"Newcastle"}}],"resultSet":{"count":3}})";
+    std::vector<Score> s;
+    CHECK(scores_read(json, s) && s.size() == 3 && s[0].text() == "1-2" && s[0].minute == 63 && s[1].state == Score::BREAK && s[1].minute == 45 && !s[2].known());
+    auto ev = [&](const char *t, const char *when = "2026-12-30T19:30:00Z") { return Event{at(when), false, t, ""}; };
+    CHECK(score_of(ev("Fulham vs Arsenal (A)"), s) == &s[0] && score_of(ev("Manchester City - Leeds"), s) == &s[1] && score_of(ev("Man United vs Newcastle"), s) == &s[2] && score_of(ev("Man City v Leeds United"), s) == &s[1]);
+    CHECK(!score_of(ev("Fulham vs Arsenal", "2026-12-31T19:30:00Z"), s) && !score_of(ev("Brann - Viking"), s) && !score_of(ev("Concert"), s) && !score_of(ev("United vs City"), s));
+    CHECK(!scores_read(std::string("{\"message\":\"no\"}"), s) && !scores_read(std::string("<html>"), s) && !scores_read(std::string(""), s));
+    CHECK(scores_read(std::string("{\"matches\":[]}"), s) && s.empty());
+    std::string tj = "{\"standings\":[{\"type\":\"HOME\",\"table\":[{\"position\":1,\"points\":9,\"team\":{\"name\":\"X\"}}]},{\"type\":\"TOTAL\",\"table\":[";
+    const char *clubs[] = {"Manchester City", "Liverpool", "Chelsea", "Everton", "Brighton", "Leeds United", "Arsenal"};
+    for (int i = 0; i < 7; i++) tj += std::string(i ? "," : "") + "{\"position\":" + std::to_string(i + 1) + ",\"playedGames\":17,\"points\":" + std::to_string(40 - i) + ",\"form\":null,\"team\":{\"id\":1,\"name\":\"" + clubs[i] + " FC\",\"shortName\":\"" + clubs[i] + "\"}}";
+    tj += "]}]}";
+    std::vector<TableRow> t;
+    CHECK(table_read(tj, t) && t.size() == 7 && t[0].name == "Manchester City" && t[6].points == 34 && t[6].played == 17);
+    Config o;
+    auto p = table_picture(t, "Arsenal", true, o);
+    CHECK(p.rows.size() == 5 && p.rows[0].time == "3" && p.rows[4].route == "Arsenal" && p.rows[4].c_time == YELLOW && p.rows[3].c_time != YELLOW);
+    p = table_picture(t, "Arsenal", false, o);
+    CHECK(p.rows[0].time == "1" && p.rows[4].time == "5" && table_picture({}, "", true, o).rows.empty() && table_picture(t, "Manchester City", true, o).rows[0].c_time == YELLOW);
+    auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
+    Event e = ev("Fulham vs Arsenal (A)");
+    scores_read(json, s);
+    p = match_picture(e, o, e.at + 3900, clk, &s[0]);
+    CHECK(p.t2 == "1-2" && p.t3 == "63'" && p.c4 == RED && match_picture(e, o, e.at + 3900, clk).t2 == "LIVE" && match_picture(e, o, e.at + 3900, clk, &s[2]).t2 == "LIVE" && match_picture(e, o, e.at + 3000, clk, &s[1]).t3 == "Half-time");
+    s[0].state = Score::DONE;
+    CHECK(match_picture(e, o, e.at + 7000, clk, &s[0]).t3 == "Full time" && result_picture(e, s[0], o).t2 == "1-2");
+    CHECK(safe_key("0123456789abcdef0123456789abcdef") && !safe_key("") && !safe_key("0123456789abcdef\r\nX: y") && safe_league("PL") && safe_league("BL1") && !safe_league("../x") && !safe_league(""));
+    Config c, c2;
+    CHECK(read_config(R"({"league":"PL","hide":true})", c) && c.league == "PL" && c.hide && read_config(config_json(c), c2) && c2.league == "PL" && c2.hide && read_config(R"({"league":"a/b"})", c) && c.league.empty() && !c.hide);
+  }
   // calendars
   {
     TimeZone oslo;
