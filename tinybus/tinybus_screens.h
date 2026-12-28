@@ -444,8 +444,7 @@ template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, co
     const Event &e = *all[i].event;
     Picture::Row r;
     r.time = short_date(local_day(o.tz, e.at), o);
-    r.c_time = i == 0 ? YELLOW : WHITE;
-    r.c_route = i == 0 ? WHITE : 0xC8C8C8;
+    r.c_time = r.c_route = i == 0 ? WHITE : 0xB4B4B4;  // the next match is brighter. Yellow is kept for your clubs in the tables
     r.c_in = GREY;
     bool two = teams(e.title, home, away);
     if (single) {
