@@ -26,6 +26,7 @@ struct Picture {
 };
 
 static constexpr uint32_t WHITE = 0xFFFFFF, GREY = 0x969696, GREEN = 0x28D25A, YELLOW = 0xFFC800, ORANGE = 0xFF7800, RED = 0xFF2828;
+static constexpr uint32_t CLUB_COLOURS[6] = {YELLOW, RED, 0x4A9BFF, GREEN, ORANGE, 0xB97DFF};  // the same order as on the settings page
 
 inline uint32_t dim(uint32_t f, int light) {
   auto k = [&](int s) { return (((f >> s) & 255) * (uint32_t) light / 100) << s; };
@@ -480,7 +481,7 @@ inline Picture table_picture(const std::vector<TableRow> &all, const std::string
     r.time = std::to_string(all[i].place);
     r.route = all[i].name;
     r.in = std::to_string(all[i].points);
-    r.c_time = r.c_route = r.c_in = i == mine ? YELLOW : 0xC8C8C8;
+    r.c_time = r.c_route = r.c_in = i == mine ? CLUB_COLOURS[o.club] : 0xC8C8C8;
     b.rows.push_back(r);
   }
   return b;

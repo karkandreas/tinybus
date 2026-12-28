@@ -56,6 +56,7 @@ enum { CITY = 0, FOOTBALL = 1 };
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
   std::string league;                        // football: the table to show, a code from football-data.org
+  int club{0};                               // football: the colour of your own club in the table, see CLUB_COLOURS
   bool hide{false};                          // football: no scores and no table, for those who watch later
   int source{TRANSITOUS};
   int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
@@ -173,6 +174,7 @@ inline Position read_position(JsonVariant v) {
 inline void write_config(const Config &o, JsonObject j) {
   j["mode"] = o.mode;
   j["league"] = o.league;
+  j["club"] = o.club;
   j["hide"] = o.hide;
   j["source"] = o.source;
   j["language"] = o.language;
@@ -242,6 +244,7 @@ inline bool read_config(const std::string &text, Config &out) {
       o.league.clear();
       break;
     }
+  o.club = std::clamp<int>(d["club"] | 0, 0, 5);
   o.hide = d["hide"] | false;
   o.source = clamp(d["source"] | (int) TRANSITOUS, 0, 1);
   o.language = clamp(d["language"] | 0, 0, 3);

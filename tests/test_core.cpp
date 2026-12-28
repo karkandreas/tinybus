@@ -243,6 +243,13 @@ int main() {
     auto p = table_picture(t, "Arsenal", true, o);
     CHECK(p.rows.size() == 5 && p.rows[0].time == "3" && p.rows[4].route == "Arsenal" && p.rows[4].c_time == YELLOW && p.rows[3].c_time != YELLOW);
     p = table_picture(t, "Arsenal", false, o);
+    o.club = 1;
+    CHECK(table_picture(t, "Arsenal", true, o).rows[4].c_route == RED);
+    o.club = 0;
+    {
+      Config k, k2;
+      CHECK(read_config(R"({"club":1})", k) && k.club == 1 && read_config(config_json(k), k2) && k2.club == 1 && read_config(R"({"club":99})", k) && k.club == 5 && read_config("{}", k) && k.club == 0);
+    }
     {  // several clubs: the one that is in the table is marked, and only that
       Event x1{1000, false, "Viking - Brann", ""}, x2{2000, false, "Molde - Viking", ""}, y1{1500, false, "Fulham - Arsenal", ""}, y2{2500, false, "Arsenal - Leeds", ""};
       std::vector<Match> two{{&x1, 0}, {&y1, 1}, {&x2, 0}, {&y2, 1}};
