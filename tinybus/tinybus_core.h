@@ -55,7 +55,7 @@ struct Calendar {
 enum { CITY = 0, FOOTBALL = 1 };
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
-  std::string league;                        // football: the table to show, a code from football-data.org
+  std::string league;                        // football: the tables to show, up to three codes from football-data.org: "PL,CL"
   int club{0};                               // football: the colour of your own club in the table, see CLUB_COLOURS
   bool hide{false};                          // football: no scores and no table, for those who watch later
   int source{TRANSITOUS};
@@ -238,9 +238,9 @@ inline bool read_config(const std::string &text, Config &out) {
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return false;
   Config o;
   o.mode = clamp(d["mode"] | 0, 0, 1);
-  o.league = clean(d["league"] | "", 4);
+  o.league = clean(d["league"] | "", 14);
   for (unsigned char c : o.league)
-    if (!isupper(c) && !isdigit(c)) {
+    if (!isupper(c) && !isdigit(c) && c != ',') {
       o.league.clear();
       break;
     }

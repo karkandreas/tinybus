@@ -240,22 +240,52 @@ int main() {
     std::vector<TableRow> t;
     CHECK(table_read(tj, t) && t.size() == 7 && t[0].name == "Manchester City" && t[6].points == 34 && t[6].played == 17);
     Config o;
-    auto p = table_picture(t, "Arsenal", true, o);
+    auto table_of = [](const std::vector<TableRow> &t, const char *club, bool around, const Config &o) { return table_picture(t, {{club, true}}, around ? club : "", o); };
+    auto p = table_of(t, "Arsenal", true, o);
     CHECK(p.rows.size() == 5 && p.rows[0].time == "3" && p.rows[4].route == "Arsenal" && p.rows[4].c_time == YELLOW && p.rows[3].c_time != YELLOW);
-    p = table_picture(t, "Arsenal", false, o);
+    p = table_of(t, "Arsenal", false, o);
     o.club = 1;
-    CHECK(table_picture(t, "Arsenal", true, o).rows[4].c_route == RED);
+    CHECK(table_of(t, "Arsenal", true, o).rows[4].c_route == RED);
     o.club = 0;
     {
       Config k, k2;
       CHECK(read_config(R"({"club":1})", k) && k.club == 1 && read_config(config_json(k), k2) && k2.club == 1 && read_config(R"({"club":99})", k) && k.club == 5 && read_config("{}", k) && k.club == 0);
     }
-    {  // several clubs: the one that is in the table is marked, and only that
-      Event x1{1000, false, "Viking - Brann", ""}, x2{2000, false, "Molde - Viking", ""}, y1{1500, false, "Fulham - Arsenal", ""}, y2{2500, false, "Arsenal - Leeds", ""};
-      std::vector<Match> two{{&x1, 0}, {&y1, 1}, {&x2, 0}, {&y2, 1}};
-      CHECK(own_club(two).empty() && table_club(two, t) == "Arsenal" && table_club({{&x1, 0}, {&x2, 0}}, t).empty() && table_club({}, t).empty() && table_club(two, {}).empty());
+    {  // several clubs
+      Event x1{1000, false, "Viking - Brann", ""}, x2{2000, false, "Molde - Viking", ""}, y1{1500, false, "Fulham - Arsenal", ""}, y2{2500, false, "Arsenal - Leeds", ""}, z{1700, false, "Club Brugge - Bodø/Glimt", ""};
+      std::vector<Match> two{{&x1, 1}, {&y1, 0}, {&z, 2}, {&x2, 1}, {&y2, 0}};
+      CHECK(calendar_club(two, 0) == "Arsenal" && calendar_club(two, 1) == "Viking" && calendar_club(two, 2).empty() && calendar_club(two, 2, "https://x/fixtures/bodo-glimt.ics") == "Bodø/Glimt" && calendar_club(two, 3, "https://x/fixtures/a.ics").empty());
+      std::vector<Club> clubs{{"Arsenal", true}, {"Viking", false}, {"Leeds", false}};
+      auto in = table_clubs(clubs, t);
+      CHECK(in.size() == 2 && in[0].main && in[1].name == "Leeds" && table_clubs(clubs, {}).empty());
+      auto pages = table_pages(4, t, in);
+      CHECK(pages.size() == 2 && pages[0].table == 4 && pages[0].around.empty() && pages[1].around == "Arsenal" && table_pages(0, {}, in).empty());
+      o.club = 1;
+      auto q = table_picture(t, in, "Arsenal", o, league_name("CL"));
+      o.club = 0;
+      CHECK(q.t1 == "Champions League" && q.rows[4].c_route == RED && q.rows[3].c_route == YELLOW && q.rows[2].c_route == 0xC8C8C8);
+      // the big match: the main club, unless another one plays first within a day
+      CHECK(headline(two, 900) == &two[1] && headline({}, 0) == nullptr);
+      Event far{1000000, false, "Arsenal - Leeds", ""}, soon{900000, false, "Viking - Brann", ""};
+      std::vector<Match> d{{&soon, 1}, {&far, 0}};
+      CHECK(headline(d, 700000) == &d[1] && headline(d, 850000) == &d[0] && headline(d, 903000) == &d[0] && headline(d, 999000) == &d[1] && headline({{&soon, 1}}, 0)->calendar == 1);
+      auto l = leagues_of("PL,CL,PL,,x,BL1,SA");
+      CHECK(l.size() == 3 && l[1] == "CL" && l[2] == "BL1" && leagues_of("").empty());
+      auto u = t;
+      CHECK(!table_over("CL", {}) && table_over("CL", u) && !table_over("PL", u));
+      u[3].played = 7;
+      CHECK(!table_over("CL", u));
+      auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
+      Followed f1{x1, 1, {}}, f2{y1, 0, {}};
+      f2.score.h = 1, f2.score.a = 2, f2.score.state = Score::PLAY;
+      auto w = today_picture({f1, f2}, o, clk);
+      CHECK(w.rows.size() == 2 && w.rows[0].time == "00:16" && w.rows[1].time == "1-2" && w.rows[1].c_time == RED && w.rows[1].route == "Fulham–Arsenal" && f2.open(9000) && !f2.open(20000));
+      o.hide = true;
+      CHECK(today_picture({f2}, o, clk).rows[0].time == "00:25");
+      o.hide = false;
+      CHECK(match_picture(y1, o, 1500 + 8000, clk, &f2.score).t2 == "1-2" && fixtures_picture({{&y1, 0}, {&y2, 0}}, o, clk, "Arsenal").rows[0].route == "Fulham (A)");
     }
-    CHECK(p.rows[0].time == "1" && p.rows[4].time == "5" && table_picture({}, "", true, o).rows.empty() && table_picture(t, "Manchester City", true, o).rows[0].c_time == YELLOW);
+    CHECK(p.rows[0].time == "1" && p.rows[4].time == "5" && table_of({}, "", true, o).rows.empty() && table_of(t, "Manchester City", true, o).rows[0].c_time == YELLOW);
     auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
     Event e = ev("Fulham vs Arsenal (A)");
     scores_read(json, s);
@@ -265,7 +295,7 @@ int main() {
     CHECK(match_picture(e, o, e.at + 7000, clk, &s[0]).t3 == "Full time" && result_picture(e, s[0], o).t2 == "1-2");
     CHECK(safe_key("0123456789abcdef0123456789abcdef") && !safe_key("") && !safe_key("0123456789abcdef\r\nX: y") && safe_league("PL") && safe_league("BL1") && !safe_league("../x") && !safe_league(""));
     Config c, c2;
-    CHECK(read_config(R"({"league":"PL","hide":true})", c) && c.league == "PL" && c.hide && read_config(config_json(c), c2) && c2.league == "PL" && c2.hide && read_config(R"({"league":"a/b"})", c) && c.league.empty() && !c.hide);
+    CHECK(read_config(R"({"league":"PL","hide":true})", c) && c.league == "PL" && c.hide && read_config(config_json(c), c2) && c2.league == "PL" && c2.hide && read_config(R"({"league":"PL,CL"})", c2) && c2.league == "PL,CL" && read_config(R"({"league":"a/b"})", c) && c.league.empty() && !c.hide);
   }
   // calendars
   {

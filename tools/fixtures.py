@@ -56,8 +56,10 @@ def main(out):
             found += 1
             for t in (a, b):
                 i = slug(name(t))
-                clubs.setdefault(i, {"id": i, "name": name(t), "league": title, "table": table})
+                clubs.setdefault(i, {"id": i, "name": name(t), "league": title, "table": table, "tables": []})
                 if when > now - dt.timedelta(hours=3) and not m.get("matchIsFinished"):
+                    if table and table not in clubs[i]["tables"]:
+                        clubs[i]["tables"].append(table)
                     games.setdefault(i, {})[m["matchID"]] = (when, f"{name(a)} - {name(b)}", title)
         print(title, found, "matches")
         if found < 100:

@@ -372,7 +372,8 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   b.language = o.language;
   b.t1 = event_title(e.title);
   b.c4 = WHITE;
-  if (on_now(e, now)) {
+  // Extra time: the match goes on for as long as the service says so
+  if (on_now(e, now) || (score && now >= e.at && (score->state == Score::PLAY || score->state == Score::BREAK))) {
     b.t2 = "LIVE";
     b.t3 = S.match_on;
     b.t4 = S.started + clock(e.at);
@@ -407,14 +408,14 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   return b;
 }
 // The next four. With one club, the row shows who it meets, and H or A for home and away
-template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, const Config &o, Clock clock) {
+template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, const Config &o, Clock clock, const std::string &club = "") {
   const Strings &S = STRINGS[o.language];
   Picture b;
   b.type = Picture::LIST;
   b.language = o.language;
   b.t1 = S.fixtures;
   size_t n = std::min<size_t>(all.size(), 4);
-  std::string home, away, own = own_club({all.begin(), all.begin() + n});
+  std::string home, away, own = club.empty() ? own_club({all.begin(), all.begin() + n}) : club;
   bool single = !own.empty();
   for (size_t i = 0; i < n; i++) {
     const Event &e = *all[i].event;
@@ -449,39 +450,81 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
   b.c4 = WHITE;
   return b;
 }
-// Which of your clubs is in this table? One calendar is one club, and the first one that fits is chosen
-inline std::string table_club(const std::vector<Match> &all, const std::vector<TableRow> &table) {
-  size_t calendars = 0;
-  for (auto &m : all) calendars = std::max(calendars, m.calendar + 1);
-  for (size_t c = 0; c < calendars; c++) {
-    std::vector<Match> mine;
-    for (auto &m : all)
-      if (m.calendar == c) mine.push_back(m);
-    std::string own = own_club(mine);
+// Your clubs in this table, the main club first
+inline std::vector<Club> table_clubs(const std::vector<Club> &clubs, const std::vector<TableRow> &table) {
+  std::vector<Club> out;
+  for (auto &c : clubs)
     for (auto &r : table)
-      if (!own.empty() && same_club(own, r.names) > 3) return own;
-  }
-  return "";
+      if (!c.name.empty() && same_club(c.name, r.names) > 3) {
+        out.push_back(c);
+        break;
+      }
+  return out;
 }
-// Five places: the top, or the places around your own club every other time
-inline Picture table_picture(const std::vector<TableRow> &all, const std::string &own, bool around, const Config &o) {
+inline size_t table_place(const std::string &club, const std::vector<TableRow> &all) {
+  size_t best = all.size();
+  int most = 3;
+  for (size_t i = 0; i < all.size() && !club.empty(); i++) {
+    int k = same_club(club, all[i].names);
+    if (k > most) most = k, best = i;
+  }
+  return best;
+}
+// Five places: the top, or the places around one of your clubs
+inline Picture table_picture(const std::vector<TableRow> &all, const std::vector<Club> &clubs, const std::string &around, const Config &o, const std::string &title = "") {
   Picture b;
   b.type = Picture::LIST;
   b.language = o.language;
-  b.t1 = STRINGS[o.language].table;
-  size_t n = std::min<size_t>(all.size(), 5), from = 0, mine = all.size();
-  int most = 3;
-  for (size_t i = 0; i < all.size() && !own.empty(); i++) {
-    int k = same_club(own, all[i].names);
-    if (k > most) most = k, mine = i;
-  }
-  if (around && mine < all.size() && mine > 2) from = std::min(mine - 2, all.size() - n);
+  b.t1 = title.empty() ? STRINGS[o.language].table : title;
+  size_t n = std::min<size_t>(all.size(), 5), from = 0, middle = table_place(around, all);
+  if (middle < all.size() && middle > 2) from = std::min(middle - 2, all.size() - n);
   for (size_t i = from; i < from + n; i++) {
     Picture::Row r;
     r.time = std::to_string(all[i].place);
     r.route = all[i].name;
     r.in = std::to_string(all[i].points);
-    r.c_time = r.c_route = r.c_in = i == mine ? CLUB_COLOURS[o.club] : 0xC8C8C8;
+    r.c_time = r.c_route = r.c_in = 0xC8C8C8;
+    for (auto &c : clubs)
+      if (table_place(c.name, all) == i) r.c_time = r.c_route = r.c_in = c.main || clubs.size() == 1 ? CLUB_COLOURS[o.club] : YELLOW;
+    b.rows.push_back(r);
+  }
+  return b;
+}
+// Which tables to show, one picture each: the top, and the places around every club of yours that isn't up there
+struct TablePage {
+  size_t table;
+  std::string around;
+};
+inline std::vector<TablePage> table_pages(size_t table, const std::vector<TableRow> &rows, const std::vector<Club> &clubs) {
+  std::vector<TablePage> out;
+  if (rows.empty()) return out;
+  out.push_back({table, ""});
+  std::vector<size_t> seen;
+  for (auto &c : clubs) {
+    size_t i = table_place(c.name, rows);
+    if (i < 5 || i >= rows.size()) continue;
+    bool near = false;  // already on the page of another club
+    for (size_t k : seen) near = near || (i + 2 >= k && i <= k + 2);
+    if (!near) seen.push_back(i), out.push_back({table, c.name});
+  }
+  return out;
+}
+// Everything your clubs play today, with the scores
+template<class Clock> Picture today_picture(const std::vector<Followed> &all, const Config &o, Clock clock) {
+  Picture b;
+  b.type = Picture::LIST;
+  b.language = o.language;
+  b.t1 = STRINGS[o.language].today;
+  for (auto &f : all) {
+    if (b.rows.size() == 5) break;
+    std::string home, away;
+    Picture::Row r;
+    bool known = !o.hide && f.score.known();
+    r.time = known ? f.score.text() : clock(f.event.at);
+    r.route = teams(f.event.title, home, away) ? home + "–" + away : f.event.title;
+    r.c_time = known && f.playing() ? RED : WHITE;
+    r.c_route = 0xC8C8C8;
+    r.c_in = GREY;
     b.rows.push_back(r);
   }
   return b;

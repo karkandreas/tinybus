@@ -86,6 +86,49 @@ inline std::string own_club(const std::vector<Match> &all) {
   return !both[0].empty() && !both[1].empty() ? "" : both[0] + both[1];
 }
 
+// The big match. The first calendar is the main club, and another club takes over only when it plays within a day and before the main club does
+inline const Match *headline(const std::vector<Match> &all, time_t now) {
+  const Match *main = nullptr;
+  for (auto &m : all)
+    if (m.calendar == 0) {
+      main = &m;
+      break;
+    }
+  if (all.empty()) return nullptr;
+  if (!main) return &all[0];
+  if (on_now(*main->event, now) || main->event->at - now <= 3600) return main;
+  for (auto &m : all)
+    if (!m.event->all_day && m.event->at < main->event->at && m.event->at - now < 86400) return &m;
+  return main;
+}
+// The club a calendar is about. hint is the address: ".../fixtures/bodo-glimt.ics" tells it even when only one match is left
+inline std::string calendar_club(const std::vector<Match> &all, size_t calendar, const std::string &hint = "") {
+  std::vector<Match> mine;
+  for (auto &m : all)
+    if (m.calendar == calendar) mine.push_back(m);
+  std::string own = own_club(mine), home, away;
+  if (!own.empty() || mine.empty() || hint.find("/fixtures/") == std::string::npos || !teams(mine[0].event->title, home, away)) return own;
+  std::string name = hint.substr(hint.rfind('/') + 1);
+  if (name.size() > 4) name.resize(name.size() - 4);
+  std::replace(name.begin(), name.end(), '-', ' ');
+  int h = same_club(name, home), a = same_club(name, away);
+  return h == a ? "" : h > a ? home : away;
+}
+struct Club {
+  std::string name;
+  bool main{false};
+};
+// A match we follow, with its last known score
+struct Followed {
+  Event event;
+  size_t calendar{0};
+  Score score;
+  bool same(const Event &e) const { return event.at == e.at && event.title == e.title; }
+  bool playing() const { return score.state == Score::PLAY || score.state == Score::BREAK; }
+  // Asked until the end, also with extra time, penalties and a late answer
+  bool open(time_t now) const { return score.state != Score::DONE && score.state != Score::OFF && now < event.at + 4 * 3600; }
+};
+
 // ---------- the answers. in can be a string, or read straight from the network ----------
 template<class In> bool scores_read(In &&in, std::vector<Score> &out) {
   JsonDocument filter, d;
@@ -147,5 +190,26 @@ inline bool safe_league(const std::string &s) {
   for (unsigned char c : s)
     if (!isupper(c) && !isdigit(c)) return false;
   return true;
+}
+// "PL,CL" -> PL, CL
+inline std::vector<std::string> leagues_of(const std::string &s) {
+  std::vector<std::string> out;
+  for (size_t from = 0; from <= s.size() && out.size() < 3;) {
+    size_t to = std::min(s.find(',', from), s.size());
+    std::string x = s.substr(from, to - from);
+    if (safe_league(x) && std::find(out.begin(), out.end(), x) == out.end()) out.push_back(x);
+    from = to + 1;
+  }
+  return out;
+}
+inline const char *league_name(const std::string &code) {
+  static const char *const ALL[][2] = {{"PL", "Premier League"}, {"ELC", "Championship"}, {"CL", "Champions League"}, {"BL1", "Bundesliga"}, {"SA", "Serie A"}, {"PD", "La Liga"}, {"FL1", "Ligue 1"}, {"DED", "Eredivisie"}, {"PPL", "Primeira Liga"}, {"BSA", "Brasileir\u00e3o"}};
+  for (auto &x : ALL)
+    if (code == x[0]) return x[1];
+  return "";
+}
+// The Champions League has one big table until everybody has played eight matches. After that it is knock-out
+inline bool table_over(const std::string &league, const std::vector<TableRow> &rows) {
+  return league == "CL" && !rows.empty() && std::all_of(rows.begin(), rows.end(), [](const TableRow &r) { return r.played >= 8; });
 }
 }  // namespace tinybus
