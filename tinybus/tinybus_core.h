@@ -14,7 +14,7 @@
 namespace tinybus {
 
 static constexpr size_t MAX_TRIPS = 4;
-static constexpr size_t MAX_CALENDARS = 3, MAX_CALENDAR_URL = 300;
+static constexpr size_t MAX_CALENDARS = 5, MAX_CALENDAR_URL = 300;
 enum Source { ENTUR = 0, TRANSITOUS = 1 };  // Norway / everywhere else
 enum Mode { M_OTHER, M_BUS, M_TRAM, M_METRO, M_RAIL, M_BOAT };
 

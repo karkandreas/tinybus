@@ -209,7 +209,7 @@ int main() {
     }
     // settings
     Config k, k2;
-    CHECK(read_config(R"({"trips":[],"calendars":[{"url":"webcal://a.b/c.ics","filter":"Champions League"},{"url":"nonsense"},{"url":"https://a.b/2"},{"url":"https://a.b/3"},{"url":"https://a.b/4"}]})", k) && k.calendars.size() == 3 && k.calendars[0].url == "https://a.b/c.ics" && k.calendars[0].filter == "Champions League");
+    CHECK(read_config(R"({"trips":[],"calendars":[{"url":"webcal://a.b/c.ics","filter":"Champions League"},{"url":"nonsense"},{"url":"https://a.b/2"},{"url":"https://a.b/3"},{"url":"https://a.b/4"}]})", k) && k.calendars.size() == 4 && k.calendars[0].url == "https://a.b/c.ics" && k.calendars[0].filter == "Champions League");
     CHECK(read_config(config_json(k), k2) && k.calendars == k2.calendars);
     Event e{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)"};
     k.language = 1;

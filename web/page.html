@@ -164,7 +164,7 @@ function calendarCard(){
    field(t('calLink'),el('input',{type:'url',inputMode:'url',autocomplete:'off',autocapitalize:'none',value:k.url,maxLength:310,placeholder:'https://….ics',oninput:x=>{k.url=x.target.value;calStatus()}})),
    field(t('calFilter'),el('input',{value:k.filter,maxLength:40,placeholder:t('calFilterEx'),oninput:x=>{k.filter=x.target.value;calStatus()}})),e,
    el('button',{type:'button',className:'bad',onclick:()=>{C.calendars.splice(C.calendars.indexOf(k),1);draw()}},t('calRemove'))]}),
-  C.calendars.length<3?el('button',{type:'button',onclick:()=>{C.calendars.push({url:'',filter:''});draw()}},t('calAdd')):'',
+  C.calendars.length<5?el('button',{type:'button',onclick:()=>{C.calendars.push({url:'',filter:''});draw()}},t('calAdd')):'',
   C.calendars.length?el('p',{className:'soft'},t('calOpen')):'');calStatus()};
  draw();return card}
 
