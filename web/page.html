@@ -179,16 +179,17 @@ function calendarCard(){
  draw();return card}
 
 const LEAGUES=[['PL','Premier League'],['ELC','Championship'],['CL','Champions League'],['BL1','Bundesliga'],['SA','Serie A'],['PD','La Liga'],['FL1','Ligue 1'],['DED','Eredivisie'],['PPL','Primeira Liga'],['BSA','Brasileirão']];
-let keyNote=null;
+let keyNote=null,keySend=null;
 function keyStatus(){if(keyNote)keyNote.textContent=!S.key?'':S.scores==200?t('keyOk'):[400,401,403].includes(S.scores)?t('keyNo'):t('keyHas')}
 function scoreCard(){
  const i=el('input',{type:'password',autocomplete:'off',autocapitalize:'none',maxLength:64,placeholder:S.key?'••••••••':''});keyNote=el('p',{className:'soft',role:'status'});
- const send=async k=>{try{await api('key',{key:k});S.key=!!k;S.scores=0;i.value='';i.placeholder=k?'••••••••':'';del.hidden=!k;keyStatus();if(k)for(const s of[4,8,15,30])setTimeout(status,s*1000)}catch(e){keyNote.textContent=t('lost')}};
+ const send=async k=>{try{await api('key',{key:k});S.key=!!k;S.scores=0;i.value='';i.placeholder=k?'••••••••':'';del.hidden=!k;keyStatus();if(k)for(const s of[4,8,15,30])setTimeout(status,s*1000);return true}catch(e){keyNote.textContent=t('lost')}};
+ keySend=async()=>{const k=i.value.trim();if(!k)return true;if(!/^[a-z0-9]{16,64}$/i.test(k)){keyNote.textContent=t('keyBad');return}return send(k)};  // the big Save saves a pasted key too
  const del=el('button',{type:'button',className:'bad',hidden:!S.key,onclick:()=>send('')},t('keyDel'));
  const pick=el('select',{onchange:e=>C.league=e.target.value},el('option',{value:''},t('noLeague')),...LEAGUES.map(([k,n])=>el('option',{value:k},n)));pick.value=C.league||'';
  const c=el('section',{className:'card'},el('h2',{},t('score')),el('p',{className:'soft'},t('scoreNote')),
   el('ol',{className:'soft',style:'padding-left:20px'},el('li',{},el('a',{href:'https://www.football-data.org/client/register',target:'_blank',rel:'noopener'},t('how1'))),el('li',{},t('how2')),el('li',{},t('how3'))),
-  field(t('key'),i),el('button',{type:'button',style:'margin-top:10px',onclick:()=>{const k=i.value.trim();if(!/^[a-z0-9]{16,64}$/i.test(k))return keyNote.textContent=t('keyBad');send(k)}},t('keySave')),keyNote,del,
+  field(t('key'),i),el('button',{type:'button',style:'margin-top:10px',onclick:()=>keySend()},t('keySave')),keyNote,del,
   field(t('league'),pick),el('label',{className:'check'},el('input',{type:'checkbox',checked:!!C.hide,onchange:e=>C.hide=e.target.checked}),t('hide')),el('p',{className:'soft'},t('hideNote')),
   el('p',{className:'soft',lang:'en'},'Football data provided by the Football-Data.org API'));keyStatus();return c}
 
@@ -244,6 +245,7 @@ async function wifi(){
  try{l.append(...(await api('networks')).sort((x,y)=>y.rssi-x.rssi).slice(0,12).map(x=>el('li',{},el('button',{type:'button',onclick:()=>{n.value=x.ssid;p.focus()}},x.ssid+(x.locked?'':t('open'))))))}catch(e){}}
 $('save').onclick=async()=>{C.trips=C.trips.filter(r=>r.fromId);if(!C.trips.length&&!C.mode){page();return msg.textContent=t('pick')}if(C.trips.some(r=>r.toId&&r.toId==r.fromId))return msg.textContent=t('same');
  if(C.mode&&!C.calendars.some(k=>k.url.trim()))return msg.textContent=t('needCal');
+ if(C.mode&&keySend&&!await keySend())return msg.textContent=keyNote.textContent;
  C.calendars=C.calendars.filter(k=>k.url.trim());if(C.calendars.some(k=>!calOk(k.url)))return msg.textContent=t('calBad');C.calendars.forEach(k=>{k.url=calUrl(k.url);k.filter=k.filter.trim()});
  C.mark=C.mark.trim();C.markName=C.markName.trim();try{await api('config',C);msg.textContent=t('saved');page();for(const s of[5,10,20,40])setTimeout(status,s*1000)}catch(e){msg.textContent=t('notSaved')}setTimeout(()=>msg.textContent='',6000)};
 async function status(){try{S=await api('status');if(!S.ap)state.textContent=(C&&C.mode&&S.event)||S.next||S.message||t('ready');if(C){calStatus();keyStatus()}}catch(e){state.textContent=t('lost')}}
