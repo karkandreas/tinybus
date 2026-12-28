@@ -171,6 +171,52 @@ int main() {
     Picture p = event_picture(r.out[0], c, at("2027-01-22T12:00:00Z"), clk, &w);
     CHECK(p.t3 == "Leave 16:49, line 2" && p.t4 == "last one home 22:10" && event_picture(r.out[0], c, at("2027-01-22T17:00:00Z"), clk, &w).t3.empty());
   }
+  // the football bus
+  {
+    auto at = [](const char *x) { return parse_time(x); };
+    auto clk = [](time_t t) { return iso_utc(t + 3600).substr(11, 5); };
+    Config o;
+    o.language = 1;
+    std::vector<Event> a{{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)", ""}, {at("2027-01-02T15:00:00Z"), false, "Arsenal vs Leeds (H)", ""}, {at("2027-01-06T20:00:00Z"), false, "Arsenal vs Wolves (H)", ""}};
+    std::vector<Event> b{{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)", ""}, {at("2027-01-19T17:45:00Z"), false, "Bodø/Glimt - Atlético", ""}};
+    auto all = matches({&a, &b}, o.tz, at("2026-12-28T12:00:00Z"));
+    CHECK(all.size() == 4 && all[0].event == &a[0] && all[3].event == &b[1]);  // the one they share is shown once
+    CHECK(matches({&a}, o.tz, at("2026-12-30T21:29:00Z")).size() == 3 && matches({&a}, o.tz, at("2026-12-30T21:30:00Z")).size() == 2 && matches({}, o.tz, 0).empty());
+    auto p = match_picture(a[0], o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t1 == "Fulham –\nArsenal" && p.t2 == "2" && p.t3 == "dager igjen" && p.t4 == "Onsdag 20:30" && p.leave == 0);
+    p = match_picture(a[0], o, at("2026-12-29T12:00:00Z"), clk);
+    CHECK(p.t2 == "1" && p.t3 == "dag igjen" && p.t4 == "I morgen 20:30");
+    p = match_picture(a[0], o, at("2026-12-30T13:48:00Z"), clk);
+    CHECK(p.t2 == "5:42" && p.t3 == "til kampstart" && p.t4 == "I dag 20:30");
+    p = match_picture(a[0], o, at("2026-12-29T23:30:00Z"), clk);
+    CHECK(p.t2 == "20:00" && p.t4 == "I dag 20:30");
+    p = match_picture(a[0], o, at("2026-12-30T19:29:30Z"), clk);
+    CHECK(p.t2 == "1" && p.leave == 1 && p.c4 == RED);
+    p = match_picture(a[0], o, at("2026-12-30T18:30:00Z"), clk);
+    CHECK(p.t2 == "60" && p.leave == 60 && p.c4 == GREEN);
+    p = match_picture(a[0], o, at("2026-12-30T19:30:00Z"), clk);
+    CHECK(p.t2 == "LIVE" && p.t4 == "startet 20:30" && p.leave == 0);
+    p = match_picture(a[2], o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t2 == "9" && p.t4 == "6.1. 21:00");
+    Event day{from_local(o.tz, days_from_1970(2026, 12, 28) * 86400), true, "Cup", ""};
+    p = match_picture(day, o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t2.empty() && p.t4 == "I dag" && !on_now(day, at("2026-12-28T12:00:00Z")));
+    p = fixtures_picture(matches({&a}, o.tz, at("2026-12-28T12:00:00Z")), o, clk);
+    CHECK(p.rows.size() == 3 && p.rows[0].time == "30.12." && p.rows[0].route == "Fulham (B)" && p.rows[0].in == "20:30" && p.rows[1].route == "Leeds (H)");
+    p = fixtures_picture(all, o, clk);
+    CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Bodø/Glimt–Atlético");
+    o.clock12 = true;
+    CHECK(short_date(days_from_1970(2026, 12, 30), o) == "12/30");
+    // a match stays while it's on, and a repeat gets its next date as well
+    std::string body = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261228T110000Z\nRRULE:FREQ=WEEKLY\nSUMMARY:X\nEND:VEVENT\nEND:VCALENDAR\n";
+    CalendarReader r("", o.tz, at("2026-12-28T12:00:00Z"), EVENT_ON), r0("", o.tz, at("2026-12-28T12:00:00Z"));
+    CHECK(r.feed(body.data(), body.size()) && r.finish() && r.out.size() == 2 && r.out[0].at == at("2026-12-28T11:00:00Z") && r0.feed(body.data(), body.size()) && r0.finish() && r0.out.size() == 1);
+    CHECK(next_event(r.out, o.tz, at("2026-12-29T12:00:00Z")) == &r.out[1]);  // the city bus looks ahead only
+    Config c, c2;
+    CHECK(read_config(R"({"mode":1,"trips":[]})", c) && c.mode == FOOTBALL && read_config(config_json(c), c2) && c2.mode == FOOTBALL && read_config("{}", c) && c.mode == CITY);
+    std::string raw;
+    CHECK(base64_read("AAECAwQF", raw) && raw == std::string("\0\1\2\3\4\5", 6) && base64_read("/+8=", raw) && raw == "\xff\xef" && !base64_read("a b", raw) && base64_read("", raw) && raw.empty());
+  }
   // calendars
   {
     TimeZone oslo;
@@ -246,7 +292,7 @@ int main() {
       CalendarReader q("", oslo, at("2026-12-28T12:00:00Z"));
       q.feed(x.data(), x.size());
       q.finish();
-      CHECK(q.out.size() <= 4);
+      CHECK(q.out.size() <= 5);
     }
     // settings
     Config k, k2;

@@ -9,7 +9,7 @@ namespace tinybus {
 enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3 };
 
 struct Picture {
-  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT } type{MESSAGE};
+  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT, MATCH, OWN } type{MESSAGE};
   struct Row {
     std::string time, route, in;
     uint32_t c_time, c_route, c_in;
@@ -107,6 +107,27 @@ template<class L> void draw(L &l, const Picture &b) {
       line(l, y + 6, F(YELLOW), b.t2, 108);
       line(l, y + 42, F(GREEN), b.t3, 112);
       line(l, y + 68, F(GREY), b.t4, 112, TINY);
+      return;
+    }
+    case Picture::OWN:
+      l.own(b.light);
+      return;
+    case Picture::MATCH: {
+      // t1 the teams, t2 big, t3 what the big number means, t4 when. leave = minutes on the ring, 0 = no ring
+      if (b.leave > 0) {
+        for (int a = 0; a < 360; a += 3) {
+          double r = (a - 90) * 3.14159265 / 180;
+          int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
+          if (a <= b.leave / 60.0 * 360) l.dot(x, y, 5, F(b.c4));
+          else l.dot(x, y, 1, F(0x3C3C3C));
+        }
+      } else if (b.c4 == RED) {
+        ring_of_dots(l, 112, 6, 4, F(RED));
+      }
+      wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
+      if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
+      line(l, 164, F(GREY), b.t3, 104);
+      line(l, 191, F(YELLOW), b.t4, 104);
       return;
     }
     case Picture::LIST: {
@@ -309,15 +330,15 @@ template<class Clock> Picture list_picture(const Page &p, time_t now, const Conf
 }
 
 // "Fulham vs Arsenal (A)" -> "Fulham –", "Arsenal"
-inline std::string event_title(std::string s) {
-  for (const char *between : {" vs ", " vs. ", " v ", " - ", " – "}) {
-    size_t i = s.find(between), n = strlen(between);
-    if (i == std::string::npos || i == 0 || s.find(between, i + n) != std::string::npos) continue;
-    std::string home = s.substr(0, i), away = s.substr(i + n);
-    if (away.size() > 4 && (away.ends_with(" (A)") || away.ends_with(" (H)"))) away.resize(away.size() - 4);
-    return home + " –\n" + away;
-  }
-  return s;
+inline std::string event_title(const std::string &s) {
+  std::string home, away;
+  return teams(s, home, away) ? home + " –\n" + away : s;
+}
+// 30.12, or 12/30 with a 12-hour clock
+inline std::string short_date(int64_t day, const Config &o) {
+  int y, m, d;
+  date_from_days(day, y, m, d);
+  return o.clock12 ? std::to_string(m) + "/" + std::to_string(d) : std::to_string(d) + "." + std::to_string(m) + (o.language == 1 || o.language == 2 ? "." : "");
 }
 // The event, and "Wednesday 20:30"
 template<class Clock> Picture event_picture(const Event &e, const Config &o, time_t now, Clock clock, const Way *way = nullptr) {
@@ -332,6 +353,84 @@ template<class Clock> Picture event_picture(const Event &e, const Config &o, tim
   if (way && way->leave > now) {
     b.t3 = S.leave_at + clock(way->leave) + (way->line.empty() ? "" : std::string(", ") + S.line + way->line);
     if (way->home) b.t4 = S.last_home + clock(way->home);
+  }
+  return b;
+}
+
+// ---------- the football bus ----------
+template<class Clock> Picture match_picture(const Event &e, const Config &o, time_t now, Clock clock) {
+  const Strings &S = STRINGS[o.language];
+  int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
+  Picture b;
+  b.type = Picture::MATCH;
+  b.language = o.language;
+  b.t1 = event_title(e.title);
+  b.c4 = WHITE;
+  if (on_now(e, now)) {
+    b.t2 = "LIVE";
+    b.t3 = S.match_on;
+    b.t4 = S.started + clock(e.at);
+    b.c4 = RED;
+    return b;
+  }
+  int minutes = (int) ((e.at - now + 59) / 60);
+  b.t4 = days <= 0 ? S.today : days == 1 ? S.tomorrow : days < 7 ? S.weekday[weekday_of(day)] : short_date(day, o);
+  if (!e.all_day) b.t4 += " " + clock(e.at);
+  if (e.all_day || minutes > 24 * 60) {
+    if (days > 0) {
+      b.t2 = std::to_string(days);
+      b.t3 = days == 1 ? S.day_left : S.days_left;
+    }
+  } else if (minutes > 60) {
+    char s[12];
+    snprintf(s, sizeof(s), "%d:%02d", minutes / 60, minutes % 60);
+    b.t2 = s;
+    b.t3 = S.to_start;
+  } else {
+    b.t2 = std::to_string(minutes);
+    b.t3 = S.min_to_start;
+    b.leave = minutes;
+    b.c4 = minutes > 30 ? GREEN : minutes > 10 ? YELLOW : RED;
+  }
+  return b;
+}
+// The next four. With one club, the row shows who it meets, and H or A for home and away
+template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, const Config &o, Clock clock) {
+  const Strings &S = STRINGS[o.language];
+  Picture b;
+  b.type = Picture::LIST;
+  b.language = o.language;
+  b.t1 = S.fixtures;
+  size_t n = std::min<size_t>(all.size(), 4);
+  std::string home, away, own;
+  bool first = true, single = n > 1;
+  std::string both[2];
+  for (size_t i = 0; i < n && single; i++) {
+    single = teams(all[i].event->title, home, away);
+    if (first) both[0] = home, both[1] = away;
+    for (auto &x : both)
+      if (x != home && x != away) x.clear();
+    first = false;
+  }
+  own = !both[0].empty() && !both[1].empty() ? "" : both[0].empty() ? both[1] : both[0];
+  single = single && !own.empty();
+  for (size_t i = 0; i < n; i++) {
+    const Event &e = *all[i].event;
+    Picture::Row r;
+    r.time = short_date(local_day(o.tz, e.at), o);
+    r.c_time = i == 0 ? YELLOW : WHITE;
+    r.c_route = i == 0 ? WHITE : 0xC8C8C8;
+    r.c_in = GREY;
+    bool two = teams(e.title, home, away);
+    if (single) {
+      std::string other = home == own ? away : home;
+      if (other.size() > 13 && other.rfind(' ', 13) != std::string::npos) other.resize(other.rfind(' ', 13));  // "Nottingham"
+      r.route = other + " (" + (home == own ? S.home : S.away) + ")";
+      if (!e.all_day) r.in = clock(e.at);
+    } else {
+      r.route = two ? home + "–" + away : e.title;
+    }
+    b.rows.push_back(r);
   }
   return b;
 }

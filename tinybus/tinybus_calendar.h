@@ -111,7 +111,8 @@ inline std::string calendar_text(const std::string &in, size_t max) {
 // ---------- the reader ----------
 class CalendarReader {
  public:
-  CalendarReader(const std::string &filter, const TimeZone &zone, time_t now) : filter_(lower(filter)), zone_(zone), now_(now), today_(local_day(zone, now)) {}
+  // keep: how many seconds an event is kept after its start
+  CalendarReader(const std::string &filter, const TimeZone &zone, time_t now, int keep = 0) : filter_(lower(filter)), zone_(zone), now_(now), keep_(keep), today_(local_day(zone, now)) {}
   std::vector<Event> out;  // the next ones, soonest first
 
   bool feed(const char *p, size_t n) {
@@ -138,7 +139,7 @@ class CalendarReader {
   }
 
  private:
-  static constexpr size_t KEEP = 4;
+  static constexpr size_t KEEP = 5;
   struct Moment {
     bool known{false}, all_day{false};
     int64_t local{0};  // the clock on the wall, seconds since 1970
@@ -239,13 +240,13 @@ class CalendarReader {
     Event e;
     e.all_day = start_.all_day;
     e.at = from_local(start_.zone, local);
-    if (e.all_day ? local / 86400 < today_ : e.at < now_) return false;
+    if (e.all_day ? local / 86400 < today_ : e.at + keep_ < now_) return false;
     e.title = title_;
     e.place = place_;
     auto i = std::upper_bound(out.begin(), out.end(), e, [](const Event &a, const Event &b) { return a.at < b.at; });
     out.insert(i, e);
     if (out.size() > KEEP) out.pop_back();
-    return true;
+    return e.all_day || e.at >= now_;  // when this one is on now, a repeat is wanted as well
   }
   void add_event() {
     if (!start_.known || !match_ || cancelled_ || title_.empty()) return;
@@ -306,6 +307,7 @@ class CalendarReader {
   std::string filter_, line_, title_, rule_, place_;
   TimeZone zone_;
   time_t now_;
+  int keep_;
   int64_t today_;
   Moment start_;
   std::vector<int64_t> skip_;
@@ -322,5 +324,36 @@ inline const Event *next_event(const std::vector<Event> &all, const TimeZone &zo
     return day - today < CALENDAR_DAYS ? &e : nullptr;
   }
   return nullptr;
+}
+// ---------- matches: every event from every calendar, however far ahead ----------
+static constexpr int EVENT_ON = 2 * 3600;  // an event is on for two hours: a match with its break, and a little more
+struct Match {
+  const Event *event{nullptr};
+  size_t calendar{0};
+};
+inline bool on_now(const Event &e, time_t now) { return !e.all_day && e.at <= now && now < e.at + EVENT_ON; }
+inline std::vector<Match> matches(const std::vector<const std::vector<Event> *> &calendars, const TimeZone &zone, time_t now) {
+  std::vector<Match> out;
+  int64_t today = local_day(zone, now);
+  for (size_t i = 0; i < calendars.size(); i++)
+    for (auto &e : *calendars[i]) {
+      if (e.all_day ? local_day(zone, e.at) < today : e.at + EVENT_ON <= now) continue;
+      bool known = false;  // two clubs you follow can meet each other
+      for (auto &m : out) known = known || (m.event->at == e.at && m.event->title == e.title);
+      if (!known) out.push_back({&e, i});
+    }
+  std::stable_sort(out.begin(), out.end(), [](const Match &a, const Match &b) { return a.event->at < b.event->at; });
+  return out;
+}
+// "Fulham vs Arsenal (A)" -> Fulham, Arsenal
+inline bool teams(std::string s, std::string &home, std::string &away) {
+  for (const char *between : {" vs ", " vs. ", " v ", " - ", " – "}) {
+    size_t i = s.find(between), n = strlen(between);
+    if (i == std::string::npos || i == 0 || s.find(between, i + n) != std::string::npos) continue;
+    home = s.substr(0, i), away = s.substr(i + n);
+    if (away.size() > 4 && (away.ends_with(" (A)") || away.ends_with(" (H)"))) away.resize(away.size() - 4);
+    return true;
+  }
+  return false;
 }
 }  // namespace tinybus

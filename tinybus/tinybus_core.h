@@ -52,7 +52,9 @@ struct Calendar {
   bool operator==(const Calendar &o) const = default;
 };
 
+enum { CITY = 0, FOOTBALL = 1 };
 struct Config {
+  int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
   int source{TRANSITOUS};
   int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
   bool clock12{false};
@@ -135,6 +137,25 @@ inline std::string calendar_url(std::string s) {
   return s;
 }
 
+// ---------- your own picture: 240 x 240, one byte per pixel, 256 colours ----------
+static constexpr int OWN_PARTS = 15, OWN_ROWS = 16, OWN_PART = OWN_ROWS * 240, OWN_COLOURS = 768;
+inline bool base64_read(const char *in, std::string &out) {
+  out.clear();
+  uint32_t bits = 0;
+  int n = 0;
+  size_t len = strlen(in);
+  while (len > 0 && in[len - 1] == '=') len--;
+  out.reserve(len * 3 / 4);
+  for (size_t i = 0; i < len; i++) {
+    char c = in[i];
+    int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+    if (v < 0) return false;
+    bits = bits << 6 | (uint32_t) v;
+    if ((n += 6) >= 8) out += (char) (bits >> (n -= 8) & 255);
+  }
+  return true;
+}
+
 // ---------- settings ----------
 inline void write_position(const Position &p, JsonArray a) {
   a.add(p.lat);
@@ -148,6 +169,7 @@ inline Position read_position(JsonVariant v) {
   return p;
 }
 inline void write_config(const Config &o, JsonObject j) {
+  j["mode"] = o.mode;
   j["source"] = o.source;
   j["language"] = o.language;
   j["clock12"] = o.clock12;
@@ -209,6 +231,7 @@ inline bool read_config(const std::string &text, Config &out) {
   JsonDocument d;
   if (deserializeJson(d, text) || !d.is<JsonObject>()) return false;
   Config o;
+  o.mode = clamp(d["mode"] | 0, 0, 1);
   o.source = clamp(d["source"] | (int) TRANSITOUS, 0, 1);
   o.language = clamp(d["language"] | 0, 0, 3);
   o.clock12 = d["clock12"] | false;
