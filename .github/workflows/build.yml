@@ -3,7 +3,7 @@
 name: Build
 on:
   push:
-    branches: [main, calendar]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,22 +36,6 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && !github.event.repository.private }}
         with:
           path: docs
-  firmware:
-    needs: build
-    if: ${{ github.ref == 'refs/heads/calendar' && github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: firmware
-          path: firmware
-      - run: |
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          git add firmware && git commit -m "Firmware from the build" && git push
   publish:
     needs: build
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !github.event.repository.private }}

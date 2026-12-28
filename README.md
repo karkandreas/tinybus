@@ -15,9 +15,12 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 - Real-time departures where the operator shares them.
 - Norway through [Entur](https://developer.entur.org/), other countries through [Transitous](https://transitous.org/).
 - Bus, tram, metro, train and boat. Screen texts in English, Spanish, German and Norwegian.
+- [Calendars](#calendars-and-events): shows the next match, concert or bin day, and in Norway how to get there.
 - Set up from your phone. The settings page lives inside the bus.
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
+
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new). A red parade bus for football fans is on its way, as a model of its own with the same software.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 

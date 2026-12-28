@@ -72,7 +72,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .steps img{width:100%;border:7px solid #15161a;border-radius:30px;box-shadow:0 0 0 1px #ffffff2e}.steps li:first-child img{border-radius:50%;border-width:12px;background:#000}
 .steps a{display:block}.steps li:not(:first-child) img{aspect-ratio:2/3;object-fit:cover;object-position:top}
 .langs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:26px 60px;align-items:center;margin-top:clamp(30px,4vw,54px);padding-top:clamp(26px,3vw,40px);border-top:2px solid var(--line)}.langs h3{font-size:26px}.langs p{margin-top:10px}.langs a{color:inherit}#langs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,2vw,22px)}#langs figure{margin:0;text-align:center;font-weight:700}#langs canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;border:clamp(4px,.8vw,9px) solid #15161a;margin-bottom:8px;box-shadow:0 0 0 1px #ffffff2e}
-.upd{align-items:start}.upd p{margin:0}
+.cal img{width:min(210px,60%);height:auto;border-radius:50%;border:9px solid #15161a;box-shadow:0 0 0 1px #ffffff2e}.upd{align-items:start}.upd p{margin:0}
 @media(max-width:480px){#langs{grid-template-columns:repeat(2,minmax(0,130px));justify-content:space-evenly;gap:18px}}
 @media(max-width:760px){.langs{grid-template-columns:minmax(0,1fr)}.upd{gap:10px}}
 @media(max-width:900px){#setup{padding-block:40px}.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 34px;margin-top:24px}.steps li{display:grid;grid-row:auto;grid-template:auto/132px minmax(0,1fr);gap:18px;align-items:center}.steps li a{order:-1}.steps li img,.steps li:not(:first-child) img{aspect-ratio:1;border-width:5px}.steps li:not(:first-child) img{border-radius:20px}.steps li:nth-child(3) img{object-position:50% 47%}}
@@ -88,6 +88,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
   </ol>
   <div class="langs"><div><h3>Speaks English, Spanish, German and Norwegian</h3><p>You choose the language of the screen. The settings page starts in the language of your phone. Missing yours? <a href="https://github.com/karkandreas/tinybus/blob/main/tinybus/tinybus_texts.h">Add it on GitHub.</a></p></div>
     <div id="langs"><figure><canvas width="460" height="460"></canvas><figcaption lang="en">English</figcaption></figure><figure><canvas width="460" height="460"></canvas><figcaption lang="es">Español</figcaption></figure><figure><canvas width="460" height="460"></canvas><figcaption lang="de">Deutsch</figcaption></figure><figure><canvas width="460" height="460"></canvas><figcaption lang="no">Norsk</figcaption></figure></div></div>
+  <div class="langs cal"><div><h3>Knows what's on tonight</h3><p>Paste a calendar link, and the bus shows the next match, concert or bin day now and then. In Norway it can also tell you when to leave, which line to take and when the last one goes home. <a href="https://github.com/karkandreas/tinybus#calendars-and-events">How to add a calendar</a></p></div><img src="photos/event.png" width="460" height="460" loading="lazy" alt="The round screen: Concert, today 18:00, leave 16:53, line 2, last one home 22:10"></div>
   <div class="langs upd"><h3>Updates over wifi</h3><p>New versions come on GitHub. Download <a href="https://github.com/karkandreas/tinybus/blob/main/firmware/tinybus.ota.bin">tinybus.ota.bin</a> and upload it on the settings page, under “Wifi and updates”. No cable, and your stops and wifi are kept.</p></div>
   <div class="langs upd"><h3>Got Home Assistant?</h3><p>The same bus can join it. Use the minutes in your automations, turn the screen off when nobody is home, and send messages to it, like “The washing is done”. The bus still gets the departures by itself, so you don't need Home Assistant to use it. <a href="https://github.com/karkandreas/tinybus#home-assistant">How to connect it</a></p></div>
 </div></section>
@@ -131,6 +132,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
       <li><b>Plug in the wires and click the bus together</b><span><a href="https://github.com/karkandreas/tinybus/blob/main/docs/TinyBus-build-guide.pdf">Build guide with photos (PDF)</a></span></li>
       <li><b>Scan the code on the screen</b><span>Then you <a href="#setup">set it up from your phone</a>. It takes a few minutes.</span></li></ol></div>
   </div></div></section>
+
+<style>
+#new ul{list-style:none;margin:30px 0 0;padding:0}#new li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr);gap:6px 40px;padding:18px 0;border-top:1px solid var(--line)}#new time{color:var(--soft)}#new p{margin-top:6px}#new a{color:inherit}
+@media(max-width:760px){#new li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="new"><div class="in"><h2>What's new</h2>
+  <p style="margin-top:14px">The program gets new features now and then. Got a bus already? <a href="#setup">Update it over wifi</a>.</p>
+  <ul>
+    <li><span><b>Coming</b></span><div><h3>A bus for football</h3><p>A red, open-top parade bus with cheering figures is on the printer. It will be a model of its own, and is planned to show fixtures and a countdown to the next match.</p></div></li>
+    <li><time datetime="2026-12-28">28 December 2026</time><div><h3>1.2.0: calendars</h3><p>Shows the next event from up to five calendar links. In Norway, also the way there and the last one home.</p></div></li>
+    <li><time datetime="2026-12-27">27 December 2026</time><div><h3>1.1.0: Home Assistant</h3><p>The bus can join Home Assistant, show your own messages, and turn its screen on and off.</p></div></li>
+  </ul></div></section>
 
 <style>footer{background:var(--sun)}footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 60px;font-size:16px}footer a{color:inherit}@media(max-width:760px){footer .in{grid-template-columns:minmax(0,1fr)}}</style>
 <footer class="band"><div class="in">
