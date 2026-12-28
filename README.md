@@ -183,7 +183,7 @@ You can add up to five calendars. The next event within a week appears for a few
 
 ## Football
 
-Choose **Football** under "What is the bus for?" on the settings page, and add your club's calendar. The bus counts down to the next match, lists the next four and shows LIVE while the match is on. [Step-by-step guide](https://karkandreas.github.io/tinybus/football.html).
+Choose **Football** under "What is the bus for?" on the settings page, and pick your team. The bus counts down to the next match, lists the next four and shows LIVE while the match is on. [Step-by-step guide](https://karkandreas.github.io/tinybus/football.html).
 
 **Score and table are optional.** They need your own free key from [football-data.org](https://www.football-data.org/client/register).
 
@@ -197,6 +197,8 @@ Choose **Football** under "What is the bus for?" on the settings page, and add y
 - football-data.org doesn't say how late the free scores are. Others report about five to six minutes.
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
+
+**Where the matches come from:** [OpenLigaDB](https://www.openligadb.de), a free community database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). GitHub asks it twice a day (`tools/fixtures.py`) and puts one small calendar per club on the branch `fixtures`, so the buses never ask OpenLigaDB themselves. Teams that are not there can be added with a calendar link.
 
 Football data provided by the Football-Data.org API.
 
