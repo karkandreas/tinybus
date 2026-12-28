@@ -171,6 +171,133 @@ int main() {
     Picture p = event_picture(r.out[0], c, at("2027-01-22T12:00:00Z"), clk, &w);
     CHECK(p.t3 == "Leave 16:49, line 2" && p.t4 == "last one home 22:10" && event_picture(r.out[0], c, at("2027-01-22T17:00:00Z"), clk, &w).t3.empty());
   }
+  // the football bus
+  {
+    auto at = [](const char *x) { return parse_time(x); };
+    auto clk = [](time_t t) { return iso_utc(t + 3600).substr(11, 5); };
+    Config o;
+    o.language = 1;
+    std::vector<Event> a{{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)", ""}, {at("2027-01-02T15:00:00Z"), false, "Arsenal vs Leeds (H)", ""}, {at("2027-01-06T20:00:00Z"), false, "Arsenal vs Wolves (H)", ""}};
+    std::vector<Event> b{{at("2026-12-30T19:30:00Z"), false, "Fulham vs Arsenal (A)", ""}, {at("2027-01-19T17:45:00Z"), false, "Bodø/Glimt - Atlético", ""}};
+    auto all = matches({&a, &b}, o.tz, at("2026-12-28T12:00:00Z"));
+    CHECK(all.size() == 4 && all[0].event == &a[0] && all[3].event == &b[1]);  // the one they share is shown once
+    CHECK(matches({&a}, o.tz, at("2026-12-30T21:29:00Z")).size() == 3 && matches({&a}, o.tz, at("2026-12-30T21:30:00Z")).size() == 2 && matches({}, o.tz, 0).empty());
+    auto p = match_picture(a[0], o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t1 == "Fulham –\nArsenal" && p.t2 == "2" && p.t3 == "dager igjen" && p.t4 == "Onsdag 20:30" && p.leave == 0);
+    p = match_picture(a[0], o, at("2026-12-29T12:00:00Z"), clk);
+    CHECK(p.t2 == "1" && p.t3 == "dag igjen" && p.t4 == "I morgen 20:30");
+    p = match_picture(a[0], o, at("2026-12-30T13:48:00Z"), clk);
+    CHECK(p.t2 == "5:42" && p.t3 == "til kampstart" && p.t4 == "I dag 20:30");
+    p = match_picture(a[0], o, at("2026-12-29T23:30:00Z"), clk);
+    CHECK(p.t2 == "20:00" && p.t4 == "I dag 20:30");
+    p = match_picture(a[0], o, at("2026-12-30T19:29:30Z"), clk);
+    CHECK(p.t2 == "1" && p.leave == 1 && p.c4 == RED);
+    p = match_picture(a[0], o, at("2026-12-30T18:30:00Z"), clk);
+    CHECK(p.t2 == "60" && p.leave == 60 && p.c4 == GREEN);
+    p = match_picture(a[0], o, at("2026-12-30T19:30:00Z"), clk);
+    CHECK(p.t2 == "LIVE" && p.t4 == "startet 20:30" && p.leave == 0);
+    p = match_picture(a[2], o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t2 == "9" && p.t4 == "6.1. 21:00");
+    Event day{from_local(o.tz, days_from_1970(2026, 12, 28) * 86400), true, "Cup", ""};
+    p = match_picture(day, o, at("2026-12-28T12:00:00Z"), clk);
+    CHECK(p.t2.empty() && p.t4 == "I dag" && !on_now(day, at("2026-12-28T12:00:00Z")));
+    p = fixtures_picture(matches({&a}, o.tz, at("2026-12-28T12:00:00Z")), o, clk);
+    CHECK(p.rows.size() == 3 && p.rows[0].time == "30.12." && p.rows[0].route == "Fulham (B)" && p.rows[0].in == "20:30" && p.rows[1].route == "Leeds (H)");
+    p = fixtures_picture(all, o, clk);
+    CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Glimt–Atlético");
+    o.clock12 = true;
+    CHECK(short_date(days_from_1970(2026, 12, 30), o) == "12/30");
+    // a match stays while it's on, and a repeat gets its next date as well
+    std::string body = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261228T110000Z\nRRULE:FREQ=WEEKLY\nSUMMARY:X\nEND:VEVENT\nEND:VCALENDAR\n";
+    CalendarReader r("", o.tz, at("2026-12-28T12:00:00Z"), EVENT_ON), r0("", o.tz, at("2026-12-28T12:00:00Z"));
+    CHECK(r.feed(body.data(), body.size()) && r.finish() && r.out.size() == 2 && r.out[0].at == at("2026-12-28T11:00:00Z") && r0.feed(body.data(), body.size()) && r0.finish() && r0.out.size() == 1);
+    CHECK(next_event(r.out, o.tz, at("2026-12-29T12:00:00Z")) == &r.out[1]);  // the city bus looks ahead only
+    Config c, c2;
+    CHECK(read_config(R"({"mode":1,"trips":[]})", c) && c.mode == FOOTBALL && read_config(config_json(c), c2) && c2.mode == FOOTBALL && read_config("{}", c) && c.mode == CITY);
+    std::string raw;
+    CHECK(base64_read("AAECAwQF", raw) && raw == std::string("\0\1\2\3\4\5", 6) && base64_read("/+8=", raw) && raw == "\xff\xef" && !base64_read("a b", raw) && base64_read("", raw) && raw.empty());
+  }
+  // scores and tables
+  {
+    auto at = [](const char *x) { return parse_time(x); };
+    CHECK(plain_letters("Bodø/Glimt ÅTLÉTICO ß") == "bodo/glimt atletico s");
+    CHECK(same_club("Bodø/Glimt", "FK Bodø/Glimt Bodø/Glimt") > 3 && same_club("Wolves", "Wolverhampton Wanderers FC Wolverhampton") == 0 && same_club("Atlético Madrid", "Club Atlético de Madrid Atleti") > 3 && same_club("Arsenal", "Chelsea FC") == 0);
+    std::string json = R"({"filters":{},"matches":[
+      {"area":{"name":"England"},"utcDate":"2026-12-30T19:30:00Z","status":"IN_PLAY","minute":63,"score":{"winner":null,"fullTime":{"home":1,"away":2},"halfTime":{"home":1,"away":0}},"homeTeam":{"id":1,"name":"Fulham FC","shortName":"Fulham"},"awayTeam":{"id":2,"name":"Arsenal FC","shortName":"Arsenal"}},
+      {"utcDate":"2026-12-30T19:30:00Z","status":"PAUSED","minute":"45","score":{"fullTime":{"home":0,"away":0}},"homeTeam":{"name":"Manchester City FC","shortName":"Man City"},"awayTeam":{"name":"Leeds United FC","shortName":"Leeds United"}},
+      {"utcDate":"2026-12-30T19:30:00Z","status":"TIMED","minute":null,"score":{"fullTime":{"home":null,"away":null}},"homeTeam":{"name":"Manchester United FC","shortName":"Man United"},"awayTeam":{"name":"Newcastle United FC","shortName":"Newcastle"}}],"resultSet":{"count":3}})";
+    std::vector<Score> s;
+    CHECK(scores_read(json, s) && s.size() == 3 && s[0].text() == "1-2" && s[0].minute == 63 && s[1].state == Score::BREAK && s[1].minute == 45 && !s[2].known());
+    auto ev = [&](const char *t, const char *when = "2026-12-30T19:30:00Z") { return Event{at(when), false, t, ""}; };
+    CHECK(score_of(ev("Fulham vs Arsenal (A)"), s) == &s[0] && score_of(ev("Manchester City - Leeds"), s) == &s[1] && score_of(ev("Man United vs Newcastle"), s) == &s[2] && score_of(ev("Man City v Leeds United"), s) == &s[1]);
+    CHECK(!score_of(ev("Fulham vs Arsenal", "2026-12-31T19:30:00Z"), s) && !score_of(ev("Brann - Viking"), s) && !score_of(ev("Concert"), s) && !score_of(ev("United vs City"), s));
+    CHECK(!scores_read(std::string("{\"message\":\"no\"}"), s) && !scores_read(std::string("<html>"), s) && !scores_read(std::string(""), s));
+    CHECK(scores_read(std::string("{\"matches\":[]}"), s) && s.empty());
+    std::string tj = "{\"standings\":[{\"type\":\"HOME\",\"table\":[{\"position\":1,\"points\":9,\"team\":{\"name\":\"X\"}}]},{\"type\":\"TOTAL\",\"table\":[";
+    const char *clubs[] = {"Manchester City", "Liverpool", "Chelsea", "Everton", "Brighton", "Leeds United", "Arsenal"};
+    for (int i = 0; i < 7; i++) tj += std::string(i ? "," : "") + "{\"position\":" + std::to_string(i + 1) + ",\"playedGames\":17,\"points\":" + std::to_string(40 - i) + ",\"form\":null,\"team\":{\"id\":1,\"name\":\"" + clubs[i] + " FC\",\"shortName\":\"" + clubs[i] + "\"}}";
+    tj += "]}]}";
+    std::vector<TableRow> t;
+    CHECK(table_read(tj, t) && t.size() == 7 && t[0].name == "Manchester City" && t[6].points == 34 && t[6].played == 17);
+    Config o;
+    auto table_of = [](const std::vector<TableRow> &t, const char *club, bool around, const Config &o) { return table_picture(t, {{club, true}}, around ? club : "", o); };
+    auto p = table_of(t, "Arsenal", true, o);
+    CHECK(p.rows.size() == 5 && p.rows[0].time == "3" && p.rows[4].route == "Arsenal" && p.rows[4].c_time == YELLOW && p.rows[3].c_time != YELLOW);
+    p = table_of(t, "Arsenal", false, o);
+    o.club = 1;
+    CHECK(table_of(t, "Arsenal", true, o).rows[4].c_route == RED);
+    o.club = 0;
+    {
+      Config k, k2;
+      CHECK(read_config(R"({"club":1})", k) && k.club == 1 && read_config(config_json(k), k2) && k2.club == 1 && read_config(R"({"club":99})", k) && k.club == 5 && read_config("{}", k) && k.club == 0);
+    }
+    {  // several clubs
+      Event x1{1000, false, "Viking - Brann", ""}, x2{2000, false, "Molde - Viking", ""}, y1{1500, false, "Fulham - Arsenal", ""}, y2{2500, false, "Arsenal - Leeds", ""}, z{1700, false, "Club Brugge - Bodø/Glimt", ""};
+      std::vector<Match> two{{&x1, 1}, {&y1, 0}, {&z, 2}, {&x2, 1}, {&y2, 0}};
+      CHECK(calendar_club(two, 0) == "Arsenal" && calendar_club(two, 1) == "Viking" && calendar_club(two, 2).empty() && calendar_club(two, 2, "https://x/fixtures/bodo-glimt.ics") == "Bodø/Glimt" && calendar_club(two, 3, "https://x/fixtures/a.ics").empty());
+      std::vector<Club> clubs{{"Arsenal", true}, {"Viking", false}, {"Leeds", false}};
+      auto in = table_clubs(clubs, t);
+      CHECK(in.size() == 2 && in[0].main && in[1].name == "Leeds" && table_clubs(clubs, {}).empty());
+      auto pages = table_pages(4, t, in);
+      CHECK(pages.size() == 2 && pages[0].table == 4 && pages[0].around.empty() && pages[1].around == "Arsenal" && table_pages(0, {}, in).empty());
+      o.club = 1;
+      auto q = table_picture(t, in, "Arsenal", o, league_name("CL"));
+      o.club = 0;
+      CHECK(q.t1 == "Champions League" && q.rows[4].c_route == RED && q.rows[3].c_route == YELLOW && q.rows[2].c_route == 0xC8C8C8);
+      CHECK(both_clubs("Club Brugge", "Bodø/Glimt") == "Brugge–Bodø/Glimt" && both_clubs("Viking", "Shakhtar Donetsk") == "Viking–Shakhtar" && both_clubs("Fulham", "Arsenal") == "Fulham–Arsenal" && both_clubs("Arsenal", "Crystal Palace") == "Arsenal–Palace" && both_clubs("1. FC Köln", "SV Werder Bremen") == "1. FC Köln–Bremen");
+      // the big match: the main club, unless another one plays first within a day
+      CHECK(headline(two, 900) == &two[1] && headline({}, 0) == nullptr);
+      Event far{1000000, false, "Arsenal - Leeds", ""}, soon{900000, false, "Viking - Brann", ""};
+      std::vector<Match> d{{&soon, 1}, {&far, 0}};
+      CHECK(headline(d, 700000) == &d[1] && headline(d, 850000) == &d[0] && headline(d, 903000) == &d[0] && headline(d, 999000) == &d[1] && headline({{&soon, 1}}, 0)->calendar == 1);
+      auto l = leagues_of("PL,CL,PL,,x,BL1,SA");
+      CHECK(l.size() == 3 && l[1] == "CL" && l[2] == "BL1" && leagues_of("").empty());
+      auto u = t;
+      CHECK(!table_over("CL", {}) && table_over("CL", u) && !table_over("PL", u));
+      u[3].played = 7;
+      CHECK(!table_over("CL", u));
+      auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
+      Followed f1{x1, 1, {}}, f2{y1, 0, {}};
+      f2.score.h = 1, f2.score.a = 2, f2.score.state = Score::PLAY;
+      auto w = today_picture({f1, f2}, o, clk);
+      CHECK(w.rows.size() == 2 && w.rows[0].time == "00:16" && w.rows[1].time == "1-2" && w.rows[1].c_time == RED && w.rows[1].route == "Fulham–Arsenal" && f2.open(9000) && !f2.open(20000));
+      o.hide = true;
+      CHECK(today_picture({f2}, o, clk).rows[0].time == "00:25");
+      o.hide = false;
+      CHECK(match_picture(y1, o, 1500 + 8000, clk, &f2.score).t2 == "1-2" && fixtures_picture({{&y1, 0}, {&y2, 0}}, o, clk, "Arsenal").rows[0].route == "Fulham (A)");
+    }
+    CHECK(p.rows[0].time == "1" && p.rows[4].time == "5" && table_of({}, "", true, o).rows.empty() && table_of(t, "Manchester City", true, o).rows[0].c_time == YELLOW);
+    auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
+    Event e = ev("Fulham vs Arsenal (A)");
+    scores_read(json, s);
+    p = match_picture(e, o, e.at + 3900, clk, &s[0]);
+    CHECK(p.t2 == "1-2" && p.t3 == "63'" && p.c4 == RED && match_picture(e, o, e.at + 3900, clk).t2 == "LIVE" && match_picture(e, o, e.at + 3900, clk, &s[2]).t2 == "LIVE" && match_picture(e, o, e.at + 3000, clk, &s[1]).t3 == "Half-time");
+    s[0].state = Score::DONE;
+    CHECK(match_picture(e, o, e.at + 7000, clk, &s[0]).t3 == "Full time" && result_picture(e, s[0], o).t2 == "1-2");
+    CHECK(safe_key("0123456789abcdef0123456789abcdef") && !safe_key("") && !safe_key("0123456789abcdef\r\nX: y") && safe_league("PL") && safe_league("BL1") && !safe_league("../x") && !safe_league(""));
+    Config c, c2;
+    CHECK(read_config(R"({"league":"PL","hide":true})", c) && c.league == "PL" && c.hide && read_config(config_json(c), c2) && c2.league == "PL" && c2.hide && read_config(R"({"league":"PL,CL"})", c2) && c2.league == "PL,CL" && read_config(R"({"league":"a/b"})", c) && c.league.empty() && !c.hide);
+  }
   // calendars
   {
     TimeZone oslo;
@@ -246,7 +373,7 @@ int main() {
       CalendarReader q("", oslo, at("2026-12-28T12:00:00Z"));
       q.feed(x.data(), x.size());
       q.finish();
-      CHECK(q.out.size() <= 4);
+      CHECK(q.out.size() <= 5);
     }
     // settings
     Config k, k2;

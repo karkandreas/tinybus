@@ -10,7 +10,7 @@
 
 A 3D-printed city bus with a round screen. It shows how many minutes you have left before you must walk out the door to catch the real one.
 
-- Works on its own over wifi. No account, no API key.
+- Works on its own over wifi. No account, no API key. (Football scores are an optional extra that needs a free key.)
 - Got [Home Assistant](#home-assistant)? The same bus can join it. Everybody else can ignore that part.
 - Real-time departures where the operator shares them.
 - Norway through [Entur](https://developer.entur.org/), other countries through [Transitous](https://transitous.org/).
@@ -20,7 +20,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new). A red parade bus for football fans is on its way, as a model of its own with the same software.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new). Version 1.3.0 has a [football mode](https://karkandreas.github.io/tinybus/football.html). A red parade bus for football fans is being printed at home now, and comes on MakerWorld as a model of its own when it has been tested.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 
@@ -180,6 +180,28 @@ You can add up to five calendars. The next event within a week appears for a few
 **Privacy:** the bus fetches the calendar straight from the link. With the way there turned on, it sends the place and the time to Entur, but never the title. Anyone on your wifi can open the settings page and see the link, so don't use a private calendar.
 
 **Not supported:** repeats such as "the second Tuesday of the month", and calendars that need a login.
+
+## Football
+
+Choose **Football** under "What is the bus for?" on the settings page, and pick your team. The bus counts down to the next match, lists the next four and shows LIVE while the match is on. [Step-by-step guide](https://karkandreas.github.io/tinybus/football.html).
+
+**Score and table are optional.** They need your own free key from [football-data.org](https://www.football-data.org/client/register).
+
+| | No account | Free account | Paid, from 12 euro a month |
+|---|---|---|---|
+| Countdown, coming matches, LIVE | Yes | Yes | Yes |
+| Your own picture, Home Assistant signal at kick-off | Yes | Yes | Yes |
+| League table and final result | No | Yes | Yes |
+| Score during the match | No | Some minutes late | Live |
+
+- New in 1.3.0. The tables and the countdown are tried on a real bus. The score during a match is not tried yet.
+- football-data.org doesn't say how late the free scores are. Others report about five to six minutes.
+- Use your own key. It is stored on the bus and never shown again. Never put it in the code.
+- **Hide results** leaves out score and table, for when you watch the match later.
+
+**Where the matches come from:** [OpenLigaDB](https://www.openligadb.de), a free community database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). GitHub asks it twice a day (`tools/fixtures.py`) and puts one small calendar per club on the branch `fixtures`, so the buses never ask OpenLigaDB themselves. Teams that are not there can be added with a calendar link.
+
+Football data provided by the Football-Data.org API.
 
 ## On the screen
 

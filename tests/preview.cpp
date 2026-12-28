@@ -12,6 +12,7 @@ struct Out {
   void dot(int x, int y, int r, uint32_t c) { printf("S\t%d\t%d\t%d\t%u\n", x, y, r, c); }
   void box(int x, int y, int w, int h, uint32_t c) { printf("R\t%d\t%d\t%d\t%d\t%u\n", x, y, w, h, c); }
   void qr(int, int, int) {}
+  void own(int) {}
 };
 static std::string clk(time_t t) { char b[8]; tm u; gmtime_r(&t, &u); strftime(b, 8, "%H:%M", &u); return b; }
 static Departure dep(time_t at, const char *line, const char *to, const char *stop, int late = 0, bool live = true) { Departure d; d.at = at + late * 60; d.planned = at; d.line = line; d.to = to; d.stop = stop; d.live = live; d.mode = M_BUS; return d; }

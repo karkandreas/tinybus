@@ -53,6 +53,40 @@ struct Canvas {
     int s = max / n, k = n * s / 2;
     q->draw(&d, x - k, y - k, Color::BLACK, s);
   }
+  // Read from the flash a few rows at a time, since there isn't memory for all of it
+  void own(int light);
+};
+inline std::string read_nvs(const char *name) {
+  nvs_handle_t h;
+  std::string s;
+  if (nvs_open("tinybus", NVS_READONLY, &h) != ESP_OK) return s;
+  size_t n = 0;
+  if (nvs_get_blob(h, name, nullptr, &n) == ESP_OK && n > 0 && n < 16000) {
+    s.resize(n);
+    if (nvs_get_blob(h, name, s.data(), &n) != ESP_OK) s.clear();
+  }
+  nvs_close(h);
+  return s;
+}
+inline void Canvas::own(int light) {
+  std::string colours = read_nvs("own_c");
+  if (colours.size() != OWN_COLOURS) return;
+  std::vector<Color> pal(256);
+  for (int i = 0; i < 256; i++) pal[i] = c(dim((uint32_t) (uint8_t) colours[i * 3] << 16 | (uint32_t) (uint8_t) colours[i * 3 + 1] << 8 | (uint8_t) colours[i * 3 + 2], light));
+  for (int p = 0; p < OWN_PARTS; p++) {
+    std::string rows = read_nvs(("own_" + std::to_string(p)).c_str());
+    if (rows.size() != OWN_PART) continue;
+    for (int i = 0; i < OWN_PART; i++) {
+      int x = i % 240, y = p * OWN_ROWS + i / 240;
+      if ((2 * x - 239) * (2 * x - 239) + (2 * y - 239) * (2 * y - 239) < 240 * 240) d.draw_pixel_at(x, y, pal[(uint8_t) rows[i]]);
+    }
+  }
+}
+
+struct LeagueTable {
+  std::string league;
+  std::vector<TableRow> rows;
+  uint32_t next{0};
 };
 
 class TinyBus final : public AsyncWebHandler {
@@ -67,6 +101,8 @@ class TinyBus final : public AsyncWebHandler {
     std::string s = read_nvs("config");
     if (!s.empty() && !read_config(s, config_)) ESP_LOGW(TAG, "Saved settings could not be read");
     use_time_zone(config_.tz);
+    key_ = read_nvs("fd_key");
+    own_ = read_nvs("own_c").size() == OWN_COLOURS ? 1 : 0;
     code_ = read_nvs("code");
     if (code_.size() != 8) {
       char k[9];
@@ -145,9 +181,11 @@ class TinyBus final : public AsyncWebHandler {
         fetched_ = 0;
         if (task_) xTaskNotifyGive(task_);
       }
+      bool football = config_.mode == FOOTBALL;
+      std::vector<Match> games = all_matches(now);
       const Departure *tip = fresh ? prefer_main_stop(boards_, now, v) : nullptr;
       if (fresh) pause_ = fetch_pause(v, config_.source, night);
-      b = pick_picture(ms, online, portal, ssid, clock_ok, mask, fresh, v, now, clock);
+      b = pick_picture(ms, online, portal, ssid, clock_ok, mask, fresh, v, now, clock, games);
       if (tip != nullptr && b.type == Picture::COUNTDOWN && !v.a.last) {
         b.t5 = tip->stop + " " + clock(tip->at);
         b.c5 = YELLOW;
@@ -168,7 +206,16 @@ class TinyBus final : public AsyncWebHandler {
       next_ = Next{};
       if (v.found && !shift_) next_ = {true, v.a.live, v.leave, v.late, v.a.line.empty() ? v.a.to : v.a.line + " " + v.a.to, v.a.stop, clock(v.a.at)};
       // Extra info: 6 of 128 seconds, never at night or when it's nearly time to leave
-      bool calm = b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
+      event_ = NextEvent{};
+      if (clock_ok && !shift_ && !games.empty()) {
+        const Event &e = *headline(games, now)->event;
+        event_ = {e.title, iso_utc(e.at), (int) std::max<int64_t>(0, (e.at - now + 59) / 60), on_now(e, now), ""};
+        const Followed *f = nullptr;  // this match, or the last one of today
+        for (auto &x : followed_)
+          if (x.score.known() && x.event.at + 3 * 3600 > now && (!f || x.same(e) || (!f->same(e) && x.calendar < f->calendar))) f = &x;
+        if (!config_.hide && f) event_.score = f->score.text();
+      }
+      bool calm = (b.type == Picture::MATCH && b.leave == 0) || b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
       if (info_on_ && !info_.empty() && calm && !night && ms - info_seen_ms_ < 90000 && now % 128 >= 8 && now % 128 < 14) {
         b = Picture{};
         std::string *lines[] = {&b.t1, &b.t2, &b.t3};
@@ -181,7 +228,7 @@ class TinyBus final : public AsyncWebHandler {
         }
       }
       // The next event from a calendar, half a round later. Several calendars take turns
-      if (info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 82) {
+      if (!football && info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 82) {
         std::vector<const Event *> soon;
         for (auto &k : calendars_)
           if (const Event *e = next_event(k.events, config_.tz, now)) soon.push_back(e);
@@ -193,7 +240,7 @@ class TinyBus final : public AsyncWebHandler {
         }
       }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST)) {
+      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
@@ -205,6 +252,13 @@ class TinyBus final : public AsyncWebHandler {
           b = event_picture(*first, config_, now, clock, way_to(*first));
           b.test = test;
         }
+      }
+      // Your own picture: when nothing is urgent, and at once when it has just been sent
+      bool own_turn = football ? now % 64 >= 6 && now % 64 < 14 : now % 128 >= 104 && now % 128 < 112;
+      if (own_ != 0 && b.type != Picture::QR && b.type != Picture::GREETING && ((int32_t) (own_until_ - ms) > 0 || (own_turn && info_on_ && calm && !night))) {
+        b = Picture{};
+        b.type = Picture::OWN;
+        b.leave = own_;
       }
       // Codes and the greeting must be readable at night too
       if (b.type != Picture::QR && b.type != Picture::GREETING) {
@@ -241,6 +295,17 @@ class TinyBus final : public AsyncWebHandler {
     int leave{0}, late{0};
     std::string line, stop, at;
   };
+  // The next event in the calendars, or the one that is on now
+  struct NextEvent {
+    std::string title, start;
+    int minutes{0};
+    bool on{false};
+    std::string score;  // empty when results are hidden
+  };
+  NextEvent next_event_info() {
+    std::lock_guard<std::mutex> lock(m_);
+    return event_;
+  }
   Next next() {
     std::lock_guard<std::mutex> lock(m_);
     return next_;
@@ -279,6 +344,13 @@ class TinyBus final : public AsyncWebHandler {
     change([&](Config &c) {
       if (i < c.trips.size() && c.trips[i].walk != minutes) c.trips[i].walk = clamp(minutes, 0, 60), refetch_ = true;
     });
+  }
+  bool hide() {
+    std::lock_guard<std::mutex> lock(m_);
+    return (has_new_config_ ? new_config_ : config_).hide;
+  }
+  void set_hide(bool on) {
+    change([&](Config &c) { c.hide = on; });
   }
   int light(bool night) {
     std::lock_guard<std::mutex> lock(m_);
@@ -328,6 +400,10 @@ class TinyBus final : public AsyncWebHandler {
         d["contact"] = contact_;
         d["next"] = next_text_;
         d["message"] = message_;
+        d["event"] = event_.title;
+        d["picture"] = own_ != 0;
+        d["key"] = !key_.empty();
+        d["scores"] = (int) scores_status_;
         d["free"] = (uint32_t) heap_caps_get_free_size(MALLOC_CAP_8BIT);
         d["freeLowest"] = (uint32_t) heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
         d["errors"] = errors_;
@@ -345,6 +421,13 @@ class TinyBus final : public AsyncWebHandler {
             if (!b.t3.empty()) x["way"] = b.t3 + (b.t4.empty() ? "" : ", " + b.t4);
             for (auto &w : ways_)
               if (k.from.way && w.at == e->at && w.place == e->place) x["place"] = w.spot.known();
+          } else if (config_.mode == FOOTBALL) {
+            auto all = matches({&k.events}, config_.tz, now);
+            if (!all.empty()) {
+              std::string title = event_title(all[0].event->title);
+              std::replace(title.begin(), title.end(), '\n', ' ');
+              x["next"] = title + ", " + short_date(local_day(config_.tz, all[0].event->at), config_) + (all[0].event->all_day ? "" : " " + clock_text(all[0].event->at, config_.clock12));
+            }
           }
         }
       } else if (u == "/api/config") {
@@ -428,6 +511,42 @@ class TinyBus final : public AsyncWebHandler {
       preview_ = wanted_shift_ != 0;
       return true;
     }
+    // The picture comes in fifteen parts and then the colours. Without the colours there is no picture
+    if (u == "/api/picture") {
+      int part = d["part"] | -1;
+      std::string data;
+      if (d["remove"] | false) {
+        own_ = 0;
+        forget_nvs("own_c");
+        for (int i = 0; i < OWN_PARTS; i++) forget_nvs(("own_" + std::to_string(i)).c_str());
+        return true;
+      }
+      if (part < 0 || part > OWN_PARTS || !base64_read(d["data"] | "", data) || data.size() != (part < OWN_PARTS ? OWN_PART : OWN_COLOURS)) return false;
+      if (part < OWN_PARTS) {
+        own_ = 0;
+        if (part == 0) forget_nvs("own_c");
+        return write_nvs(("own_" + std::to_string(part)).c_str(), data);
+      }
+      if (!write_nvs("own_c", data)) return false;
+      own_ = 1 + (int) (esp_random() >> 8);  // another number, so that the screen is drawn again
+      own_until_ = millis() + 8000;
+      return true;
+    }
+    if (u == "/api/key") {  // the key is written here, and never sent back
+      std::string k = d["key"] | "";
+      if (!k.empty() && !safe_key(k)) return false;
+      if (k.empty()) forget_nvs("fd_key");
+      else if (!write_nvs("fd_key", k)) return false;
+      {
+        std::lock_guard<std::mutex> lock(m_);
+        key_ = k;
+        tables_.clear();
+      }
+      scores_status_ = 0;
+      scores_again_ = true;
+      if (task_) xTaskNotifyGive(task_);
+      return true;
+    }
     if (u == "/api/forget") {
       std::string h = d["what"] | "";
       if (h != "wifi" && h != "all") return false;
@@ -494,8 +613,9 @@ class TinyBus final : public AsyncWebHandler {
     b.t3 = code_;
     return b;
   }
-  template<class Clock> Picture pick_picture(uint32_t ms, bool online, bool portal, const std::string &ssid, bool clock_ok, uint8_t mask, bool fresh, const Choice &v, time_t now, Clock clock) {
+  template<class Clock> Picture pick_picture(uint32_t ms, bool online, bool portal, const std::string &ssid, bool clock_ok, uint8_t mask, bool fresh, const Choice &v, time_t now, Clock clock, const std::vector<Match> &games) {
     const Strings &S = STRINGS[config_.language];
+    bool football = config_.mode == FOOTBALL;
     bool arrival = false;
     for (size_t i = 0; i < config_.trips.size(); i++)
       if ((mask >> i & 1) && !config_.trips[i].to_id.empty()) arrival = true;
@@ -506,16 +626,17 @@ class TinyBus final : public AsyncWebHandler {
       return b;
     }
     if (!online) {
+      if (football && clock_ok && has_been_online_ && !games.empty()) return game_picture(games, now, clock);
       if (fresh && v.found && has_been_online_) return countdown_picture(v, arrival, config_, clock, next_marked(boards_, now, v.a.at));
       if (ssid.empty()) return wifi_code(S.join_wifi);
       if (portal) return wifi_code(S.no_wifi);
       return message(S.joining, ssid);
     }
-    bool missing = config_.trips.empty();
+    bool missing = config_.trips.empty() && (!football || config_.calendars.empty());
     if (!status_ip_.empty() && (missing || (ms - online_ms_ < 15000 && !address_shown_))) {
       Picture b;
       b.type = Picture::QR;
-      b.t1 = missing ? S.pick_stop : S.settings;
+      b.t1 = missing ? (football ? S.add_calendar : S.pick_stop) : S.settings;
       b.qr = "http://" + status_ip_ + "/";
       b.t2 = status_ip_;
       b.t3 = S.on_phone;
@@ -523,9 +644,75 @@ class TinyBus final : public AsyncWebHandler {
     }
     if (!missing) address_shown_ = true;  // only once after power-up
     if (!clock_ok) return message(S.clock);
+    if (football && !config_.calendars.empty()) {
+      // A stop is optional here. When there is one, the bus gets its turn, but not in the last hour before a match
+      bool close = !games.empty() && !games[0].event->all_day && games[0].event->at > now && games[0].event->at - now <= 3600;
+      if (fresh && v.found && !close && now % 64 >= 50 && now % 64 < 62) return countdown_picture(v, arrival, config_, clock, next_marked(boards_, now, v.a.at));
+      return game_picture(games, now, clock);
+    }
     if (mask == 0) return message(S.no_trips, S.shown_now);
     if (!fresh) return errors_ >= 3 ? message(S.no_contact, S.timetable, S.retrying) : message(S.fetching);
     return countdown_picture(v, arrival, config_, clock, v.found ? next_marked(boards_, now, v.a.at) : 0);
+  }
+
+  std::vector<Match> all_matches(time_t now) const {
+    std::vector<const std::vector<Event> *> all;
+    for (auto &k : calendars_) all.push_back(&k.events);
+    return matches(all, config_.tz, now);
+  }
+  template<class Clock> Picture game_picture(const std::vector<Match> &games, time_t now, Clock clock) {
+    const Strings &S = STRINGS[config_.language];
+    if (games.empty()) {
+      if (calendars_.empty()) return message(S.getting_matches);
+      for (auto &k : calendars_)
+        if (k.ok) return message(S.no_matches, S.in_calendar);
+      return message(S.no_contact, S.from_calendar, S.retrying);
+    }
+    const Match &m = *headline(games, now);
+    const Followed *f = nullptr, *last = nullptr;
+    for (auto &x : followed_) {
+      if (x.same(*m.event)) f = &x;
+      if (x.playing() && x.calendar == 0 && x.open(now) && !on_now(*m.event, now)) f = &x;  // extra time for the main club
+      if (x.score.state == Score::DONE && x.score.known() && now - x.event.at < 14 * 3600 && (!last || x.calendar < last->calendar || (x.calendar == last->calendar && x.event.at > last->event.at))) last = &x;
+    }
+    const Event &e = f ? f->event : *m.event;
+    bool show = !config_.hide && f && f->score.known();
+    Picture b = match_picture(e, config_, now, clock, show ? &f->score : nullptr);
+    if (b.leave > 0) return b;
+    // Lists and tables take turns, 9 of every 32 seconds, but not in the last hour
+    if (now % 32 >= 23) {
+      size_t turn = (size_t) (now / 128) * 2 + (now / 32) % 2;
+      std::vector<Club> clubs;
+      for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
+      if ((now / 64) % 2 == 1 && !config_.hide) {
+        std::vector<TablePage> pages;
+        for (size_t i = 0; i < tables_.size(); i++)
+          if (!table_over(tables_[i].league, tables_[i].rows))
+            for (auto &p : table_pages(i, tables_[i].rows, clubs)) pages.push_back(p);
+        if (!pages.empty()) {
+          auto &p = pages[turn % pages.size()];
+          return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
+        }
+      }
+      std::vector<Followed> today;
+      for (auto &x : followed_)
+        if (local_day(config_.tz, x.event.at) == local_day(config_.tz, now)) today.push_back(x);
+      std::vector<Match> main, others;
+      std::vector<bool> had(calendars_.size());
+      for (auto &g : games) {
+        bool known = false;
+        for (auto &x : today) known = known || x.same(*g.event);
+        if (!known && !g.event->all_day && local_day(config_.tz, g.event->at) == local_day(config_.tz, now)) today.push_back({*g.event, g.calendar, {}});
+        if (g.calendar == 0) main.push_back(g);
+        else if (!had[g.calendar]) had[g.calendar] = true, others.push_back(g);  // the next one for each of the other clubs
+      }
+      if (today.size() > 1 && turn % 2 == 0) return today_picture(today, config_, clock);
+      if (!others.empty() && (main.empty() || turn % 2 == 1)) return fixtures_picture(main.empty() ? games : others, config_, clock);
+      if (main.size() > 1) return fixtures_picture(main, config_, clock, clubs[0].name);
+      if (games.size() > 1) return fixtures_picture(games, config_, clock);
+    }
+    if (last && !config_.hide && last != f && now % 64 >= 38 && now % 64 < 48) return result_picture(last->event, last->score, config_);
+    return b;
   }
 
   void do_pending() {
@@ -566,22 +753,20 @@ class TinyBus final : public AsyncWebHandler {
   }
 
   // ---- storage ----
-  static std::string read_nvs(const char *name) {
+  static std::string read_nvs(const char *name) { return tinybus::read_nvs(name); }
+  static bool write_nvs(const char *name, const std::string &s) {
     nvs_handle_t h;
-    std::string s;
-    if (nvs_open("tinybus", NVS_READONLY, &h) != ESP_OK) return s;
-    size_t n = 0;
-    if (nvs_get_blob(h, name, nullptr, &n) == ESP_OK && n > 0 && n < 16000) {
-      s.resize(n);
-      if (nvs_get_blob(h, name, s.data(), &n) != ESP_OK) s.clear();
-    }
+    if (nvs_open("tinybus", NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_set_blob(h, name, s.data(), s.size()) == ESP_OK && nvs_commit(h) == ESP_OK;
+    if (!ok) ESP_LOGE(TAG, "Could not save %s", name);
     nvs_close(h);
-    return s;
+    return ok;
   }
-  static void write_nvs(const char *name, const std::string &s) {
+  static void forget_nvs(const char *name) {
     nvs_handle_t h;
     if (nvs_open("tinybus", NVS_READWRITE, &h) != ESP_OK) return;
-    if (nvs_set_blob(h, name, s.data(), s.size()) != ESP_OK || nvs_commit(h) != ESP_OK) ESP_LOGE(TAG, "Could not save %s", name);
+    nvs_erase_key(h, name);
+    nvs_commit(h);
     nvs_close(h);
   }
   static void erase_nvs(const char *area) {
@@ -748,7 +933,7 @@ class TinyBus final : public AsyncWebHandler {
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (c == nullptr) return false;
     esp_http_client_set_header(c, "Accept", "text/calendar, */*;q=0.5");
-    CalendarReader reader(from.filter, zone, ::time(nullptr));
+    CalendarReader reader(from.filter, zone, ::time(nullptr), EVENT_ON);
     size_t total = 0;
     bool ok = false;
     for (int jump = 0; jump < 5; jump++) {
@@ -898,29 +1083,170 @@ class TinyBus final : public AsyncWebHandler {
     std::lock_guard<std::mutex> lock(m_);
     ways_ = std::move(want);
   }
-  void fetch_loop() {
-    uint32_t wait = 1;
-    while (true) {
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait * 1000));
-      bool ready;
+  // ---- scores and table: football-data.org, only with the user's own key ----
+  struct NetReader {
+    esp_http_client_handle_t c;
+    char buf[256];
+    int n{0}, i{0};
+    int read() {
+      if (i >= n) {
+        n = esp_http_client_read(c, buf, sizeof(buf));
+        i = 0;
+        if (n <= 0) return n = 0, -1;
+      }
+      return (uint8_t) buf[i++];
+    }
+    size_t readBytes(char *to, size_t want) {
+      size_t got = 0;
+      for (int x; got < want && (x = read()) >= 0;) to[got++] = (char) x;
+      return got;
+    }
+  };
+  static esp_err_t scores_header(esp_http_client_event_t *e) {
+    if (e->event_id != HTTP_EVENT_ON_HEADER) return ESP_OK;
+    auto *self = static_cast<TinyBus *>(e->user_data);
+    if (strcasecmp(e->header_key, "X-Requests-Available-Minute") == 0) self->calls_left_ = atoi(e->header_value);
+    if (strcasecmp(e->header_key, "X-RequestCounter-Reset") == 0) self->calls_reset_ = clamp(atoi(e->header_value), 0, 3600);
+    return ESP_OK;
+  }
+  template<class Read> bool ask_scores(const std::string &path, const std::string &key, Read read) {
+    std::string url = "https://api.football-data.org/v4/" + path, agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = url.c_str();
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 1024;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.event_handler = scores_header;
+    cfg.user_data = this;
+    calls_left_ = 10;
+    calls_reset_ = 60;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c == nullptr) return false;
+    esp_http_client_set_header(c, "X-Auth-Token", key.c_str());
+    int status = 0;
+    bool ok = false;
+    if (esp_http_client_open(c, 0) == ESP_OK && esp_http_client_fetch_headers(c) >= 0) {
+      status = esp_http_client_get_status_code(c);
+      NetReader in{c};
+      ok = status == 200 && read(in);
+      esp_http_client_close(c);
+    }
+    esp_http_client_cleanup(c);
+    scores_status_ = status;
+    // The service says how many calls are left this minute, and we listen
+    int quiet = status == 400 || status == 401 || status == 403 ? 1800 : status == 429 ? calls_reset_ + 5 : status == 200 && calls_left_ <= 1 ? calls_reset_ + 1 : 0;
+    scores_quiet_ = millis() + (uint32_t) quiet * 1000;
+    ESP_LOGI(TAG, "football-data.org: HTTP %d, %d calls left", status, calls_left_);
+    return ok;
+  }
+  // Returns seconds until it wants to be called again, 0 = no hurry
+  int fetch_scores() {
+    std::string key;
+    std::vector<std::string> days, leagues;
+    std::vector<Followed> open;
+    time_t now = ::time(nullptr);
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      key = key_;
+      leagues = leagues_of(config_.league);
+      std::string home, away;
+      for (auto &g : all_matches(now)) {
+        bool known = false;
+        for (auto &x : followed_)
+          if (x.same(*g.event)) known = true, x.calendar = g.calendar;
+        if (!known && on_now(*g.event, now) && teams(g.event->title, home, away) && followed_.size() < 10) followed_.push_back({*g.event, g.calendar, {}});
+      }
+      std::erase_if(followed_, [&](const Followed &x) { return now - x.event.at > 14 * 3600 || x.calendar >= calendars_.size(); });
+      for (auto &x : followed_)
+        if (x.open(now)) open.push_back(x);
+      std::erase_if(tables_, [&](const LeagueTable &t) { return std::find(leagues.begin(), leagues.end(), t.league) == leagues.end(); });
+      for (auto &l : leagues)
+        if (std::none_of(tables_.begin(), tables_.end(), [&](const LeagueTable &t) { return t.league == l; })) tables_.push_back({l, {}, millis()});
+      if (scores_again_.exchange(false)) {
+        scores_quiet_ = scores_next_ = millis();
+        for (auto &t : tables_) t.next = millis();
+      }
+    }
+    if (key.empty()) return 0;
+    auto due = [](uint32_t t) { return (int32_t) (millis() - t) >= 0; };
+    if (!open.empty() && due(scores_next_) && due(scores_quiet_)) {
+      for (auto &x : open) {
+        std::string day = iso_utc(x.event.at).substr(0, 10);
+        if (std::find(days.begin(), days.end(), day) == days.end() && days.size() < 2) days.push_back(day);
+      }
+      bool found = false;
+      for (auto &day : days) {
+        std::vector<Score> all;
+        if (!due(scores_quiet_) || !ask_scores("matches?date=" + day, key, [&](NetReader &in) { return scores_read(in, all); })) continue;
+        std::lock_guard<std::mutex> lock(m_);
+        for (auto &x : followed_) {
+          const Score *s = x.open(now) ? score_of(x.event, all) : nullptr;
+          if (!s) continue;
+          found = true;
+          if (s->state == Score::BEFORE) continue;
+          x.score = *s;
+          if (s->state == Score::DONE)
+            for (auto &t : tables_) t.next = millis() + 600000;  // the tables change after the match
+        }
+      }
+      scores_next_ = millis() + (found ? 60 : 300) * 1000;
+    }
+    // One table at a time
+    bool more = false;
+    for (auto &l : leagues) {
+      bool now_due = false;
       {
         std::lock_guard<std::mutex> lock(m_);
-        ready = online_ && clock_ok_ && !config_.trips.empty();
+        for (auto &t : tables_)
+          if (t.league == l) now_due = due(t.next);
+      }
+      if (!now_due || !due(scores_quiet_)) continue;
+      if (more) return 3;
+      std::vector<TableRow> rows;
+      bool ok = ask_scores("competitions/" + l + "/standings", key, [&](NetReader &in) { return table_read(in, rows); });
+      more = true;
+      std::lock_guard<std::mutex> lock(m_);
+      for (auto &t : tables_)
+        if (t.league == l) {
+          t.next = millis() + (ok ? 3 * 3600 + esp_random() % 600 : 1800) * 1000;
+          if (ok) t.rows = std::move(rows);
+        }
+    }
+    return open.empty() ? 0 : 30;
+  }
+  void fetch_loop() {
+    uint32_t wait = 1, buses_next = 0;
+    bool ok = true;
+    while (true) {
+      bool woken = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait * 1000)) > 0;
+      bool ready, football;
+      {
+        std::lock_guard<std::mutex> lock(m_);
+        ready = online_ && clock_ok_ && (!config_.trips.empty() || !config_.calendars.empty());
+        football = config_.mode == FOOTBALL;
       }
       if (!ready) {
         wait = 2;
         continue;
       }
-      bool ok = fetch();
+      // During a match the loop runs often, but the timetable is asked as seldom as always
+      bool due = !football || woken || buses_next == 0 || (int32_t) (millis() - buses_next) >= 0;
+      if (due) ok = fetch();
       int status = http_status_;
-      if (ok) fetch_calendars(), fetch_ways();
+      if (ok || football) fetch_calendars(), fetch_ways();  // the matches don't need the timetable service
+      int hurry = football ? fetch_scores() : 0;
       vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
       std::lock_guard<std::mutex> lock(m_);
       http_status_ = status;
-      if (ok) wait = pause_ + esp_random() % 5;  // spread many devices a little
+      if (!due) wait = std::max<int32_t>(1, (int32_t) (buses_next - millis()) / 1000);
+      else if (ok) wait = pause_ + esp_random() % 5;  // spread many devices a little
       else if (status == 429 || status == 403) wait = 1800;  // we are asked to stay away
       else if (status == 404 && errors_ >= 3) wait = 1800;  // the stop is gone, asking often doesn't help
       else wait = errors_ < 3 ? 20 : errors_ < 6 ? 120 : 600;
+      if (due) buses_next = std::max<uint32_t>(1, millis() + wait * 1000);
+      if (hurry > 0) wait = std::min<uint32_t>(wait, hurry);
     }
   }
 
@@ -941,18 +1267,26 @@ class TinyBus final : public AsyncWebHandler {
   uint32_t evening_edition_{0};
   uint8_t evening_mask_{0};
   std::vector<Calendar> calendars_asked_;
-  uint32_t calendars_next_{0};
+  uint32_t calendars_next_{0}, scores_next_{0}, scores_quiet_{0};
+  int calls_left_{10}, calls_reset_{60};
   std::string own_stop_id_;
   Position own_stop_;
 
   std::atomic<int> shift_{0}, http_status_{0};
   std::atomic<bool> screen_on_{true}, info_on_{true};
-  std::atomic<uint32_t> info_seen_ms_{0};
+  std::atomic<uint32_t> info_seen_ms_{0}, own_until_{0};
+  std::atomic<int> scores_status_{0};
+  std::atomic<bool> scores_again_{false};
+  std::atomic<int> own_{0};  // 0 = no picture
   std::mutex m_;  // everything below is shared between the tasks
   Config config_, new_config_;
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;
   Next next_;
+  NextEvent event_;
+  std::string key_;
+  std::vector<Followed> followed_;
+  std::vector<LeagueTable> tables_;
   uint32_t note_until_{0};
   uint32_t new_wifi_ms_{0}, forget_ms_{0}, edition_{0}, preview_until_{0};
   int wanted_shift_{0}, forget_{0}, minute_{0}, weekday_{0}, pause_{60}, errors_{0};
