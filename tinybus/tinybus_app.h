@@ -187,7 +187,22 @@ class TinyBus final : public AsyncWebHandler {
           if (const Event *e = next_event(k.events, config_.tz, now)) soon.push_back(e);
         if (!soon.empty()) {
           bool test = b.test;
-          b = event_picture(*soon[(size_t) (now / 128) % soon.size()], config_, now, clock);
+          const Event &e = *soon[(size_t) (now / 128) % soon.size()];
+          b = event_picture(e, config_, now, clock, way_to(e));
+          b.test = test;
+        }
+      }
+      // The last hour before we leave for an event: every half minute, whatever else is on
+      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 28 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST)) {
+        const Event *first = nullptr;
+        for (auto &k : calendars_) {
+          const Event *e = next_event(k.events, config_.tz, now);
+          const Way *w = e ? way_to(*e) : nullptr;
+          if (w && w->leave > now && w->leave - now <= 3600 && (!first || e->at < first->at)) first = e;
+        }
+        if (first) {
+          bool test = b.test;
+          b = event_picture(*first, config_, now, clock, way_to(*first));
           b.test = test;
         }
       }
@@ -324,9 +339,12 @@ class TinyBus final : public AsyncWebHandler {
           x["url"] = k.from.url;
           x["ok"] = k.ok;
           if (const Event *e = next_event(k.events, config_.tz, now)) {
-            Picture b = event_picture(*e, config_, now, [this](time_t t) { return clock_text(t, config_.clock12); });
+            Picture b = event_picture(*e, config_, now, [this](time_t t) { return clock_text(t, config_.clock12); }, way_to(*e));
             std::replace(b.t1.begin(), b.t1.end(), '\n', ' ');
             x["next"] = b.t1 + ", " + b.t2;
+            if (!b.t3.empty()) x["way"] = b.t3 + (b.t4.empty() ? "" : ", " + b.t4);
+            for (auto &w : ways_)
+              if (k.from.way && w.at == e->at && w.place == e->place) x["place"] = w.spot.known();
           }
         }
       } else if (u == "/api/config") {
@@ -783,6 +801,103 @@ class TinyBus final : public AsyncWebHandler {
     std::lock_guard<std::mutex> lock(m_);
     calendars_ = std::move(fresh);
   }
+  // ---- the way to the events: Entur only, for calendars where it's chosen ----
+  struct WayState {
+    time_t at{0};
+    std::string place, from;
+    int early{0}, walk{0};
+    Position spot;
+    Way way;
+    uint32_t next_ms{0};
+  };
+  const Way *way_to(const Event &e) const {
+    for (auto &w : ways_)
+      if (w.at == e.at && w.place == e.place && w.way.leave) return &w.way;
+    return nullptr;
+  }
+  bool ask(const std::string &url, const std::string &query, std::string &answer) {
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = url.c_str();
+    cfg.method = query.empty() ? HTTP_METHOD_GET : HTTP_METHOD_POST;
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 1536;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c == nullptr) return false;
+    if (!query.empty()) esp_http_client_set_header(c, "Content-Type", "application/json");
+    esp_http_client_set_header(c, "ET-Client-Name", "tinybus-diy");
+    bool ok = entur(c, query, answer);
+    esp_http_client_cleanup(c);
+    return ok;
+  }
+  bool find_way(WayState &w, const TimeZone &zone) {
+    static const char *const PLANNER = "https://api.entur.io/journey-planner/v3/graphql";
+    std::string answer;
+    if (own_stop_id_ != w.from) {
+      if (!ask(PLANNER, stop_query(w.from), answer)) return false;
+      own_stop_ = stop_read(answer);
+      if (!own_stop_.known()) return false;
+      own_stop_id_ = w.from;
+    }
+    if (!w.spot.known()) {
+      for (auto &s : place_searches(w.place)) {
+        if (!ask(place_url(s, own_stop_), "", answer)) return false;
+        w.spot = place_read(answer, s, own_stop_);
+        if (w.spot.known()) break;
+      }
+      if (!w.spot.known()) return true;  // not a place Entur knows
+    }
+    time_t there = w.at - w.early * 60;
+    Way way, back;
+    if (!ask(PLANNER, way_query(w.from, w.spot, false, there, 180), answer) || !way_read(answer, w.walk, there, way)) return false;
+    if (way.leave) {
+      // The last one home is before four in the morning
+      int64_t local = to_local(zone, w.at);
+      time_t four = from_local(zone, (local + 20 * 3600) / 86400 * 86400 + 4 * 3600);
+      if (ask(PLANNER, way_query(w.from, w.spot, true, four, 600), answer)) way_read(answer, 0, four, back);
+      way.home = back.home > w.at ? back.home : 0;
+    }
+    w.way = way;
+    return true;
+  }
+  void fetch_ways() {
+    std::vector<WayState> want, old;
+    TimeZone zone;
+    time_t now = clock_now();
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      old = ways_;
+      zone = config_.tz;
+      if (config_.source == ENTUR && !config_.trips.empty())
+        for (auto &k : calendars_) {
+          const Event *e = k.from.way ? next_event(k.events, zone, now) : nullptr;
+          if (!e || e->all_day || e->place.empty()) continue;
+          WayState w;
+          w.at = e->at;
+          w.place = e->place;
+          w.from = config_.trips[0].from_id;
+          w.walk = config_.trips[0].walk;
+          w.early = k.from.early;
+          want.push_back(w);
+        }
+    }
+    for (auto &w : want) {
+      bool known = false;
+      for (auto &o : old)
+        if (o.at == w.at && o.place == w.place && o.from == w.from && o.walk == w.walk && o.early == w.early) w = o, known = true;
+      if (known && (int32_t) (millis() - w.next_ms) < 0) continue;
+      bool ok = find_way(w, zone);
+      time_t left = (w.way.leave ? w.way.leave : w.at) - now;
+      uint32_t pause = !ok ? 600 : !w.spot.known() ? 6 * 3600 : left < 2 * 3600 ? 300 : left < 24 * 3600 ? 1800 : 6 * 3600;
+      w.next_ms = millis() + (pause + esp_random() % 60) * 1000;
+      ESP_LOGI(TAG, "Way to an event: %s", !ok ? "no answer" : !w.spot.known() ? "place not found" : w.way.leave ? "found" : "nothing goes there");
+    }
+    std::lock_guard<std::mutex> lock(m_);
+    ways_ = std::move(want);
+  }
   void fetch_loop() {
     uint32_t wait = 1;
     while (true) {
@@ -798,7 +913,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       bool ok = fetch();
       int status = http_status_;
-      if (ok) fetch_calendars();
+      if (ok) fetch_calendars(), fetch_ways();
       vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
       std::lock_guard<std::mutex> lock(m_);
       http_status_ = status;
@@ -827,6 +942,8 @@ class TinyBus final : public AsyncWebHandler {
   uint8_t evening_mask_{0};
   std::vector<Calendar> calendars_asked_;
   uint32_t calendars_next_{0};
+  std::string own_stop_id_;
+  Position own_stop_;
 
   std::atomic<int> shift_{0}, http_status_{0};
   std::atomic<bool> screen_on_{true}, info_on_{true};
@@ -843,6 +960,7 @@ class TinyBus final : public AsyncWebHandler {
   time_t fetched_{0};
   std::vector<Board> boards_;
   std::vector<CalendarState> calendars_;
+  std::vector<WayState> ways_;
 };
 
 inline TinyBus app;

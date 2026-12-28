@@ -9,6 +9,7 @@ struct Event {
   time_t at{0};         // all day: midnight where the bus is
   bool all_day{false};
   std::string title;
+  std::string place;    // the address, as written in the calendar
 };
 static constexpr int CALENDAR_DAYS = 7;  // how far ahead an event is shown
 
@@ -165,7 +166,7 @@ class CalendarReader {
       if (value == "VEVENT") {
         event_ = true;
         start_ = Moment();
-        title_.clear(), rule_.clear();
+        title_.clear(), rule_.clear(), place_.clear();
         skip_.clear();
         match_ = filter_.empty();
         cancelled_ = false;
@@ -186,6 +187,11 @@ class CalendarReader {
     }
     if (!event_ || inside_ > 0) return;
     if (key == "SUMMARY") title_ = calendar_text(value, 90);
+    if (key == "LOCATION") {
+      // iPhones put the name and the address on separate lines
+      for (size_t i = 0; (i = value.find("\\n", i)) != std::string::npos;) value.replace(i, 2, ", ");
+      place_ = calendar_text(value, 140);
+    }
     if (!match_ && (key == "SUMMARY" || key == "DESCRIPTION" || key == "CATEGORIES" || key == "LOCATION")) match_ = lower(calendar_text(value, 600)).find(filter_) != std::string::npos;
     if (key == "DTSTART") start_ = moment(extra, value);
     if (key == "RRULE") rule_ = value;
@@ -235,6 +241,7 @@ class CalendarReader {
     e.at = from_local(start_.zone, local);
     if (e.all_day ? local / 86400 < today_ : e.at < now_) return false;
     e.title = title_;
+    e.place = place_;
     auto i = std::upper_bound(out.begin(), out.end(), e, [](const Event &a, const Event &b) { return a.at < b.at; });
     out.insert(i, e);
     if (out.size() > KEEP) out.pop_back();
@@ -296,7 +303,7 @@ class CalendarReader {
     }
   }
 
-  std::string filter_, line_, title_, rule_;
+  std::string filter_, line_, title_, rule_, place_;
   TimeZone zone_;
   time_t now_;
   int64_t today_;

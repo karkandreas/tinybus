@@ -130,6 +130,47 @@ int main() {
   mid.in = 40, mid.leave = 25;
   CHECK(fetch_pause(mid, TRANSITOUS, false) == 300 && fetch_pause(mid, ENTUR, false) == 60);
   CHECK(fetch_pause(v, TRANSITOUS, false) == 120 && fetch_pause(v, TRANSITOUS, true) == 600 && fetch_pause(far, TRANSITOUS, false) == 900 && fetch_pause(v, ENTUR, false) == 30);
+  // the way to an event
+  {
+    auto at = [](const char *x) { return parse_time(x); };
+    using V = std::vector<std::string>;
+    CHECK((place_searches("Parken kulturhus, Parkgata 3B, 6003 Ålesund, Norge") == V{"Parken kulturhus Ålesund", "Parkgata 3B Ålesund"}));
+    CHECK((place_searches("Color Line Stadion") == V{"Color Line Stadion"}) && (place_searches("Parken kulturhus, Ålesund") == V{"Parken kulturhus", "Parken kulturhus Ålesund"}));
+    CHECK(place_searches("https://teams.example/x").empty() && place_searches("").empty() && place_searches(" , ,").empty() && (place_searches("Storgata 1, 0155 Oslo") == V{"Storgata 1 Oslo"}));
+    Position near{62472000, 6150000};
+    auto answer = [](const std::string &label, const char *where) { return "{\"features\":[{\"geometry\":{\"coordinates\":[" + std::string(where) + "]},\"properties\":{\"label\":\"" + label + "\"}}]}"; };
+    // The numbers are read with about seven digits, a metre or so
+    CHECK(km_between(place_read(answer("Color Line stadion, Ålesund", "6.187325,62.4698"), "Color Line Stadion", near), {62469800, 6187325}) < 0.005);
+    CHECK(place_read(answer("ÅLESUND rådhus", "6.15,62.47"), "Rådhus ålesund", near).known());
+    CHECK(!place_read(answer("Hjemme hos Wenche, Arendal", "6.15,62.47"), "Hjemme hos Ola", near).known());
+    CHECK(!place_read(answer("Parken kulturhus", "10.75,59.91"), "Parken kulturhus", near).known());  // far away
+    CHECK(!place_read("{}", "x", near).known() && !place_read("<html>", "x", near).known() && !place_read(answer("Stadion", "6.1,62.4"), " ", near).known());
+    CHECK(degrees(-6187325) == "-6.187325" && degrees(-187325) == "-0.187325" && degrees(62000001) == "62.000001");
+    CHECK(km_between(stop_read("{\"data\":{\"stopPlace\":{\"latitude\":62.4,\"longitude\":6.1}}}"), {62400000, 6100000}) < 0.005 && !stop_read("{\"data\":{\"stopPlace\":null}}").known());
+    auto leg = [](const char *mode, int s, const char *start, const char *line, bool off = false) { return std::string("{\"mode\":\"") + mode + "\",\"duration\":" + std::to_string(s) + ",\"expectedStartTime\":\"" + start + "\",\"line\":{\"publicCode\":\"" + line + "\"},\"fromEstimatedCall\":{\"cancellation\":" + (off ? "true" : "false") + "}}"; };
+    auto trip = [](const std::string &all) { return "{\"data\":{\"trip\":{\"tripPatterns\":[" + all + "]}}}"; };
+    auto pattern = [](const char *end, const std::string &legs) { return std::string("{\"expectedEndTime\":\"") + end + "\",\"legs\":[" + legs + "]}"; };
+    time_t there = at("2027-01-22T18:45:00+01:00");
+    std::string early = pattern("2027-01-22T18:16:00+01:00", leg("bus", 2000, "2027-01-22T17:36:00+01:00", "2") + "," + leg("foot", 360, "2027-01-22T18:10:00+01:00", "")),
+                best = pattern("2027-01-22T18:36:00+01:00", leg("foot", 120, "2027-01-22T17:54:00+01:00", "") + "," + leg("bus", 2000, "2027-01-22T17:56:00+01:00", "2") + "," + leg("bus", 300, "2027-01-22T18:31:00+01:00", "1")),
+                late = pattern("2027-01-22T18:46:00+01:00", leg("bus", 900, "2027-01-22T18:20:00+01:00", "9")), off = pattern("2027-01-22T18:40:00+01:00", leg("bus", 900, "2027-01-22T18:10:00+01:00", "8", true));
+    Way w;
+    CHECK(way_read(trip(early + "," + best + "," + late + "," + off), 5, there, w) && w.leave == at("2027-01-22T17:49:00+01:00") && w.line == "2" && w.home == at("2027-01-22T17:56:00+01:00"));
+    CHECK(way_read(trip(early + "," + pattern("2027-01-22T18:44:00+01:00", leg("foot", 900, "2027-01-22T18:29:00+01:00", ""))), 5, there, w) && w.leave == 0);  // near enough to walk
+    CHECK(way_read(trip(pattern("2027-01-22T18:44:00+01:00", leg("foot", 13000, "2027-01-22T15:00:00+01:00", "")) + "," + early), 0, there, w) && w.leave != 0);
+    CHECK(way_read(trip(""), 5, there, w) && w.leave == 0 && !way_read("{\"errors\":[]}", 5, there, w) && !way_read("", 5, there, w));
+    JsonDocument q;
+    CHECK(!deserializeJson(q, way_query("NSR:StopPlace:1", {62469800, 6187325}, true, there, 600)) && std::string(q["query"] | "").find("from:{name:\"x\",coordinates:{latitude:62.469800,longitude:6.187325}},to:{place:\"NSR:StopPlace:1\"}") != std::string::npos);
+    Config c, c2;
+    CHECK(read_config(R"({"trips":[],"calendars":[{"url":"https://a.b/2","way":true,"early":500},{"url":"https://a.b/3"}]})", c) && c.calendars[0].way && c.calendars[0].early == 180 && !c.calendars[1].way && c.calendars[1].early == 15 && read_config(config_json(c), c2) && c.calendars == c2.calendars);
+    CalendarReader r("", TimeZone{}, at("2027-01-20T12:00:00Z"));
+    std::string body = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270122T180000Z\nSUMMARY:Concert\nLOCATION:Parken kulturhus\\nParkgata 3B\\, 6003 Ålesund\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270123T180000Z\nSUMMARY:B\nEND:VEVENT\nEND:VCALENDAR\n";
+    CHECK(r.feed(body.data(), body.size()) && r.finish() && r.out.size() == 2 && r.out[0].place == "Parken kulturhus, Parkgata 3B, 6003 Ålesund" && r.out[1].place.empty());
+    w.leave = at("2027-01-22T16:49:00Z"), w.line = "2", w.home = at("2027-01-22T22:10:00Z");
+    auto clk = [](time_t t) { return iso_utc(t).substr(11, 5); };
+    Picture p = event_picture(r.out[0], c, at("2027-01-22T12:00:00Z"), clk, &w);
+    CHECK(p.t3 == "Leave 16:49, line 2" && p.t4 == "last one home 22:10" && event_picture(r.out[0], c, at("2027-01-22T17:00:00Z"), clk, &w).t3.empty());
+  }
   // calendars
   {
     TimeZone oslo;

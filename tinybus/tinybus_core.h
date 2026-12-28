@@ -22,6 +22,7 @@ enum Mode { M_OTHER, M_BUS, M_TRAM, M_METRO, M_RAIL, M_BOAT };
 struct Position {
   int lat{0}, lon{0};
   bool known() const { return lat != 0 || lon != 0; }
+  bool operator==(const Position &o) const = default;
 };
 
 struct Trip {
@@ -46,6 +47,8 @@ struct TimeZone {
 struct Calendar {
   std::string url;     // .ics
   std::string filter;  // only events with this in the text. Empty = all
+  bool way{false};     // Entur only: show how to get there
+  int early{15};       // minutes to be there before it starts
   bool operator==(const Calendar &o) const = default;
 };
 
@@ -191,6 +194,8 @@ inline void write_config(const Config &o, JsonObject j) {
     JsonObject x = k.add<JsonObject>();
     x["url"] = c.url;
     x["filter"] = c.filter;
+    x["way"] = c.way;
+    x["early"] = c.early;
   }
 }
 inline std::string config_json(const Config &o) {
@@ -264,6 +269,8 @@ inline bool read_config(const std::string &text, Config &out) {
     Calendar c;
     c.url = calendar_url(x["url"] | "");
     c.filter = clean(x["filter"] | "", 40);
+    c.way = x["way"] | false;
+    c.early = clamp(x["early"] | 15, 0, 180);
     if (!c.url.empty()) o.calendars.push_back(c);
   }
   out = o;

@@ -22,6 +22,7 @@ esphome:
   includes:
     - tinybus/tinybus_core.h
     - tinybus/tinybus_calendar.h
+    - tinybus/tinybus_way.h
     - tinybus/tinybus_texts.h
     - tinybus/tinybus_screens.h
     - tinybus/tinybus_page.h

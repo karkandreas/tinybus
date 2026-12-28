@@ -1,7 +1,7 @@
 // The pictures on the round 240 x 240 screen.
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
-#include "tinybus_calendar.h"
+#include "tinybus_way.h"
 #include "tinybus_texts.h"
 #include <cmath>
 
@@ -102,8 +102,11 @@ template<class L> void draw(L &l, const Picture &b) {
       wrapped(l, F(WHITE), b.t1);
       return;
     case Picture::EVENT: {
-      int y = wrapped(l, F(WHITE), b.t1, 3, 106);
-      line(l, y + 8, F(YELLOW), b.t2, 108);
+      bool way = !b.t3.empty();
+      int y = wrapped(l, F(WHITE), b.t1, way ? 2 : 3, way ? 74 : 106);
+      line(l, y + 6, F(YELLOW), b.t2, 108);
+      line(l, y + 42, F(GREEN), b.t3, 112);
+      line(l, y + 68, F(GREY), b.t4, 112, TINY);
       return;
     }
     case Picture::LIST: {
@@ -317,7 +320,7 @@ inline std::string event_title(std::string s) {
   return s;
 }
 // The event, and "Wednesday 20:30"
-template<class Clock> Picture event_picture(const Event &e, const Config &o, time_t now, Clock clock) {
+template<class Clock> Picture event_picture(const Event &e, const Config &o, time_t now, Clock clock, const Way *way = nullptr) {
   const Strings &S = STRINGS[o.language];
   int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
   Picture b;
@@ -326,6 +329,10 @@ template<class Clock> Picture event_picture(const Event &e, const Config &o, tim
   b.t1 = event_title(e.title);
   b.t2 = days <= 0 ? S.today : days == 1 ? S.tomorrow : S.weekday[weekday_of(day)];
   if (!e.all_day) b.t2 += " " + clock(e.at);
+  if (way && way->leave > now) {
+    b.t3 = S.leave_at + clock(way->leave) + (way->line.empty() ? "" : std::string(", ") + S.line + way->line);
+    if (way->home) b.t4 = S.last_home + clock(way->home);
+  }
   return b;
 }
 }  // namespace tinybus
