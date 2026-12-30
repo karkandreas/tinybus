@@ -2,6 +2,7 @@
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
 #include "tinybus_news.h"
+#include "tinybus_colours.h"
 #include "tinybus_scores.h"
 #include "tinybus_texts.h"
 #include <cmath>
@@ -135,7 +136,7 @@ template<class L> void draw(L &l, const Picture &b) {
     case Picture::MATCH: {
       // t1 the teams, t2 big, t3 what the big number means, t4 when. leave = minutes on the ring, 0 = no ring
       if (b.goal) {
-        uint32_t ink = !b.lit ? b.c5 : b.c5 == RED ? WHITE : 0;
+        uint32_t ink = b.lit ? ink_on(b.c5) : ink_on(b.c5) ? WHITE : b.c5;  // a dark colour can't be read on black
         if (b.lit) l.box(0, 0, 240, 240, F(b.c5));
         else ring_of_dots(l, 116, 4, 3, F(b.c5));
         l.text(120, 51, LARGE, F(ink), b.t3);
@@ -615,9 +616,8 @@ template<class Clock> Picture today_picture(const std::vector<Followed> &all, co
   }
   return b;
 }
-// A goal takes the whole screen: in the colour of your club, white when the others score,
-// and yellow for another match in the league, or blue when yellow is the colour of your own club
-inline Picture goal_picture(const Event &e, const Config &o, const Score &score, int side, bool ours, bool mine, bool lit) {
+// A goal takes the whole screen, in the colour of the club that scored. For your own club, a colour you have chosen comes first
+inline Picture goal_picture(const Event &e, const Config &o, const Score &score, int side, bool ours, bool lit) {
   Picture b;
   b.type = Picture::MATCH;
   b.language = o.language;
@@ -628,7 +628,7 @@ inline Picture goal_picture(const Event &e, const Config &o, const Score &score,
   b.t3 = STRINGS[o.language].goal;
   std::string home, away;
   if (teams(e.title, home, away)) b.t1 = both_clubs(home, away), b.t4 = side > 0 ? home : away;  // t4 = who scored
-  b.c5 = !mine ? (CLUB_COLOURS[o.club] == YELLOW ? 0x4A9BFF : YELLOW) : ours ? CLUB_COLOURS[o.club] : WHITE;
+  b.c5 = ours && o.club ? CLUB_COLOURS[o.club] : club_colour(b.t4, ours ? CLUB_COLOURS[o.club] : WHITE);
   return b;
 }
 // The other matches in the league that are played now or have just finished, five at a time

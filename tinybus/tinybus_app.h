@@ -824,7 +824,7 @@ class TinyBus final : public AsyncWebHandler {
             if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
         // Blinks for the first six seconds, and then stays lit
         int32_t left = (int32_t) (goal_until_ - millis());
-        return goal_picture(g.event, config_, g.score, g.side, ours || g.test, g.followed, left < 9000 || now % 2 == 0);
+        return goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), left < 9000 || now % 2 == 0);
       }
       goals_.erase(goals_.begin());
       goal_until_ = 0;

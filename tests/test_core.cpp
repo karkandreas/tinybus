@@ -353,8 +353,8 @@ int main() {
       CHECK(goal_in(play, more) == 1);
       Config c1;
       c1.language = 1, c1.club = 1;
-Picture g = goal_picture(e, c1, more, 1, true, true, true);
-      CHECK(g.goal && g.lit && g.t2 == "2-1" && g.t3 == "MÅL!" && g.c5 == RED && goal_picture(e, c1, more, 1, false, true, true).c5 == WHITE);
+Picture g = goal_picture(e, c1, more, 1, true, true);
+      CHECK(g.goal && g.lit && g.t2 == "2-1" && g.t3 == "MÅL!" && g.c5 == RED && goal_picture(e, c1, more, 1, false, true).c5 == WHITE);
       // The other matches in the league
       auto day = [](const char *a, const char *b, const char *c) {
         std::string m;
@@ -378,10 +378,11 @@ Picture g = goal_picture(e, c1, more, 1, true, true, true);
       CHECK(league_news(kept, day(zero.c_str(), zero.c_str(), wait), {"PL"}, {own}, later).empty());
       auto hit = league_news(kept, day(one.c_str(), one.c_str(), wait), {"PL"}, {own}, later);
       CHECK(hit.size() == 1 && hit[0].side == -1 && hit[0].event.title == "Leeds - Everton" && hit[0].score.text() == "0-1" && !hit[0].followed);
-Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, false, false);
-      CHECK(lg.goal && !lg.lit && lg.t2 == "0-1" && lg.t4 == "Everton" && lg.c5 == YELLOW);
+Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, false);
+      CHECK(lg.goal && !lg.lit && lg.t2 == "0-1" && lg.t4 == "Everton" && lg.c5 == C_BLUE);
       c1.club = 0;
-      CHECK(goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, false, true).c5 == 0x4A9BFF);
+      CHECK(goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, true, true).c5 == C_BLUE);
+      CHECK(club_colour("Nottingham", 1) == C_RED && club_colour("Man City", 1) == C_SKY && club_colour("Man United", 1) == C_RED && club_colour("Newcastle", 1) == C_WHITE && club_colour("Wolves", 1) == C_YELLOW && club_colour("Atleti", 1) == C_RED && club_colour("Barça", 1) == 0xB01E4F && club_colour("Real Madrid", 1) == C_WHITE && club_colour("Sheffield Wed", 1) == C_BLUE && club_colour("Test FC", 1) == 1 && ink_on(C_YELLOW) == 0 && ink_on(C_RED) && ink_on(C_BLUE));
       c1.club = 1;
       auto pages = league_pages(kept, c1, later);
       CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);

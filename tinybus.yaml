@@ -25,6 +25,7 @@ esphome:
     - tinybus/tinybus_way.h
     - tinybus/tinybus_news.h
     - tinybus/tinybus_scores.h
+    - tinybus/tinybus_colours.h
     - tinybus/tinybus_texts.h
     - tinybus/tinybus_screens.h
     - tinybus/tinybus_page.h
