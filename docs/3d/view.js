@@ -70,6 +70,8 @@ export async function createBus(box,labels,home=[0,.5],kit){
   return{show(x){drawScreen(pic,x);tex.needsUpdate=true;dirty=true},
     // A finished picture on the round screen
     picture(i){pic.getContext('2d').drawImage(i,0,0,pic.width,pic.height);tex.needsUpdate=true;dirty=true},color(part,c){paint[part].color.set(c);dirty=true},
+    // Shows or hides some of the parts
+    visible(names,on){for(const k of names)mesh[k].visible=on;dirty=true},
     apart(on){want.apart=on?1:0;if(on){want.yaw=-.72;want.pitch=.3}idle=performance.now()+4000},
     // A sign from signs.js in place of the two rear windows on the street side: solids with a colour each, or nothing
     sign(list,at=0){hung[at].traverse(o=>o.geometry?.dispose());hung[at].clear();if(!kit)for(const k of['street3','street4'])mesh[k].visible=!list;

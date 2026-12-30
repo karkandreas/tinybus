@@ -22,7 +22,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: a [timer and stopwatch](#timer-and-stopwatch), and a choice of what the screen shows. There is also a [football mode](https://karkandreas.github.io/tinybus/football.html). [TinyChampions](https://makerworld.com/en/models/3971314), an open-top parade bus with eleven players on the roof, is now out as a model of its own. It uses the same parts and the same program.
 
-**Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
+**Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side. For TinyChampions there is [an editor of its own](https://karkandreas.github.io/tinybus/champions-signs.html): your team, the season and a badge, on both sides and the front.
 
 ## Does it cover my stop?
 
