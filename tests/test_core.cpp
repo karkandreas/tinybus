@@ -528,7 +528,23 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
     auto e = read("2027-03-28T10:00:00Z");
     Followed f;
     CHECK(e.size() == 2 && e[0].score == "2-1" && e[1].score.empty() && read("2027-03-29T10:00:00Z").size() == 1);
-    CHECK(calendar_result({&e}, parse_time("2027-03-28T10:00:00Z"), f) && f.score.text() == "2-1" && f.event.title == "Norge - England" && !calendar_result({&e}, parse_time("2027-03-27T18:00:00Z"), f) && matches({&e}, TimeZone(), parse_time("2027-03-28T10:00:00Z")).size() == 1);
+    CHECK(calendar_result({&e}, TimeZone(), parse_time("2027-03-28T09:00:00Z"), f) && f.score.text() == "2-1" && f.event.title == "Norge - England" && !calendar_result({&e}, TimeZone(), parse_time("2027-03-27T18:00:00Z"), f) && matches({&e}, TimeZone(), parse_time("2027-03-28T10:00:00Z")).size() == 1);
+    {
+      Followed w;
+      w.event.title = "Fulham - Arsenal", w.event.at = parse_time("2026-12-30T19:30:00Z");
+      w.score.state = Score::DONE, w.score.h = 1, w.score.a = 2;
+      auto t = [&](int minutes) { return w.event.at + minutes * 60; };
+      auto until = [&](const char *when) { return result_fresh(w.event, TimeZone(), parse_time(when)); };
+      CHECK(until("2026-12-30T23:30:00Z") && until("2026-12-31T10:59:00Z") && !until("2026-12-31T11:00:00Z") && !until("2026-12-30T19:00:00Z"));
+      CHECK(win_now(w, "Arsenal", t(121)) && win_now(w, "Arsenal", t(239)) && !win_now(w, "Arsenal", t(240)) && !win_now(w, "Fulham", t(121)) && !win_now(w, "", t(121)) && !win_now(w, "Chelsea", t(121)));
+      CHECK(result_picture(w.event, w.score, o, true).c4 == GREEN && result_picture(w.event, w.score, o).c4 == WHITE);
+      w.score.a = 1;
+      CHECK(!win_now(w, "Arsenal", t(121)) && !win_now(w, "Fulham", t(121)));
+      w.score.h = 3;
+      CHECK(win_now(w, "Fulham", t(121)));
+      w.score.state = Score::PLAY;
+      CHECK(!win_now(w, "Fulham", t(121)));
+    }
     auto m = matches({&e}, TimeZone(), parse_time("2027-03-01T10:00:00Z"));
     CHECK(calendar_club(m, 0, "https://x/fixtures/norge.no.ics") == "Norge" && calendar_club(m, 0, "https://x/fixtures/england.no.ics") == "England");
     Timer t;

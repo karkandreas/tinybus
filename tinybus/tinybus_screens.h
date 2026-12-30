@@ -534,7 +534,7 @@ template<class Clock> Picture timer_picture(const Timer &t, const Config &o, int
   return b;
 }
 // The last result, for the rest of the day
-inline Picture result_picture(const Event &e, const Score &score, const Config &o) {
+inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false) {
   const Strings &S = STRINGS[o.language];
   Picture b;
   b.type = Picture::MATCH;
@@ -543,7 +543,7 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
   b.t2 = score.text();
   b.t3 = S.full_time;
   b.t4 = short_date(local_day(o.tz, e.at), o);
-  b.c4 = WHITE;
+  b.c4 = win ? GREEN : WHITE;  // green has the ring around it
   return b;
 }
 // Your clubs in this table, the main club first

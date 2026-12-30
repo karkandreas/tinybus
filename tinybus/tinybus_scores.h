@@ -202,13 +202,23 @@ inline bool league_live(const std::vector<Score> &kept, time_t now) {
   return false;
 }
 
+// A result is news until twelve o'clock the day after
+inline bool result_fresh(const Event &e, const TimeZone &zone, time_t now) { return now >= e.at && to_local(zone, now) < (local_day(zone, e.at) + 1) * 86400 + 12 * 3600; }
+// A win for this club stays as the big picture for about two hours after the match, that is four hours after kick-off
+inline bool win_now(const Followed &x, const std::string &club, time_t now) {
+  std::string home, away;
+  if (club.empty() || !x.score.known() || x.score.state != Score::DONE || now < x.event.at || now >= x.event.at + 4 * 3600 || !teams(x.event.title, home, away)) return false;
+  int h = same_club(club, home), a = same_club(club, away);
+  return h > a ? x.score.h > x.score.a : a > h && x.score.a > x.score.h;
+}
+
 // The last result in the calendars, for those without a key. The main club comes first
-inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, time_t now, Followed &out) {
+inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, const TimeZone &zone, time_t now, Followed &out) {
   bool found = false;
   for (size_t i = 0; i < calendars.size() && !found; i++)
     for (auto &e : *calendars[i]) {
       int h, a;
-      if (e.score.empty() || e.at + EVENT_ON > now || e.at + RESULT_KEPT < now || sscanf(e.score.c_str(), "%d-%d", &h, &a) != 2) continue;
+      if (e.score.empty() || e.at + EVENT_ON > now || !result_fresh(e, zone, now) || sscanf(e.score.c_str(), "%d-%d", &h, &a) != 2) continue;
       out = {e, i, {}};
       out.score.state = Score::DONE, out.score.h = h, out.score.a = a;
       found = true;
