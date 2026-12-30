@@ -225,8 +225,8 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 | League table | No | Yes | Yes |
 | Score during the match | No | Some minutes late | Live |
 
-- New in 1.3.0. The tables and the countdown are tried on a real bus. The score during a match is not tried yet.
-- football-data.org doesn't say how late the free scores are. Others report about five to six minutes.
+- With the free account, goals came about five to seven minutes late in the first match we followed, Fulham against Arsenal on 30 December 2026. football-data.org itself only says that the scores are delayed.
+- From 1.6.0, the bus shows only the match while it is played, with a picture for each goal. It also follows the other matches in the leagues you have chosen. Both can be turned off under **What the screen shows**.
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
 

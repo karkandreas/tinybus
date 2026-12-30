@@ -23,6 +23,7 @@ struct Picture {
   int light{100};
   int language{0};
   bool test{false};  // preview of another time
+  bool goal{false};  // the ring round the match lights up in c5
   bool operator==(const Picture &o) const = default;
 };
 
@@ -132,7 +133,9 @@ template<class L> void draw(L &l, const Picture &b) {
       return;
     case Picture::MATCH: {
       // t1 the teams, t2 big, t3 what the big number means, t4 when. leave = minutes on the ring, 0 = no ring
-      if (b.leave > 0) {
+      if (b.goal) {
+        ring_of_dots(l, 111, 4, 8, F(b.c5));
+      } else if (b.leave > 0) {
         for (int a = 0; a < 360; a += 3) {
           double r = (a - 90) * 3.14159265 / 180;
           int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
@@ -431,6 +434,22 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   }
   return b;
 }
+// A goal: GOAL! instead of the minute, and a ring that blinks in the colour of your club, or white when the others score
+template<class Clock> Picture goal_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score &score, int side, bool ours, bool mine = true) {
+  Picture b = match_picture(e, o, now, clock, &score);
+  b.t2 = score.text();
+  b.t3 = STRINGS[o.language].goal;
+  std::string home, away;
+  if (teams(e.title, home, away)) b.t4 = side > 0 ? home : away;  // who scored
+  if (!mine) {  // another match in the league: calm, no blinking
+    b.c4 = YELLOW;
+    return b;
+  }
+  b.c4 = b.c5 = ours ? CLUB_COLOURS[o.club] : WHITE;
+  b.goal = now % 2 == 0;
+  if (!b.goal) b.c4 = WHITE, b.c5 = 0;
+  return b;
+}
 // "Club Brugge" -> Brugge, "Shakhtar Donetsk" -> Shakhtar, "Bodø/Glimt" -> Glimt
 inline std::string short_club(const std::string &s) {
   static const char *const FRONT[] = {"Club", "Crystal", "Aston", "Real", "Eintracht", "Borussia", "FC", "SC", "SV", "RB", "RC", "VfL", "VfB", "TSG", "DSC", "1.", "Union", "Fortuna", "Dynamo", "Hapoel", "Slovan"};
@@ -602,5 +621,32 @@ template<class Clock> Picture today_picture(const std::vector<Followed> &all, co
     b.rows.push_back(r);
   }
   return b;
+}
+// The other matches in the league that are played now or have just finished, five at a time
+inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Config &o, time_t now) {
+  std::vector<const Score *> on;
+  bool live = false;
+  for (auto &s : all)
+    if (s.known() && s.at <= now && now - s.at < 3 * 3600 + 1800) on.push_back(&s), live = live || s.state != Score::DONE;
+  std::vector<Picture> out;
+  if (!live) return out;
+  std::stable_sort(on.begin(), on.end(), [](const Score *a, const Score *b) { return a->league != b->league ? a->league < b->league : a->at < b->at; });
+  for (auto *s : on) {
+    std::string title = league_name(s->league);
+    if (out.empty() || out.back().rows.size() == 5 || out.back().t1 != title) {
+      out.push_back({});
+      out.back().type = Picture::LIST;
+      out.back().language = o.language;
+      out.back().t1 = title;
+    }
+    Picture::Row r;
+    r.time = s->text();
+    r.route = both_clubs(s->home_name, s->away_name);
+    r.c_time = s->state == Score::DONE ? WHITE : RED;
+    r.c_route = 0xC8C8C8;
+    r.c_in = GREY;
+    out.back().rows.push_back(r);
+  }
+  return out;
 }
 }  // namespace tinybus

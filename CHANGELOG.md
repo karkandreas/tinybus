@@ -4,12 +4,14 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.0-beta.1 – 30 December 2026 (beta, little tested)
+## 1.6.0 – 30 December 2026
 
 **Football**
 - **Only the match while it is played.** Tables, news and the rest come back at half-time and after the match. You can turn this off under **What the screen shows**.
-- **Goals on the screen.** The score, who scored, and a ring that blinks in the colour of your team, or white when the others score. With the free key, goals come some minutes after they happen.
+- **Goals on the screen.** The score, who scored, and a ring that blinks in the colour of your team, or white when the others score. With the free key, goals come about five to seven minutes after they happen, measured in one match.
 - **Other matches in the league:** the scores while they are played, and a goal as soon as the bus knows. This is for the leagues you have chosen under Tables, and needs the key. While your own team plays, only the goals are shown. Can be turned off.
+
+This version is brand new. If something is wrong, you can go back to 1.5.0 with the file in [`firmware/older/`](firmware/older).
 
 [Tell me how it works](https://github.com/karkandreas/tinybus/issues), please.
 
@@ -56,7 +58,7 @@ The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.b
 - Your own picture on the screen now and then.
 - Home Assistant: next event, minutes to it, and a sensor that turns on at kick-off.
 
-*The score has not been tried during a real match yet.*
+*The score was first seen during a real match on 30 December 2026.*
 
 ## 1.2.0 – 28 December 2026
 

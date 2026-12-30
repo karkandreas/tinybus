@@ -9,6 +9,7 @@ struct Score {
   enum State { BEFORE, PLAY, BREAK, DONE, OFF } state{BEFORE};
   time_t at{0};
   std::string home, away;  // every name the service has for the club
+  std::string league, home_name, away_name;  // the code of the league, and the short names for the screen
   int h{-1}, a{-1}, minute{0};
   bool known() const { return h >= 0 && a >= 0; }
   std::string text() const { return known() ? std::to_string(h) + "-" + std::to_string(a) : ""; }
@@ -129,6 +130,66 @@ struct Followed {
   bool open(time_t now) const { return score.state != Score::DONE && score.state != Score::OFF && now < event.at + 4 * 3600; }
 };
 
+// Where the match is now. The service tells when it is half-time. Until it has said anything, and without a key, the clock decides
+enum class Phase { NONE, PLAY, BREAK };
+inline Phase phase_of(const Event &e, const Score *s, time_t now) {
+  if (s && s->state == Score::PLAY) return Phase::PLAY;
+  if (s && s->state == Score::BREAK) return Phase::BREAK;
+  if ((s && s->state != Score::BEFORE) || !on_now(e, now)) return Phase::NONE;
+  time_t passed = now - e.at;
+  return passed >= 47 * 60 && passed < 62 * 60 ? Phase::BREAK : passed < 112 * 60 ? Phase::PLAY : Phase::NONE;
+}
+// Who has scored since last time: 1 = home, -1 = away, 0 = nobody. A goal that is taken back is not a goal
+inline int goal_in(const Score &before, const Score &now) {
+  if (!before.known() || !now.known() || now.h < before.h || now.a < before.a) return 0;
+  return now.h > before.h ? 1 : now.a > before.a ? -1 : 0;
+}
+
+// A goal waiting to be shown
+struct Goal {
+  Event event;
+  Score score;
+  int side{0};
+  bool followed{false};  // in the match of a club you follow
+  size_t calendar{0};
+  uint32_t ms{0};
+};
+// The other matches in the leagues you have chosen. kept = the ones we know, and gets the new answer. Returns the goals since last time
+inline std::vector<Goal> league_news(std::vector<Score> &kept, const std::vector<Score> &all, const std::vector<std::string> &leagues, const std::vector<Event> &mine, time_t now) {
+  std::vector<Goal> goals;
+  std::vector<const Score *> skip;
+  for (auto &e : mine) skip.push_back(score_of(e, all));
+  auto same = [](const Score &a, const Score &b) { return a.at == b.at && a.home == b.home && a.away == b.away; };
+  for (auto &s : all) {
+    if (std::find(leagues.begin(), leagues.end(), s.league) == leagues.end() || s.home_name.empty() || s.away_name.empty() || std::find(skip.begin(), skip.end(), &s) != skip.end()) continue;
+    auto old = std::find_if(kept.begin(), kept.end(), [&](const Score &x) { return same(x, s); });
+    if (old == kept.end()) {
+      if (kept.size() < 40) kept.push_back(s);
+      continue;
+    }
+    if (int side = goal_in(*old, s)) {
+      Goal g;
+      g.event.title = s.home_name + " - " + s.away_name;
+      g.event.at = s.at;
+      g.score = s;
+      g.side = side;
+      goals.push_back(g);
+    }
+    if (s.known() || !old->known()) *old = s;
+  }
+  std::erase_if(kept, [&](const Score &s) {
+    if (now - s.at > 6 * 3600 || std::find(leagues.begin(), leagues.end(), s.league) == leagues.end()) return true;
+    return std::any_of(skip.begin(), skip.end(), [&](const Score *x) { return x && same(*x, s); });
+  });
+  return goals;
+}
+// Is one of them played now, or about to start? Then the service is asked every minute
+inline bool league_live(const std::vector<Score> &kept, time_t now) {
+  for (auto &s : kept)
+    if (s.state != Score::DONE && s.state != Score::OFF && s.at <= now && now < s.at + 3 * 3600) return true;
+  return false;
+}
+
 // The last result in the calendars, for those without a key. The main club comes first
 inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, time_t now, Followed &out) {
   bool found = false;
@@ -148,7 +209,7 @@ template<class In> bool scores_read(In &&in, std::vector<Score> &out) {
   JsonDocument filter, d;
   JsonObject f = filter["matches"][0].to<JsonObject>();
   f["utcDate"] = f["status"] = f["minute"] = true;
-  f["score"]["fullTime"] = true;
+  f["score"]["fullTime"] = f["competition"]["code"] = true;
   for (const char *k : {"homeTeam", "awayTeam"}) f[k]["name"] = f[k]["shortName"] = true;
   if (deserializeJson(d, in, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(12)) || !d["matches"].is<JsonArray>()) return false;
   out.clear();
@@ -160,6 +221,9 @@ template<class In> bool scores_read(In &&in, std::vector<Score> &out) {
     s.minute = m["minute"].is<int>() ? m["minute"].as<int>() : atoi(m["minute"] | "0");
     s.home = clean(m["homeTeam"]["name"] | "", 60) + " " + clean(m["homeTeam"]["shortName"] | "", 40);
     s.away = clean(m["awayTeam"]["name"] | "", 60) + " " + clean(m["awayTeam"]["shortName"] | "", 40);
+    s.league = clean(m["competition"]["code"] | "", 8);
+    s.home_name = clean(m["homeTeam"]["shortName"] | (m["homeTeam"]["name"] | ""), 30);
+    s.away_name = clean(m["awayTeam"]["shortName"] | (m["awayTeam"]["name"] | ""), 30);
     if (s.state == Score::PLAY || s.state == Score::BREAK || s.state == Score::DONE) {
       s.h = m["score"]["fullTime"]["home"] | -1;
       s.a = m["score"]["fullTime"]["away"] | -1;
