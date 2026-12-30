@@ -1126,7 +1126,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       words = config_.news_words;
       if (config_.mode == FOOTBALL && words.empty() && !want.empty()) {
-        time_t now = time(nullptr);
+        time_t now = ::time(nullptr);
         auto games = all_matches(now);
         for (size_t i = 0; i < calendars_.size(); i++) {
           std::string c = calendar_club(games, i, calendars_[i].from.url);
