@@ -90,7 +90,7 @@ It uses the ESPHome integration that comes with Home Assistant. You don't need H
 
 This needs version 1.1 or newer. To update, download [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin) and upload it on the settings page of the bus, under "Wifi and updates". Your stops are kept.
 
-It runs on my own bus. Mine was known to Home Assistant from before, so adding a brand new one is the part I have not tried. Does something not work? [Tell me here](https://github.com/karkandreas/tinybus/issues).
+It runs on my own buses, and adding a brand new one works too. Does something not work? [Tell me here](https://github.com/karkandreas/tinybus/issues).
 
 | In Home Assistant | |
 |---|---|
