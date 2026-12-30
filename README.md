@@ -99,6 +99,7 @@ It runs on my own bus. Mine was known to Home Assistant from before, so adding a
 | Brightness by day and at night, Walk to stop 1 and 2 | The same settings as on the bus's own page |
 | Extra info text | Up to three short lines with <code>&#124;</code> between them, shown for a few seconds every other minute when there is no hurry. Empty means nothing |
 | Extra info | Turns those short glimpses on or off |
+| Timer, Timer ends, Timer finished, Start timer, Stop timer, Start stopwatch | [Timer and stopwatch](#timer-and-stopwatch) |
 
 ### Show your own messages
 
@@ -219,7 +220,8 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 |---|---|---|---|
 | Countdown, coming matches, LIVE | Yes | Yes | Yes |
 | Your own picture, Home Assistant signal at kick-off | Yes | Yes | Yes |
-| League table and final result | No | Yes | Yes |
+| Final result | Usually by the next morning | Yes | Yes |
+| League table | No | Yes | Yes |
 | Score during the match | No | Some minutes late | Live |
 
 - New in 1.3.0. The tables and the countdown are tried on a real bus. The score during a match is not tried yet.
@@ -227,7 +229,7 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
 
-**Where the matches come from:** [OpenLigaDB](https://www.openligadb.de), a free community database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). GitHub asks it twice a day (`tools/fixtures.py`) and puts one small calendar per club on the branch `fixtures`, so the buses never ask OpenLigaDB themselves. Teams that are not there can be added with a calendar link.
+**Where the matches come from:** [OpenLigaDB](https://www.openligadb.de), a free community database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). GitHub asks it three times a day (`tools/fixtures.py`) and puts small calendars, one per team and four languages for national teams, on the branch `fixtures`, so the buses never ask OpenLigaDB themselves. Teams that are not there can be added with a calendar link.
 
 Football data provided by the Football-Data.org API.
 
