@@ -4,6 +4,12 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
+## 1.6.1-beta.1 – 30 December 2026 (beta, little tested)
+
+**Football**
+- Goals in the other matches are easier to notice: the ring blinks in yellow, or in blue if yellow is the colour of your team. They stay for 15 seconds, and the score is larger.
+- The settings page lists the last ten goals the bus has heard about, under the key for scores.
+
 ## 1.6.0 – 30 December 2026
 
 **Football**
