@@ -271,7 +271,7 @@ function turnsCard(){
 function betaCard(){
  if(!/beta|test/.test(S.version||'')||!/^https:\/\/github\.com\//.test(S.contact))return null;
  const p=TEXTS.betaNote[LANG].split('{}'),a=(u,x)=>el('a',{href:S.contact+u,target:'_blank',rel:'noopener'},x);
- return el('details',{className:'card'},el('summary',{},t('beta')+' ('+S.version+')'),el('p',{className:'soft'},p[0],S.version,p[1],a('/issues',p[2]),p[3],a('/tree/main/firmware',p[4]),p[5]))}
+ return fold('beta',t('beta'),()=>S.version,el('div',{className:'card'},el('p',{className:'soft'},p[0],S.version,p[1],a('/issues',p[2]),p[3],a('/tree/main/firmware',p[4]),p[5])))}
 let newsNotes=[],newsSaved=[];
 function newsStatus(){for(const[k,e,l]of newsNotes){const u=calUrl(k.url),n=(S.news||[]).find(x=>x.url==u),have=n?.titles?.length&&newsSaved.includes(u);l.replaceChildren(...have?n.titles.map(x=>el('li',{style:'padding:7px 12px;border-bottom:1px solid var(--edge);font-size:15px'},x)):[]);
  e.textContent=!u?'':!calOk(u)?t('newsBad'):!newsSaved.includes(u)?t('teamSave'):C.show?.[8]===0?t('newsOff'):C.hide&&C.mode?t('newsHide'):!n?t('newsWait'):have?t('newsNow',n.source||new URL(u).hostname):n.ok&&n.seen?t('newsThin'):t('newsFail')}}
@@ -298,14 +298,14 @@ function setupPart(){
 // The timer works at once, without Save. Also alone on /timer, for the home screen of a phone
 let timerAt=0,timerDraw=null;
 function timerCard(alone){
- const card=el('section',{className:'card'}),now=el('div',{hidden:true}),big=el('output',{style:'display:block;text-align:center;font-weight:700;font-size:56px;font-variant-numeric:tabular-nums;line-height:1.2'}),who=el('div',{className:'soft',style:'text-align:center'}),pause=el('button',{type:'button',onclick:()=>send({do:'pause'})}),plus=el('button',{type:'button',onclick:()=>send({do:'add',seconds:60})},t('plus')),name=el('input',{maxLength:24,placeholder:t('timerEx')}),own=el('input',{type:'number',inputMode:'numeric',min:1,max:1439}),note=el('p',{className:'soft',role:'status'});
+ const now=el('div',{hidden:true,className:alone?'':'card'}),big=el('output',{style:'display:block;text-align:center;font-weight:700;font-size:56px;font-variant-numeric:tabular-nums;line-height:1.2'}),who=el('div',{className:'soft',style:'text-align:center'}),pause=el('button',{type:'button',onclick:()=>send({do:'pause'})}),plus=el('button',{type:'button',onclick:()=>send({do:'add',seconds:60})},t('plus')),name=el('input',{maxLength:24,placeholder:t('timerEx')}),own=el('input',{type:'number',inputMode:'numeric',min:1,max:1439}),note=el('p',{className:'soft',role:'status'});
  const send=async x=>{try{await api('timer',x);note.textContent='';await status()}catch(e){note.textContent=t('lost')}},go=m=>m>0&&send({do:'start',seconds:Math.round(m*60),name:name.value.trim()});
  timerDraw=()=>{const T=S?.timer;if(!T)return;const on=T.state!='off',run=T.state=='running'?-1:T.state=='paused'?0:1,s=Math.max(0,T.seconds+run*Math.floor((Date.now()-timerAt)/1000));now.hidden=!on;if(!on)return;
   big.textContent=(s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0'):Math.floor(s/60))+':'+String(s%60).padStart(2,'0');who.textContent=T.state=='finished'?(T.name?T.name+': ':'')+t('timeUp'):T.name;pause.textContent=t(T.state=='paused'?'goOn':'pause');pause.hidden=T.state=='finished';plus.hidden=T.up};
  now.append(who,big,el('div',{className:'row',style:'margin:10px 0 18px'},pause,plus,el('button',{type:'button',className:'main',onclick:()=>send({do:'stop'})},t('stop'))));
  const more=[el('p',{className:'soft'},t('timerNote')),field(t('timerName'),name),el('label',{},t('timerOwn')),el('div',{className:'chips'},...[1,3,5,8,10,12,15,20,30,45,60].map(m=>el('button',{type:'button',style:'min-width:58px;text-align:center',onclick:()=>go(m)},String(m)))),el('div',{className:'row',style:'margin-top:10px'},own,el('button',{type:'button',className:'fit',onclick:()=>go(+own.value)},t('start'))),el('button',{type:'button',style:'width:100%;margin-top:10px',onclick:()=>send({do:'stopwatch',name:name.value.trim()})},t('watch')),note];
  own.setAttribute('aria-label',t('timerOwn'));
- card.append(...(alone?[el('h2',{},t('timer')),now,...more,el('a',{href:'/'},t('allSet'))]:[now,el('details',{},el('summary',{},t('timer')),...more,el('p',{className:'soft'},t('timerHome',location.host+'/timer')))]));timerDraw();return card}
+ const card=alone?el('section',{className:'card'},el('h2',{},t('timer')),now,...more,el('a',{href:'/'},t('allSet'))):el('div',{},now,fold('timer',t('timer'),()=>'',el('div',{className:'card'},...more,el('p',{className:'soft'},t('timerHome',location.host+'/timer')))));timerDraw();return card}
 setInterval(()=>timerDraw&&timerDraw(),500);
 
 // A part that is folded away. The line under the name tells what is in there, so that one needn't open it to see
