@@ -2,7 +2,18 @@
 
 What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Wifi and updates**. You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
 
-The file to install is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin).
+The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). There is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
+
+## 1.5.0-beta.1 – 30 December 2026 (beta, little tested)
+
+**For every bus**
+- One setup for several buses: save everything on the settings page to a file, with your own picture, and open it on another bus. Wifi and the key for scores are never in the file. Stops and calendar links are.
+- Room for six calendars and teams, and a clear message when the bus is full.
+
+**Football**
+- News headlines on the screen, from up to three news feeds (RSS) that you add yourself. The settings page shows which ones you have and what they show now. News can be turned off, and long headlines stay longer.
+
+[Tell me how it works](https://github.com/karkandreas/tinybus/issues), please.
 
 ## 1.4.0 – 30 December 2026
 
