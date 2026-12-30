@@ -15,6 +15,7 @@ struct Strings {
   const char *half_time, *full_time, *table;
   const char *no_matches, *in_calendar, *add_calendar, *getting_matches, *from_calendar;
   const char *timer, *stopwatch, *paused, *done, *done_at;
+  const char *updating, *keep_power;
 };
 inline constexpr Strings STRINGS[] = {
     {{"Next departure", "Next bus", "Next tram", "Next metro", "Next train", "Next boat"},
@@ -27,7 +28,8 @@ inline constexpr Strings STRINGS[] = {
      "day to go", "days to go", "to kick-off", "min to kick-off", "The match is on", "started ", "Coming matches", "H", "A",
      "Half-time", "Full time", "Table",
      "No matches", "in the calendar", "Add a calendar", "Getting matches", "from the calendar",
-     "Timer", "Stopwatch", "paused", "Time's up!", "done at "},
+     "Timer", "Stopwatch", "paused", "Time's up!", "done at ",
+     "Updating", "keep the power on"},
     {{"Neste avgang", "Neste buss", "Neste trikk", "Neste T-bane", "Neste tog", "Neste båt"},
      "min til du må gå", "GÅ NÅ", "så ", "siste i kveld", "siste ", "innstilt", "fremme ", "kl. ",
      "Ingen avganger", "det neste døgnet", "SIMULERT", "TEST",
@@ -38,7 +40,8 @@ inline constexpr Strings STRINGS[] = {
      "dag igjen", "dager igjen", "til kampstart", "min til kampstart", "Kampen er i gang", "startet ", "Kommende kamper", "H", "B",
      "Pause", "Slutt", "Tabell",
      "Ingen kamper", "i kalenderen", "Legg til kalender", "Henter kamper", "fra kalenderen",
-     "Nedtelling", "Stoppeklokke", "pause", "Tiden er ute!", "ferdig "},
+     "Nedtelling", "Stoppeklokke", "pause", "Tiden er ute!", "ferdig ",
+     "Oppdaterer", "la strømmen stå på"},
     {{"Nächste Abfahrt", "Nächster Bus", "Nächste Tram", "Nächste U-Bahn", "Nächster Zug", "Nächstes Schiff"},
      "Min. bis du losmusst", "LOS!", "dann ", "letzte heute", "letzte ", "fällt aus", "Ankunft ", "um ",
      "Keine Abfahrten", "in den nächsten 24 Std.", "SIMULIERT", "TEST",
@@ -49,7 +52,8 @@ inline constexpr Strings STRINGS[] = {
      "Tag noch", "Tage noch", "bis zum Anpfiff", "Min. bis zum Anpfiff", "Das Spiel läuft", "seit ", "Nächste Spiele", "H", "A",
      "Halbzeit", "Abpfiff", "Tabelle",
      "Keine Spiele", "im Kalender", "Kalender hinzufügen", "Hole die Spiele", "vom Kalender",
-     "Timer", "Stoppuhr", "Pause", "Zeit ist um!", "fertig um "},
+     "Timer", "Stoppuhr", "Pause", "Zeit ist um!", "fertig um ",
+     "Update läuft", "nicht ausstecken"},
     {{"Próxima salida", "Próximo bus", "Próximo tranvía", "Próximo metro", "Próximo tren", "Próximo barco"},
      "min para irte", "¡SAL YA!", "luego ", "último de hoy", "último ", "cancelado", "llegada ", "salida ",
      "Sin salidas", "en las próximas 24 h", "SIMULADO", "PRUEBA",
@@ -60,6 +64,7 @@ inline constexpr Strings STRINGS[] = {
      "día", "días", "para el inicio", "min para el inicio", "El partido está en juego", "desde las ", "Próximos partidos", "C", "F",
      "Descanso", "Final", "Clasificación",
      "Sin partidos", "en el calendario", "Añade un calendario", "Buscando partidos", "del calendario",
-     "Temporizador", "Cronómetro", "en pausa", "¡Tiempo!", "listo a las "},
+     "Temporizador", "Cronómetro", "en pausa", "¡Tiempo!", "listo a las ",
+     "Actualizando", "no lo desconectes"},
 };
 }  // namespace tinybus

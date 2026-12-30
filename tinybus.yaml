@@ -7,7 +7,7 @@
 # Build:   pip install esphome && esphome run tinybus.yaml
 
 substitutions:
-  version: "1.5.0-beta.3"
+  version: "1.5.0-beta.4"
   # Where the timetable services can reach the maker of this firmware. Transitous requires it.
   # If you publish your own build, put your own project page here.
   contact: "https://github.com/karkandreas/tinybus"
@@ -28,6 +28,7 @@ esphome:
     - tinybus/tinybus_texts.h
     - tinybus/tinybus_screens.h
     - tinybus/tinybus_page.h
+    - tinybus/tinybus_update.h
     - tinybus/tinybus_app.h
   on_boot:
     priority: 300  # before wifi (250)

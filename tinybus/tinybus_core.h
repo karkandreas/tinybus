@@ -73,6 +73,8 @@ struct Config {
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
   int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7], SHOW_SECONDS[8]};
   std::vector<std::string> news;             // the addresses of news feeds (RSS or Atom). Empty = no news
+  bool auto_update{false};                   // look for a new version once a day and install it
+  bool beta{false};                          // which versions: the betas too, or only the tested ones
   std::string news_words;                    // only headlines with one of these. Empty = those that name your clubs
   std::vector<Trip> trips;
   std::vector<Calendar> calendars;
@@ -217,6 +219,8 @@ inline void write_config(const Config &o, JsonObject j) {
   JsonArray n = j["news"].to<JsonArray>();
   for (auto &s : o.news) n.add(s);
   j["newsWords"] = o.news_words;
+  j["autoUpdate"] = o.auto_update;
+  j["beta"] = o.beta;
   for (int i = 0; i < SHOWS; i++) j["show"][i] = o.show[i];
   JsonArray a = j["trips"].to<JsonArray>();
   for (auto &r : o.trips) {
@@ -291,6 +295,8 @@ inline bool read_config(const std::string &text, Config &out) {
   o.list_to = clamp(d["listTo"] | 240, 0, 1439);
   o.mark = clean(d["mark"] | "", 30);
   o.mark_name = clean(d["markName"] | "", 20);
+  o.auto_update = d["autoUpdate"] | false;
+  o.beta = d["beta"] | false;
   o.news_words = clean(d["newsWords"] | "", 120);
   for (JsonVariant v : d["news"].as<JsonArray>()) {
     std::string s = calendar_url(v | "");

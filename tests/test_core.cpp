@@ -1,5 +1,6 @@
 // g++ -std=c++20 -I <ArduinoJson/src> -o /tmp/t tests/test_core.cpp && /tmp/t
 #include "../tinybus/tinybus_screens.h"
+#include "../tinybus/tinybus_update.h"
 #include <iostream>
 using namespace tinybus;
 static int good = 0, bad = 0;
@@ -37,6 +38,17 @@ int main() {
     std::string raw("\0\xff\x10pic", 6), back;
     for (size_t i = 0; i <= raw.size(); i++) CHECK(base64_read(base64_write(raw.substr(0, i)).c_str(), back) && back == raw.substr(0, i));
     CHECK(base64_write("ab") == "YWI=" && base64_write("abc") == "YWJj");
+    // Updates: only a newer version, and nothing odd from the list
+    const char *order[] = {"1.4.0", "1.5.0-beta.1", "1.5.0-beta.2", "1.5.0-beta.10", "1.5.0", "1.5.1-beta.1", "1.5.1", "1.10.0", "2.0.0"};
+    for (int i = 0; i < 9; i++)
+      for (int k = 0; k < 9; k++) CHECK(compare_versions(order[i], order[k]) == (i < k ? -1 : i > k ? 1 : 0));
+    CHECK(release_base("https://github.com/karkandreas/tinybus") == "https://raw.githubusercontent.com/karkandreas/tinybus/main/" && release_base("https://github.com/a/b/") == "https://raw.githubusercontent.com/a/b/main/" && release_base("https://example.com/a/b").empty() && release_base("https://github.com/a").empty());
+    auto list = [](const char *version, const char *file, const char *md5, const char *size) { return std::string(R"({"tested":{"version":")") + version + R"(","file":")" + file + R"(","md5":")" + md5 + R"(","size":)" + size + "}}"; };
+    const char *sum = "0123456789abcdef0123456789abcdef";
+    Release r;
+    CHECK(read_release(list("1.4.0", "firmware/older/tinybus-1.4.0.ota.bin", sum, "1392800"), false, r) && r.version == "1.4.0" && r.size == 1392800 && !read_release(list("1.4.0", "firmware/a.bin", sum, "1392800"), true, r));
+    for (auto &odd : {list("", "a.bin", sum, "1392800"), list("x", "a.bin", sum, "1392800"), list("1.4.0", "../a.bin", sum, "1392800"), list("1.4.0", "/a.bin", sum, "1392800"), list("1.4.0", "a b.bin", sum, "1392800"), list("1.4.0", "a.bin", "123", "1392800"), list("1.4.0", "a.bin", sum, "5"), list("1.4.0", "a.bin", sum, "99999999"), std::string("404: Not Found"), std::string("[]")}) CHECK(!read_release(odd, false, r));
+    { Config a, b; CHECK(!a.auto_update && read_config(R"({"autoUpdate":true,"beta":true,"trips":[]})", a) && a.auto_update && a.beta && read_config(config_json(a), b) && b.auto_update && b.beta); }
     // News: read in pieces of every size
     std::string rss = "\xEF\xBB\xBF<?xml version=\"1.0\"?><!-- <title>no</title> --><rss><channel><title>Arsenal | The Guardian</title><image><title>Logo</title></image><item><title><![CDATA[Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99]]></title><media:title>other</media:title><description>&lt;title&gt;x</description></item>"
                       "<item><title>Transfer &amp;amp; injury &#8211; &lt;i&gt;new&lt;/i&gt; \n  5 &lt; 6</title></item><item><title/></item><item><title>Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99</title></item><item><title>Transfer news</title></item><item><title>Gabriel scores twice at Goodison \xF0\x9F\x94\xB4!</title></item></channel></rss>";
