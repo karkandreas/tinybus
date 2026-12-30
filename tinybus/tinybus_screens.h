@@ -90,19 +90,48 @@ template<class L> int wrapped(L &l, uint32_t color, const std::string &s, size_t
   return y;
 }
 
-// "Saka 12, 45 (p), Rice 80" -> "Saka, Rice"
-inline std::string only_names(const std::string &all) {
-  std::string out;
+// "Saka 12, 45 (p), Rice 80" -> {"Saka 12, 45 (p)", "Rice 80"}, or only the names
+inline std::vector<std::string> each_scorer(const std::string &all, bool minutes) {
+  std::vector<std::string> out;
   for (size_t i = 0; i < all.size();) {
     size_t e = std::min(all.find(", ", i), all.size());
     std::string one = all.substr(i, e - i);
     i = e + 2;
-    size_t cut = one.find_first_of("0123456789(");
+    if (one.empty()) continue;
+    if (!out.empty() && (one[0] == '(' || (one[0] >= '0' && one[0] <= '9'))) {
+      if (minutes) out.back() += ", " + one;
+      continue;
+    }
+    size_t cut = minutes ? std::string::npos : one.find_first_of("0123456789(");
     if (cut != std::string::npos) one.resize(cut);
     while (!one.empty() && one.back() == ' ') one.pop_back();
-    if (!one.empty()) out += (out.empty() ? "" : ", ") + one;
+    out.push_back(one);
   }
   return out;
+}
+// Everybody who scored, over up to four rows, always inside the circle. First with minutes, and without them when there are many.
+// The home team is white and starts on a row of its own, and so does the away team
+template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, C F) {
+  static const int TOP = 157, STEP = 17, ROWS = 4;
+  for (bool minutes : {true, false}) {
+    std::vector<std::pair<std::string, bool>> rows;
+    bool fits = true;
+    for (bool second : {false, true}) {
+      bool first = true;
+      for (auto &one : each_scorer(second ? away : home, minutes)) {
+        std::string longer = first ? one : rows.back().first + ", " + one;
+        if (first || l.width(TINY, longer) > room(TOP + STEP * ((int) rows.size() - 1), 10, 104)) rows.push_back({one, second});
+        else rows.back().first = longer;
+        first = false;
+        fits = fits && l.width(TINY, rows.back().first) <= room(TOP + STEP * ((int) rows.size() - 1), 10, 104);
+      }
+    }
+    if (minutes && (!fits || rows.size() > ROWS)) continue;
+    if (rows.size() > ROWS) rows.resize(ROWS), rows.back().first += ", …";
+    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F(rows[i].second ? 0xB4B4B4 : WHITE), rows[i].first, 104, TINY);
+    if (rows.size() < ROWS) line(l, 209, F(GREY), end, 104, TINY);
+    return;
+  }
 }
 
 template<class L> void draw(L &l, const Picture &b) {
@@ -181,11 +210,10 @@ template<class L> void draw(L &l, const Picture &b) {
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
       if (!b.t5.empty()) {  // who scored: the home team first
-        auto names = [&](int y, const std::string &all) {  // many goals: without the minutes
-          line(l, y, F(WHITE), l.width(TINY, all) <= room(y, 10, 104) ? all : only_names(all), 104);
-        };
-        names(b.t4.empty() ? 166 : 159, b.t3);
-        names(181, b.t4);
+        auto wide = [&](int y, const std::string &all) { return l.width(TINY, all) > room(y, 10, 104); };
+        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, F);
+        line(l, b.t4.empty() ? 166 : 159, F(WHITE), b.t3, 104);
+        line(l, 181, F(WHITE), b.t4, 104);
         line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
         return;
       }

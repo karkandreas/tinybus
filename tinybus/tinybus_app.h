@@ -1162,7 +1162,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       fresh.push_back(std::move(s));
     }
-    time_t now = time(nullptr);
+    time_t now = ::time(nullptr);
     if (std::any_of(fresh.begin(), fresh.end(), [&](const CalendarState &s) { return scorers_missing(s.events, zone, now); })) all = false;
     calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600 + esp_random() % 300) * 1000;
     std::lock_guard<std::mutex> lock(m_);

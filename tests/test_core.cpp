@@ -549,7 +549,8 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
         CHECK(p.t3 == "Bassey 12" && p.t4 == "Hincapie 20, Tzolis 41" && p.t5.find("30") != std::string::npos);
         p = result_picture(w.event, w.score, o, false, ";Saka 3");
         CHECK(p.t3 == "Saka 3" && p.t4.empty() && !p.t5.empty() && result_picture(w.event, w.score, o, false, ";").t5.empty() && result_picture(w.event, w.score, o).t5.empty());
-        CHECK(only_names("Saka 12, 45 (p), Bruno Fernandes 80") == "Saka, Bruno Fernandes" && only_names("Rice") == "Rice" && only_names("").empty());
+        auto each = [&](const char *t, bool m) { std::string x; for (auto &o : each_scorer(t, m)) x += "|" + o; return x; };
+        CHECK(each("Saka 12, 45 (p), Bruno Fernandes 80", true) == "|Saka 12, 45 (p)|Bruno Fernandes 80" && each("Saka 12, 45 (p), Bruno Fernandes 80", false) == "|Saka|Bruno Fernandes" && each("Rice", false) == "|Rice" && each("", true).empty());
         CHECK(!scorers_missing(r.out, TimeZone(), next_day));
         r.out[0].goals.clear();
         CHECK(scorers_missing(r.out, TimeZone(), next_day) && !scorers_missing(r.out, TimeZone(), next_day + 6 * 3600) && scorers(w.event, {&r.out}).empty());
