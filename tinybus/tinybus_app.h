@@ -474,6 +474,16 @@ class TinyBus final : public AsyncWebHandler {
         d["timer"]["up"] = timer_.state == Timer::UP;
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
+        if (!config_.hide)
+          for (auto it = goal_log_.rbegin(); it != goal_log_.rend(); ++it) {
+            JsonObject x = d["goals"].add<JsonObject>();
+            std::string home, away;
+            x["at"] = clock_text(it->seen, config_.clock12);
+            x["match"] = it->event.title;
+            x["score"] = it->score.text();
+            x["who"] = teams(it->event.title, home, away) ? it->side > 0 ? home : away : "";
+            x["shown"] = it->shown;
+          }
         JsonArray n = d["news"].to<JsonArray>();
         for (auto &f : feeds_) {
           JsonObject x = n.add<JsonObject>();
@@ -596,6 +606,12 @@ class TinyBus final : public AsyncWebHandler {
       else if (what == "pause") pause_timer();
       else if (what == "stop") stop_timer();
       else return false;
+      return true;
+    }
+    if (u == "/api/goal") {  // show what a goal looks like
+      std::lock_guard<std::mutex> lock(m_);
+      if (config_.mode != FOOTBALL || config_.hide || calendars_.empty()) return false;
+      goal_test_ = true;
       return true;
     }
     if (u == "/api/update") {  // the newest version of the chosen kind, now, also when that is an older one
@@ -786,14 +802,29 @@ class TinyBus final : public AsyncWebHandler {
     for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
     // Goals first, one after the other. A goal that had to wait too long is old news
     if (config_.hide) goals_.clear();
+    if (goal_test_ && goals_.empty()) {
+      Goal g;
+      std::string home, away;
+      g.event = *m.event, g.score.h = 1, g.score.a = 0, g.side = 1, g.followed = g.test = true, g.ms = millis();
+      if (!clubs.empty() && teams(g.event.title, home, away) && same_club(clubs[0].name, away) > same_club(clubs[0].name, home)) std::swap(g.score.h, g.score.a), g.side = -1;
+      goals_.push_back(g);
+      g.event.title = "Leeds - Everton", g.score.h = 2, g.score.a = 1, g.side = 1, g.followed = false;
+      goals_.push_back(g);
+    }
+    goal_test_ = false;
     while (!goals_.empty()) {
       const Goal &g = goals_.front();
-      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + (g.followed ? 12000 : 8000));
+      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + 15000);
       if (goal_until_ != 0 && (int32_t) (goal_until_ - millis()) > 0) {
         std::string home, away, own = g.followed && g.calendar < clubs.size() ? clubs[g.calendar].name : "";
         bool ours = !own.empty() && teams(g.event.title, home, away) && same_club(own, g.side > 0 ? home : away) > same_club(own, g.side > 0 ? away : home);
         turn_ = Turn();
-        return goal_picture(g.event, config_, now, clock, g.score, g.side, ours, g.followed);
+        if (screen_on_)
+          for (auto &x : goal_log_)
+            if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
+        // Blinks for the first six seconds, and then stays lit
+        int32_t left = (int32_t) (goal_until_ - millis());
+        return goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), left < 9000 || now % 2 == 0);
       }
       goals_.erase(goals_.begin());
       goal_until_ = 0;
@@ -1366,6 +1397,11 @@ class TinyBus final : public AsyncWebHandler {
     ESP_LOGI(TAG, "football-data.org: HTTP %d, %d calls left", status, calls_left_);
     return ok;
   }
+  void remember(const Goal &g, time_t now) {
+    goal_log_.push_back(g);
+    goal_log_.back().seen = now;
+    if (goal_log_.size() > 10) goal_log_.erase(goal_log_.begin());
+  }
   // Returns seconds until it wants to be called again, 0 = no hurry
   int fetch_scores() {
     std::string key;
@@ -1422,6 +1458,7 @@ class TinyBus final : public AsyncWebHandler {
             if (goals_.size() >= 8) break;
             goals_.push_back(g);
             goals_.back().ms = millis();
+            remember(goals_.back(), now);
           }
           // The next look: when one of them starts, or in some hours
           int64_t next = 3 * 3600 + (int) (esp_random() % 600);
@@ -1442,6 +1479,7 @@ class TinyBus final : public AsyncWebHandler {
             // Your own clubs before the others, but not in front of the one on the screen
             auto place = std::find_if(goals_.begin() + (goal_until_ != 0 && !goals_.empty() ? 1 : 0), goals_.end(), [](const Goal &o) { return !o.followed; });
             goals_.insert(place, g);
+            remember(g, now);
           }
           x.score = *s;
           if (s->state == Score::DONE)
@@ -1659,6 +1697,8 @@ class TinyBus final : public AsyncWebHandler {
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  bool goal_test_{false};
+  std::vector<Goal> goal_log_;  // the last ones, for the settings page
   std::vector<Goal> goals_;  // waiting to be shown, the first one is on the screen when goal_until_ is set
   uint32_t goal_until_{0};
   std::vector<Score> league_;  // the other matches today in the leagues that are chosen

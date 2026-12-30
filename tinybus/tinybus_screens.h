@@ -2,6 +2,7 @@
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
 #include "tinybus_news.h"
+#include "tinybus_colours.h"
 #include "tinybus_scores.h"
 #include "tinybus_texts.h"
 #include <cmath>
@@ -23,7 +24,8 @@ struct Picture {
   int light{100};
   int language{0};
   bool test{false};  // preview of another time
-  bool goal{false};  // the ring round the match lights up in c5
+  bool goal{false};  // a goal, all over the screen in c5
+  bool lit{false};   // the whole screen in that colour, otherwise colour on black
   bool operator==(const Picture &o) const = default;
 };
 
@@ -134,8 +136,16 @@ template<class L> void draw(L &l, const Picture &b) {
     case Picture::MATCH: {
       // t1 the teams, t2 big, t3 what the big number means, t4 when. leave = minutes on the ring, 0 = no ring
       if (b.goal) {
-        ring_of_dots(l, 111, 4, 8, F(b.c5));
-      } else if (b.leave > 0) {
+        uint32_t ink = b.lit ? ink_on(b.c5) : ink_on(b.c5) ? WHITE : b.c5;  // a dark colour can't be read on black
+        if (b.lit) l.box(0, 0, 240, 240, F(b.c5));
+        else ring_of_dots(l, 116, 4, 3, F(b.c5));
+        l.text(120, 51, LARGE, F(ink), b.t3);
+        l.text(120, 118, b.t2.size() < 5 ? HUGE_ : LARGE, F(ink), b.t2);
+        line(l, 174, F(ink), b.t4, 104);
+        line(l, 199, F(ink), b.t1, 104, TINY);
+        return;
+      }
+      if (b.leave > 0) {
         for (int a = 0; a < 360; a += 3) {
           double r = (a - 90) * 3.14159265 / 180;
           int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
@@ -434,22 +444,6 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   }
   return b;
 }
-// A goal: GOAL! instead of the minute, and a ring that blinks in the colour of your club, or white when the others score
-template<class Clock> Picture goal_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score &score, int side, bool ours, bool mine = true) {
-  Picture b = match_picture(e, o, now, clock, &score);
-  b.t2 = score.text();
-  b.t3 = STRINGS[o.language].goal;
-  std::string home, away;
-  if (teams(e.title, home, away)) b.t4 = side > 0 ? home : away;  // who scored
-  if (!mine) {  // another match in the league: calm, no blinking
-    b.c4 = YELLOW;
-    return b;
-  }
-  b.c4 = b.c5 = ours ? CLUB_COLOURS[o.club] : WHITE;
-  b.goal = now % 2 == 0;
-  if (!b.goal) b.c4 = WHITE, b.c5 = 0;
-  return b;
-}
 // "Club Brugge" -> Brugge, "Shakhtar Donetsk" -> Shakhtar, "Bodø/Glimt" -> Glimt
 inline std::string short_club(const std::string &s) {
   static const char *const FRONT[] = {"Club", "Crystal", "Aston", "Real", "Eintracht", "Borussia", "FC", "SC", "SV", "RB", "RC", "VfL", "VfB", "TSG", "DSC", "1.", "Union", "Fortuna", "Dynamo", "Hapoel", "Slovan"};
@@ -620,6 +614,21 @@ template<class Clock> Picture today_picture(const std::vector<Followed> &all, co
     r.c_in = GREY;
     b.rows.push_back(r);
   }
+  return b;
+}
+// A goal takes the whole screen, in the colour of the club that scored. For your own club, a colour you have chosen comes first
+inline Picture goal_picture(const Event &e, const Config &o, const Score &score, int side, bool ours, bool lit) {
+  Picture b;
+  b.type = Picture::MATCH;
+  b.language = o.language;
+  b.goal = true;
+  b.lit = lit;
+  b.t1 = event_title(e.title);
+  b.t2 = score.text();
+  b.t3 = STRINGS[o.language].goal;
+  std::string home, away;
+  if (teams(e.title, home, away)) b.t1 = both_clubs(home, away), b.t4 = side > 0 ? home : away;  // t4 = who scored
+  b.c5 = ours && o.club ? CLUB_COLOURS[o.club] : club_colour(b.t4, ours ? CLUB_COLOURS[o.club] : WHITE);
   return b;
 }
 // The other matches in the league that are played now or have just finished, five at a time

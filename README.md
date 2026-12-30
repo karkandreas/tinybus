@@ -226,7 +226,7 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 | Score during the match | No | Some minutes late | Live |
 
 - With the free account, goals came about five to seven minutes late in the first match we followed, Fulham against Arsenal on 30 December 2026. football-data.org itself only says that the scores are delayed.
-- From 1.6.0, the bus shows only the match while it is played, with a picture for each goal. It also follows the other matches in the leagues you have chosen. Both can be turned off under **What the screen shows**.
+- From 1.6.0, the bus shows only the match while it is played, and a goal fills the screen in the colour of the club that scored. It also follows the other matches in the leagues you have chosen. Both can be turned off under **What the screen shows**.
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
 

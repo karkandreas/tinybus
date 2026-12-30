@@ -4,7 +4,7 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.1-beta.2 – 30 December 2026 (beta, little tested)
+## 1.6.1 – 30 December 2026
 
 **Football**
 - **A goal fills the whole screen,** in the colour of the club that scored. It blinks for some seconds and stays for 15. The colours of about 200 clubs are built in. For your own team, a colour that you have chosen comes first.
