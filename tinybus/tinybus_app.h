@@ -608,6 +608,12 @@ class TinyBus final : public AsyncWebHandler {
       else return false;
       return true;
     }
+    if (u == "/api/goal") {  // show what a goal looks like
+      std::lock_guard<std::mutex> lock(m_);
+      if (config_.mode != FOOTBALL || config_.hide || calendars_.empty()) return false;
+      goal_test_ = true;
+      return true;
+    }
     if (u == "/api/update") {  // the newest version of the chosen kind, now, also when that is an older one
       if (!d["beta"].is<bool>() || release_base(contact_).empty()) return false;
       std::lock_guard<std::mutex> lock(m_);
@@ -796,6 +802,16 @@ class TinyBus final : public AsyncWebHandler {
     for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
     // Goals first, one after the other. A goal that had to wait too long is old news
     if (config_.hide) goals_.clear();
+    if (goal_test_ && goals_.empty()) {
+      Goal g;
+      std::string home, away;
+      g.event = *m.event, g.score.h = 1, g.score.a = 0, g.side = 1, g.followed = g.test = true, g.ms = millis();
+      if (!clubs.empty() && teams(g.event.title, home, away) && same_club(clubs[0].name, away) > same_club(clubs[0].name, home)) std::swap(g.score.h, g.score.a), g.side = -1;
+      goals_.push_back(g);
+      g.event.title = "Leeds - Everton", g.score.h = 2, g.score.a = 1, g.side = 1, g.followed = false;
+      goals_.push_back(g);
+    }
+    goal_test_ = false;
     while (!goals_.empty()) {
       const Goal &g = goals_.front();
       if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + 15000);
@@ -806,7 +822,9 @@ class TinyBus final : public AsyncWebHandler {
         if (screen_on_)
           for (auto &x : goal_log_)
             if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
-        return goal_picture(g.event, config_, now, clock, g.score, g.side, ours, g.followed);
+        // Blinks for the first six seconds, and then stays lit
+        int32_t left = (int32_t) (goal_until_ - millis());
+        return goal_picture(g.event, config_, g.score, g.side, ours || g.test, g.followed, left < 9000 || now % 2 == 0);
       }
       goals_.erase(goals_.begin());
       goal_until_ = 0;
@@ -1679,6 +1697,7 @@ class TinyBus final : public AsyncWebHandler {
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  bool goal_test_{false};
   std::vector<Goal> goal_log_;  // the last ones, for the settings page
   std::vector<Goal> goals_;  // waiting to be shown, the first one is on the screen when goal_until_ is set
   uint32_t goal_until_{0};
