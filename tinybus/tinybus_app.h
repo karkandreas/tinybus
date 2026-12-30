@@ -793,7 +793,7 @@ class TinyBus final : public AsyncWebHandler {
     for (auto &x : followed_) {
       if (x.same(*m.event)) f = &x;
       if (x.playing() && x.calendar == 0 && x.open(now) && !on_now(*m.event, now)) f = &x;  // extra time for the main club
-      if (x.score.state == Score::DONE && x.score.known() && now - x.event.at < 14 * 3600 && (!last || x.calendar < last->calendar || (x.calendar == last->calendar && x.event.at > last->event.at))) last = &x;
+      if (x.score.state == Score::DONE && x.score.known() && result_fresh(x.event, config_.tz, now) && (!last || x.calendar < last->calendar || (x.calendar == last->calendar && x.event.at > last->event.at))) last = &x;
     }
     const Event &e = f ? f->event : *m.event;
     bool show = !config_.hide && f && f->score.known();
@@ -850,7 +850,7 @@ class TinyBus final : public AsyncWebHandler {
     Followed old;
     std::vector<const std::vector<Event> *> all;
     for (auto &k : calendars_) all.push_back(&k.events);
-    if (!last && calendar_result(all, now, old)) last = &old;
+    if (!last && calendar_result(all, config_.tz, now, old)) last = &old;
     bool have[SHOWS]{};
     have[SHOW_FIXTURES] = games.size() > 1;
     std::vector<Picture> league;
@@ -861,11 +861,13 @@ class TinyBus final : public AsyncWebHandler {
     have[SHOW_PICTURE] = own_ != 0 && info_on_;
     have[SHOW_NEWS] = !news_.empty() && !config_.hide && info_on_;  // a headline can give the score away
     have[SHOW_BUS] = bus;
+    // Your main club has won: the result is the big picture for a while, and the next match takes its place among the others
+    bool win = have[SHOW_RESULT] && config_.show[SHOW_RESULT] > 0 && last->calendar == 0 && !clubs.empty() && !on_now(e, now) && win_now(*last, clubs[0].name, now);
     turn_ = turn_of(config_, have, now, news_seconds(news_));
     size_t turn = turn_.round;
     if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_LEAGUE) return league[turn % league.size()];
-    if (turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_);
+    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win);
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
       return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
@@ -1422,7 +1424,7 @@ class TinyBus final : public AsyncWebHandler {
           if (x.same(*g.event)) known = true, x.calendar = g.calendar;
         if (!known && on_now(*g.event, now) && teams(g.event->title, home, away) && followed_.size() < 10) followed_.push_back({*g.event, g.calendar, {}});
       }
-      std::erase_if(followed_, [&](const Followed &x) { return now - x.event.at > 14 * 3600 || x.calendar >= calendars_.size(); });
+      std::erase_if(followed_, [&](const Followed &x) { return (now - x.event.at > 14 * 3600 && !(x.score.state == Score::DONE && result_fresh(x.event, config_.tz, now))) || x.calendar >= calendars_.size(); });
       for (auto &x : followed_) {
         if (x.open(now)) open.push_back(x);
         mine.push_back(x.event);

@@ -1,9 +1,9 @@
 {
  "tested": {
-  "version": "1.6.1",
-  "file": "firmware/older/tinybus-1.6.1.ota.bin",
-  "size": 1438608,
-  "md5": "19fc2ad3b446a68874f94f74b338913c"
+  "version": "1.6.2",
+  "file": "firmware/older/tinybus-1.6.2.ota.bin",
+  "size": 1439424,
+  "md5": "59e2f7170fa27182c37338bec777cf49"
  },
  "beta": {
   "version": "1.6.2",
