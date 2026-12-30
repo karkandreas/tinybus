@@ -1,13 +1,15 @@
 """Makes one small calendar per football club and national team, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
-Runs on GitHub three times a day (.github/workflows/fixtures.yml), so OpenLigaDB is asked once for everybody and not by every bus.
+Runs on GitHub three times a day (.github/workflows/fixtures.yml), so the sources are asked once for everybody and not by every bus.
 Match data: OpenLigaDB (https://www.openligadb.de), Open Database License (ODbL) 1.0. The files made here have the same licence."""
-import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.request, zoneinfo
+import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.parse, urllib.request, zoneinfo
 
 # OpenLigaDB's name, the name on the settings page, the table at football-data.org. A club is listed under the first one it plays in
 LEAGUES = [("pl", "Premier League", "PL"), ("bl1", "Bundesliga", "BL1"), ("bl2", "2. Bundesliga", ""), ("ere", "Eredivisie", "DED"), ("ucl", "Champions League", "CL"), ("uel2026", "Europa League", ""), ("nla", "National teams", "")]
 NATIONS = "National teams"
 # Extra matches for the clubs above. Nothing stops if one of them is missing
 CUPS = [("dfb", "DFB-Pokal"), ("uecl2026", "Conference League")]
+# OpenLigaDB has no English cups, but every match is on these pages, with the kick-off in British time and later the score
+PAGES = [("FA Cup", "FA Cup"), ("EFL Cup", "League Cup")]
 # English, Norwegian, German (as in OpenLigaDB) and Spanish. The bus shows them in its own language
 COUNTRIES = [x.split("|") for x in """Albania|Albania|Albanien|Albania
 Andorra|Andorra|Andorra|Andorra
@@ -119,20 +121,50 @@ def text(s):
     return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
 
 
-# The English cups, from cups.txt next to this file: (id, when, home, away, cup). A line that can't be read is skipped
-def by_hand():
+# What stands in one field of a match on Wikipedia, without links, notes and other markup
+def plain(x):
+    x = re.sub(r"<!--.*?-->|<ref[^>/]*/>|<ref.*?</ref>|<[^>]+>", "", x, flags=re.S)
+    x = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", x)
+    return re.sub(r"\s+", " ", re.sub("'{2,}", "", x).replace("&nbsp;", " ").replace("&amp;", "&")).strip()
+
+
+# All matches with a date and a time in the text of a cup page: (id, when, home, away, score)
+def boxes(page):
     found = []
-    for line in (pathlib.Path(__file__).parent / "cups.txt").read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.startswith("#"):
+    for part in re.split(r"\{\{\s*football ?box(?: collapsible)?\s*(?=[\n|])", page, flags=re.I)[1:]:
+        f = {}
+        for k, v in re.findall(r"^\s*\|\s*(date|time|score|team1|team2)\s*=(.*)$", part, re.M):
+            f.setdefault(k, v)
+        day = re.search(r"(\d{1,2}) ([A-Z][a-z]+) (\d{4})", plain(f.get("date", ""))) or re.search(r"\{\{start date\|(\d{4})\|(\d+)\|(\d+)", f.get("date", ""), re.I)
+        clock = re.search(r"(\d{1,2})[:.](\d\d)\s*([ap])?", plain(f.get("time", "")), re.I)
+        a, b = [name({"teamName": re.sub(r"\s*\(\d+\)$", "", plain(f.get(k, "")))}) for k in ("team1", "team2")]
+        if not day or not clock or not a or not b or "{" in a + b:
             continue
         try:
-            when, cup, both = [x.strip() for x in line.split("|")]
-            a, b = both.split(" - ")
-            when = dt.datetime.strptime(when, "%Y-%m-%d %H:%M").replace(tzinfo=zoneinfo.ZoneInfo("Europe/London")).astimezone(dt.timezone.utc)
-            found.append((f"{slug(cup)}-{when:%Y%m%d}-{slug(a)}", when, a, b, cup))
+            d = dt.datetime.strptime(day[0], "%d %B %Y") if day[2][0].isalpha() else dt.datetime(*[int(x) for x in day.groups()])
+            hour = int(clock[1]) % 12 + (12 if clock[3].lower() == "p" else 0) if clock[3] else int(clock[1])
+            when = d.replace(hour=hour, minute=int(clock[2]), tzinfo=zoneinfo.ZoneInfo("Europe/London")).astimezone(dt.timezone.utc)
         except ValueError as e:
-            print("Skipped in cups.txt:", line, e)
+            print("Skipped:", a, b, e)
+            continue
+        goals = re.search(r"(\d+)\s*[–-]\s*(\d+)", plain(f.get("score", "")))
+        # The score is changed while they play, so it doesn't count until the match must be over
+        found.append((f"{when:%Y%m%d}-{slug(a)}-{slug(b)}", when, a, b, f"{goals[1]}-{goals[2]}" if goals and now > when + dt.timedelta(hours=2, minutes=45) else ""))
     return found
+
+
+def wikipedia(cup):
+    page = f"{season}–{(season + 1) % 100:02} {cup}"
+    url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "redirects": 1, "format": "json", "formatversion": 2, "maxlag": 5, "titles": page})
+    for wait in (5, 20, 60, 0):
+        try:
+            r = urllib.request.Request(url, headers={"User-Agent": "TinyBus fixtures/1.0 (https://github.com/karkandreas/tinybus)"})
+            p = json.load(urllib.request.urlopen(r, timeout=60))["query"]["pages"][0]
+            return boxes(p["revisions"][0]["slots"]["main"]["content"]) if "revisions" in p else []
+        except Exception as e:
+            print(page, e)
+            time.sleep(wait)
+    sys.exit(f"No answer for {page}. The old files stay as they are.")
 
 
 def main(out):
@@ -169,12 +201,14 @@ def main(out):
             for t in (a, b):
                 if slug(t) in clubs and (coming or (score(m) and now - dt.timedelta(hours=36) < when < now)):
                     games.setdefault(slug(t), {})[m["matchID"]] = (when, [f"{a} - {b}"], title, "" if coming else score(m))
-    for i, when, a, b, cup in by_hand():
-        if not {slug(a), slug(b)} & set(clubs):
-            print("No club on the list in cups.txt:", a, "-", b)
-        for t in (a, b):
-            if slug(t) in clubs and when > now - dt.timedelta(hours=3):
-                games.setdefault(slug(t), {})[i] = (when, [f"{a} - {b}"], cup, "")
+    for page, title in PAGES:
+        all = wikipedia(page)
+        print(title, len(all), "matches")
+        for i, when, a, b, result in all:
+            coming = when > now - dt.timedelta(hours=3) and not result
+            for t in (a, b):
+                if slug(t) in clubs and (coming or (result and now - dt.timedelta(hours=36) < when)):
+                    games.setdefault(slug(t), {})[f"{slug(title)}-{i}"] = (when, [f"{a} - {b}"], title, "" if coming else result)
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
@@ -188,7 +222,7 @@ def main(out):
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup and the League Cup are filled in by hand, in `tools/cups.txt`.\n", encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup and the League Cup come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
     print(len(listed), "teams")
 
 
