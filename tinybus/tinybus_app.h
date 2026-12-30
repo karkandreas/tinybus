@@ -547,6 +547,10 @@ class TinyBus final : public AsyncWebHandler {
   }
   bool post(const std::string &u, const std::string &k) {
     if (u == "/api/config") {
+      // A settings page that was open during an update knows other settings than this version, and would delete the new ones
+      JsonDocument page, only;
+      only["page"] = true;
+      if (deserializeJson(page, k, DeserializationOption::Filter(only)) || version_ != (page["page"] | "")) return false;
       Config o;
       if (!read_config(k, o)) return false;
       std::lock_guard<std::mutex> lock(m_);
