@@ -3,7 +3,7 @@ import pathlib, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 root = pathlib.Path(__file__).resolve().parent.parent; inc, out = sys.argv[1], pathlib.Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
 K = 3  # drawn larger than the real screen, for print
-def fonts(k): return [ImageFont.truetype(str(root / f"fonts/Roboto-{w}.ttf"), s * k) for s, w in ((84, 700), (52, 700), (20, 500), (16, 500))]
+def fonts(k): return [ImageFont.truetype(str(root / f"fonts/Roboto-{w}.ttf"), s * k) for s, w in ((84, 700), (52, 700), (20, 500), (16, 500), (68, 700))]
 small, big = fonts(1), fonts(K)
 with open(out / "widths.txt", "w") as f:
     for i, x in enumerate(small):

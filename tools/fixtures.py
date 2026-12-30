@@ -1,10 +1,67 @@
-"""Makes one small calendar per football club, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
-Runs on GitHub twice a day (.github/workflows/fixtures.yml), so OpenLigaDB is asked once for everybody and not by every bus.
+"""Makes one small calendar per football club and national team, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
+Runs on GitHub three times a day (.github/workflows/fixtures.yml), so OpenLigaDB is asked once for everybody and not by every bus.
 Match data: OpenLigaDB (https://www.openligadb.de), Open Database License (ODbL) 1.0. The files made here have the same licence."""
 import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.request
 
 # OpenLigaDB's name, the name on the settings page, the table at football-data.org. A club is listed under the first one it plays in
-LEAGUES = [("pl", "Premier League", "PL"), ("bl1", "Bundesliga", "BL1"), ("bl2", "2. Bundesliga", ""), ("ere", "Eredivisie", "DED"), ("ucl", "Champions League", "CL"), ("uel2026", "Europa League", "")]
+LEAGUES = [("pl", "Premier League", "PL"), ("bl1", "Bundesliga", "BL1"), ("bl2", "2. Bundesliga", ""), ("ere", "Eredivisie", "DED"), ("ucl", "Champions League", "CL"), ("uel2026", "Europa League", ""), ("nla", "National teams", "")]
+NATIONS = "National teams"
+# English, Norwegian, German (as in OpenLigaDB) and Spanish. The bus shows them in its own language
+COUNTRIES = [x.split("|") for x in """Albania|Albania|Albanien|Albania
+Andorra|Andorra|Andorra|Andorra
+Armenia|Armenia|Armenien|Armenia
+Austria|Østerrike|Österreich|Austria
+Azerbaijan|Aserbajdsjan|Aserbaidschan|Azerbaiyán
+Belarus|Belarus|Belarus|Bielorrusia
+Belgium|Belgia|Belgien|Bélgica
+Bosnia|Bosnia|Bosnien-Herzegowina|Bosnia
+Bulgaria|Bulgaria|Bulgarien|Bulgaria
+Croatia|Kroatia|Kroatien|Croacia
+Cyprus|Kypros|Zypern|Chipre
+Czechia|Tsjekkia|Tschechien|Chequia
+Denmark|Danmark|Dänemark|Dinamarca
+England|England|England|Inglaterra
+Estonia|Estland|Estland|Estonia
+Faroe Islands|Færøyene|Färöer|Islas Feroe
+Finland|Finland|Finnland|Finlandia
+France|Frankrike|Frankreich|Francia
+Georgia|Georgia|Georgien|Georgia
+Germany|Tyskland|Deutschland|Alemania
+Gibraltar|Gibraltar|Gibraltar|Gibraltar
+Greece|Hellas|Griechenland|Grecia
+Hungary|Ungarn|Ungarn|Hungría
+Iceland|Island|Island|Islandia
+Ireland|Irland|Irland|Irlanda
+Israel|Israel|Israel|Israel
+Italy|Italia|Italien|Italia
+Kazakhstan|Kasakhstan|Kasachstan|Kazajistán
+Kosovo|Kosovo|Kosovo|Kosovo
+Latvia|Latvia|Lettland|Letonia
+Liechtenstein|Liechtenstein|Liechtenstein|Liechtenstein
+Lithuania|Litauen|Litauen|Lituania
+Luxembourg|Luxembourg|Luxemburg|Luxemburgo
+Malta|Malta|Malta|Malta
+Moldova|Moldova|Moldau|Moldavia
+Montenegro|Montenegro|Montenegro|Montenegro
+Netherlands|Nederland|Niederlande|Países Bajos
+North Macedonia|Nord-Makedonia|Nordmazedonien|Macedonia N.
+Northern Ireland|Nord-Irland|Nordirland|Irlanda N.
+Norway|Norge|Norwegen|Noruega
+Poland|Polen|Polen|Polonia
+Portugal|Portugal|Portugal|Portugal
+Romania|Romania|Rumänien|Rumanía
+San Marino|San Marino|San Marino|San Marino
+Scotland|Skottland|Schottland|Escocia
+Serbia|Serbia|Serbien|Serbia
+Slovakia|Slovakia|Slowakei|Eslovaquia
+Slovenia|Slovenia|Slowenien|Eslovenia
+Spain|Spania|Spanien|España
+Sweden|Sverige|Schweden|Suecia
+Switzerland|Sveits|Schweiz|Suiza
+Türkiye|Tyrkia|Türkei|Turquía
+Ukraine|Ukraina|Ukraine|Ucrania
+Wales|Wales|Wales|Gales""".splitlines()]
+LANGUAGES = ["", ".no", ".de", ".es"]
 # Shorter, and as the clubs write it themselves
 SHORT = {"FC Arsenal": "Arsenal", "FC Liverpool": "Liverpool", "FC Chelsea": "Chelsea", "FC Everton": "Everton", "FC Fulham": "Fulham", "FC Sunderland": "Sunderland", "Brentford F.C.": "Brentford", "Brighton & Hove Albion": "Brighton", "Wolverhampton Wanderers": "Wolves",
          "Manchester United": "Man United", "Manchester City": "Man City", "Tottenham Hotspur": "Tottenham", "Nottingham Forest": "Nottm Forest", "Newcastle United": "Newcastle", "West Ham United": "West Ham",
@@ -41,6 +98,19 @@ def get(league):
     sys.exit(f"No answer for {league}. The old files stay as they are.")
 
 
+# The final score, after extra time but without the penalties. Empty while the match isn't over
+def score(m):
+    all = [r for r in m.get("matchResults") or [] if not re.search("halbzeit|elfmeter|pause", r.get("resultName") or "", re.I) and r.get("resultTypeID") != 1]
+    if not m.get("matchIsFinished") or not all:
+        return ""
+    r = max(all, key=lambda r: r.get("resultOrderID") or 0)
+    return f"{r['pointsTeam1']}-{r['pointsTeam2']}"
+
+
+def country(t):
+    return next((c for c in COUNTRIES if t["teamName"].strip() in c), [name(t)] * 4)
+
+
 def text(s):
     return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
 
@@ -54,30 +124,38 @@ def main(out):
             a, b = m["team1"], m["team2"]
             when = dt.datetime.fromisoformat(m["matchDateTimeUTC"].replace("Z", "+00:00"))
             found += 1
+            nation = title == NATIONS
             for t in (a, b):
-                i = slug(name(t))
-                clubs.setdefault(i, {"id": i, "name": name(t), "league": title, "table": table, "tables": []})
-                if when > now - dt.timedelta(hours=3) and not m.get("matchIsFinished"):
-                    if table and table not in clubs[i]["tables"]:
-                        clubs[i]["tables"].append(table)
-                    games.setdefault(i, {})[m["matchID"]] = (when, f"{name(a)} - {name(b)}", title)
+                names = country(t) if nation else [name(t)]
+                i = slug(names[0])
+                clubs.setdefault(i, {"id": i, "name": names[0], "league": title, "table": table, "tables": []})
+                if nation:
+                    clubs[i] |= {"names": names, "files": [slug(n) + l for n, l in zip(names, LANGUAGES)]}
+                coming = when > now - dt.timedelta(hours=3) and not m.get("matchIsFinished")
+                if coming and table and table not in clubs[i]["tables"]:
+                    clubs[i]["tables"].append(table)
+                # The last result stays for a day and a half, for buses without a key
+                if coming or (score(m) and now - dt.timedelta(hours=36) < when < now):
+                    both = list(zip(country(a), country(b))) if nation else [(name(a), name(b))]
+                    games.setdefault(i, {})[m["matchID"]] = (when, [f"{x} - {y}" for x, y in both], title, "" if coming else score(m))
         print(title, found, "matches")
-        if found < 100:
+        if found < (20 if title == NATIONS else 100):
             sys.exit(f"Too few matches in {title}. The old files stay as they are.")
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
-        if not mine:
+        if not any(not x[1][3] for x in mine):
             continue  # out of every cup, or no fixtures yet
         listed.append(c)
-        rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TinyBus//Fixtures from OpenLigaDB (ODbL)//EN", f"X-WR-CALNAME:{text(c['name'])}"]
-        for match, (when, title, league) in mine:
-            rows += ["BEGIN:VEVENT", f"UID:{match}@openligadb.de", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(title)}", f"DESCRIPTION:{text(league)}", "END:VEVENT"]
-        (out / f"{i}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
+        for n, file in enumerate(c.get("files", [i])):
+            rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TinyBus//Fixtures from OpenLigaDB (ODbL)//EN", f"X-WR-CALNAME:{text(c.get('names', [c['name']])[n])}"]
+            for match, (when, titles, league, result) in mine:
+                rows += ["BEGIN:VEVENT", f"UID:{match}@openligadb.de", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(titles[n])}", f"DESCRIPTION:{text(league)}", *([f"X-TINYBUS-SCORE:{result}"] if result else []), "END:VEVENT"]
+            (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, twice a day. One calendar per club, and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence.\n", encoding="utf-8")
-    print(len(listed), "clubs")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence.\n", encoding="utf-8")
+    print(len(listed), "teams")
 
 
 main(pathlib.Path(sys.argv[1]))

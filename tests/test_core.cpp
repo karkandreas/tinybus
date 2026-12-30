@@ -373,7 +373,7 @@ int main() {
       CalendarReader q("", oslo, at("2026-12-28T12:00:00Z"));
       q.feed(x.data(), x.size());
       q.finish();
-      CHECK(q.out.size() <= 5);
+      CHECK(q.out.size() <= 6);
     }
     // settings
     Config k, k2;
@@ -384,6 +384,52 @@ int main() {
     Picture p = event_picture(e, k, at("2026-12-28T12:00:00Z"), clock_);
     CHECK(p.t1 == "Fulham –\nArsenal" && event_title("Paper") == "Paper" && event_title("A - B - C") == "A - B - C" && event_title("Viking - PSV") == "Viking –\nPSV");
     CHECK(p.t2 == "Onsdag 19:30" && event_picture(e, k, at("2026-12-29T12:00:00Z"), clock_).t2 == "I morgen 19:30" && event_picture(e, k, at("2026-12-30T12:00:00Z"), clock_).t2 == "I dag 19:30");
+  }
+  // screens that take turns, results from the calendar, timer
+  {
+    Config o, o2;
+    CHECK(read_config("{}", o) && o.show[SHOW_MAIN] == 9 && o.show[SHOW_BUS] == 12 && read_config(R"({"show":[0,0,20,1,99,12,8,-4]})", o) && o.show[0] == 3 && o.show[1] == 0 && o.show[2] == 20 && o.show[3] == 3 && o.show[4] == 24 && o.show[7] == 0);
+    CHECK(read_config(config_json(o), o2) && std::equal(o.show, o.show + SHOWS, o2.show));
+    o = Config();
+    bool have[SHOWS]{}, all[SHOWS];
+    std::fill(all, all + SHOWS, true);
+    CHECK(turn_of(o, have, 12345).what == SHOW_MAIN);
+    int n[SHOWS]{};
+    for (int i = 0; i < 930; i++) n[turn_of(o, all, 1800000000 / 93 * 93 + i).what]++;
+    CHECK(n[SHOW_MAIN] == 450 && n[SHOW_TABLE] == 90 && n[SHOW_BUS] == 120 && n[SHOW_PICTURE] == 80 && n[SHOW_RESULT] == 100 && n[SHOW_FIXTURES] == 90 && n[SHOW_EVENT] == 0);
+    o.show[SHOW_TABLE] = 0;
+    for (int i = 0; i < 300; i++) CHECK(turn_of(o, all, i).what != SHOW_TABLE);
+    CHECK(turn_of(o, all, 750).round == 10);
+    std::string games = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270327T170000Z\nSUMMARY:Norge - England\nX-TINYBUS-SCORE:2-1\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270330T184500Z\nSUMMARY:England - Norge\nX-TINYBUS-SCORE:2-x\nEND:VEVENT\nEND:VCALENDAR\n";
+    auto read = [&](const char *now) {
+      CalendarReader r("", TimeZone(), parse_time(now), EVENT_ON);
+      r.feed(games.data(), games.size());
+      r.finish();
+      return r.out;
+    };
+    auto e = read("2027-03-28T10:00:00Z");
+    Followed f;
+    CHECK(e.size() == 2 && e[0].score == "2-1" && e[1].score.empty() && read("2027-03-29T10:00:00Z").size() == 1);
+    CHECK(calendar_result({&e}, parse_time("2027-03-28T10:00:00Z"), f) && f.score.text() == "2-1" && f.event.title == "Norge - England" && !calendar_result({&e}, parse_time("2027-03-27T18:00:00Z"), f) && matches({&e}, TimeZone(), parse_time("2027-03-28T10:00:00Z")).size() == 1);
+    auto m = matches({&e}, TimeZone(), parse_time("2027-03-01T10:00:00Z"));
+    CHECK(calendar_club(m, 0, "https://x/fixtures/norge.no.ics") == "Norge" && calendar_club(m, 0, "https://x/fixtures/england.no.ics") == "England");
+    Timer t;
+    auto clk = [](time_t x) { return iso_utc(x).substr(11, 5); };
+    t.start(1000, 90, "Pasta");
+    CHECK(t.seconds_left(1000) == 90 && t.seconds_left(1001) == 90 && t.seconds_left(2000) == 89 && !t.tick(90999) && timer_picture(t, o, 1000, 1800000000, clk).t2 == "1:30" && timer_picture(t, o, 1000, 1800000000, clk).leave == 360 && timer_picture(t, o, 1000, 1800000000, clk).t1 == "Pasta");
+    t.pause(31000);
+    CHECK(t.seconds_left(999000) == 60 && !t.tick(999000));
+    t.pause(131000);
+    CHECK(t.seconds_left(131000) == 60);
+    t.add(131000, 60);
+    CHECK(t.seconds_left(131000) == 120 && !t.tick(250000) && t.tick(251000) && t.state == Timer::DONE && !t.tick(252000) && timer_picture(t, o, 253000, 0, clk).t2 == "0:02");
+    t.add(260000, 60);
+    CHECK(t.state == Timer::DOWN && t.name == "Pasta" && t.seconds_left(260000) == 60 && t.tick(320000) && !t.tick(921000) && t.state == Timer::OFF);
+    t.start(0, 0, "");
+    CHECK(t.state == Timer::UP && timer_picture(t, o, 3723000, 0, clk).t2 == "1:02:03" && timer_picture(t, o, 3723000, 0, clk).t1 == "Stopwatch");
+    t.start(0, 600, "");
+    t.add(300000, -3600);
+    CHECK(t.seconds_left(300000) == 0 && t.tick(300000));
   }
   std::cout << good << " good, " << bad << " bad\n";
   return bad != 0;

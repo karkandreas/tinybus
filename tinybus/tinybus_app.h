@@ -20,6 +20,7 @@
 #include <esp_http_client.h>
 #include <esp_random.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <atomic>
@@ -92,10 +93,10 @@ struct LeagueTable {
 class TinyBus final : public AsyncWebHandler {
  public:
   // Called once, before wifi starts. contact = where the timetable services can reach the maker of this firmware
-  void start(display::Display *screen, qr_code::QrCode *qr, font::Font *a, font::Font *b, font::Font *c, font::Font *d, const char *version, const char *contact) {
+  void start(display::Display *screen, qr_code::QrCode *qr, font::Font *a, font::Font *b, font::Font *c, font::Font *d, font::Font *e, const char *version, const char *contact) {
     screen_ = screen;
     qr_ = qr;
-    font_[0] = a; font_[1] = b; font_[2] = c; font_[3] = d;
+    font_[0] = a; font_[1] = b; font_[2] = c; font_[3] = d; font_[4] = e;
     version_ = version;
     contact_ = contact;
     std::string s = read_nvs("config");
@@ -145,6 +146,7 @@ class TinyBus final : public AsyncWebHandler {
     was_online_ = online;
 
     Picture b;
+    turn_ = Turn();
     time_t now = clock_now();
     bool clock_ok = now > 1750000000;
     ESPTime t = clock_ok ? ESPTime::from_epoch_local(now) : ESPTime{};
@@ -192,7 +194,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       // Now and then a list of the next departures, but never when it's nearly time to leave
       bool list_now = config_.list == 2 || (config_.list == 1 && in_period(minute_, config_.list_from, config_.list_to));
-      if (b.type == Picture::COUNTDOWN && list_now && v.leave >= 10 && now % 32 >= 25) {
+      if (b.type == Picture::COUNTDOWN && list_now && v.leave >= 10 && now % 32 >= 32 - config_.show[SHOW_LIST]) {
         auto pages = list_pages(boards_, now);
         if (!pages.empty()) {
           auto &p = pages[(size_t) (now / 32) % pages.size()];
@@ -228,7 +230,7 @@ class TinyBus final : public AsyncWebHandler {
         }
       }
       // The next event from a calendar, half a round later. Several calendars take turns
-      if (!football && info_on_ && calm && !night && now % 128 >= 72 && now % 128 < 82) {
+      if (!football && info_on_ && calm && !night && config_.show[SHOW_EVENT] && now % 128 >= 72 && now % 128 < 74 + config_.show[SHOW_EVENT]) {
         std::vector<const Event *> soon;
         for (auto &k : calendars_)
           if (const Event *e = next_event(k.events, config_.tz, now)) soon.push_back(e);
@@ -236,7 +238,7 @@ class TinyBus final : public AsyncWebHandler {
           const Event &e = *soon[(size_t) (now / 128) % soon.size()];
           Picture p = event_picture(e, config_, now, clock, way_to(e));
           p.test = b.test;
-          if (now % 128 < (p.t3.empty() ? 80 : 82)) b = p;  // the way there takes longer to read
+          if (now % 128 < 72 + config_.show[SHOW_EVENT] + (p.t3.empty() ? 0 : 2)) b = p;  // the way there takes longer to read
         }
       }
       // The last hour before we leave for an event: every half minute, whatever else is on
@@ -254,7 +256,7 @@ class TinyBus final : public AsyncWebHandler {
         }
       }
       // Your own picture: when nothing is urgent, and at once when it has just been sent
-      bool own_turn = football ? now % 64 >= 6 && now % 64 < 14 : now % 128 >= 104 && now % 128 < 112;
+      bool own_turn = football ? turn_.what == SHOW_PICTURE : now % 128 >= 104 && now % 128 < 104 + config_.show[SHOW_PICTURE];
       if (own_ != 0 && b.type != Picture::QR && b.type != Picture::GREETING && ((int32_t) (own_until_ - ms) > 0 || (own_turn && info_on_ && calm && !night))) {
         b = Picture{};
         b.type = Picture::OWN;
@@ -270,6 +272,13 @@ class TinyBus final : public AsyncWebHandler {
           note_.clear();
         }
         b.light = !screen_on_ ? 0 : night ? config_.light_night : config_.light;
+        // Somebody is waiting for this one, so it takes the whole screen, also at night
+        int64_t up = esp_timer_get_time() / 1000;
+        timer_.tick(up);
+        if (timer_.state != Timer::OFF) {
+          b = timer_picture(timer_, config_, up, now, clock);
+          b.light = config_.light;
+        }
       }
     }
     if (!drawn_ || !(b == picture_)) {
@@ -361,6 +370,34 @@ class TinyBus final : public AsyncWebHandler {
     change([&](Config &c) { night ? c.light_night = clamp(percent, 0, 100) : c.light = clamp(percent, 10, 100); });
   }
 
+  // ---- kitchen timer and stopwatch ----
+  void start_timer(int seconds, const std::string &name) {  // 0 seconds = stopwatch
+    std::lock_guard<std::mutex> lock(m_);
+    timer_.start(esp_timer_get_time() / 1000, seconds, clean(name.c_str(), 24));
+  }
+  void stop_timer() {
+    std::lock_guard<std::mutex> lock(m_);
+    timer_ = Timer();
+  }
+  void pause_timer() {
+    std::lock_guard<std::mutex> lock(m_);
+    timer_.pause(esp_timer_get_time() / 1000);
+  }
+  void add_to_timer(int seconds) {
+    std::lock_guard<std::mutex> lock(m_);
+    timer_.add(esp_timer_get_time() / 1000, seconds);
+  }
+  Timer timer() {
+    std::lock_guard<std::mutex> lock(m_);
+    return timer_;
+  }
+  static const char *timer_state(const Timer &t) { return t.state == Timer::OFF ? "off" : t.state == Timer::DONE ? "finished" : t.paused ? "paused" : t.state == Timer::UP ? "stopwatch" : "running"; }
+  std::string timer_ends() {
+    Timer t = timer();
+    time_t now = ::time(nullptr);
+    return t.state != Timer::DOWN || t.paused || now < 1750000000 ? "" : iso_utc(now + t.seconds_left(esp_timer_get_time() / 1000));
+  }
+
   // ---- settings page ----
   bool canHandle(AsyncWebServerRequest *r) const override {
     if (r->method() == HTTP_GET) return true;
@@ -408,6 +445,11 @@ class TinyBus final : public AsyncWebHandler {
         d["freeLowest"] = (uint32_t) heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
         d["errors"] = errors_;
         d["httpStatus"] = (int) http_status_;
+        int64_t up = esp_timer_get_time() / 1000;
+        d["timer"]["state"] = timer_state(timer_);
+        d["timer"]["up"] = timer_.state == Timer::UP;
+        d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
+        d["timer"]["name"] = timer_.name;
         JsonArray a = d["calendars"].to<JsonArray>();
         time_t now = clock_now();
         for (auto &k : calendars_) {
@@ -501,6 +543,17 @@ class TinyBus final : public AsyncWebHandler {
       new_ssid_ = s;
       new_password_ = p;
       new_wifi_ms_ = millis();
+      return true;
+    }
+    if (u == "/api/timer") {
+      std::string what = d["do"] | "";
+      int seconds = d["seconds"] | 0;
+      if (what == "start" && seconds > 0 && seconds < 24 * 3600) start_timer(seconds, d["name"] | "");
+      else if (what == "stopwatch") start_timer(0, d["name"] | "");
+      else if (what == "add" && std::abs(seconds) < 24 * 3600) add_to_timer(seconds);
+      else if (what == "pause") pause_timer();
+      else if (what == "stop") stop_timer();
+      else return false;
       return true;
     }
     if (u == "/api/preview") {  // pretend that it's another time for three minutes, with real departures for that time
@@ -647,8 +700,8 @@ class TinyBus final : public AsyncWebHandler {
     if (football && !config_.calendars.empty()) {
       // A stop is optional here. When there is one, the bus gets its turn, but not in the last hour before a match
       bool close = !games.empty() && !games[0].event->all_day && games[0].event->at > now && games[0].event->at - now <= 3600;
-      if (fresh && v.found && !close && now % 64 >= 50 && now % 64 < 62) return countdown_picture(v, arrival, config_, clock, next_marked(boards_, now, v.a.at));
-      return game_picture(games, now, clock);
+      Picture b = game_picture(games, now, clock, fresh && v.found && !close);
+      return turn_.what == SHOW_BUS ? countdown_picture(v, arrival, config_, clock, next_marked(boards_, now, v.a.at)) : b;
     }
     if (mask == 0) return message(S.no_trips, S.shown_now);
     if (!fresh) return errors_ >= 3 ? message(S.no_contact, S.timetable, S.retrying) : message(S.fetching);
@@ -660,7 +713,7 @@ class TinyBus final : public AsyncWebHandler {
     for (auto &k : calendars_) all.push_back(&k.events);
     return matches(all, config_.tz, now);
   }
-  template<class Clock> Picture game_picture(const std::vector<Match> &games, time_t now, Clock clock) {
+  template<class Clock> Picture game_picture(const std::vector<Match> &games, time_t now, Clock clock, bool bus = false) {
     const Strings &S = STRINGS[config_.language];
     if (games.empty()) {
       if (calendars_.empty()) return message(S.getting_matches);
@@ -679,21 +732,32 @@ class TinyBus final : public AsyncWebHandler {
     bool show = !config_.hide && f && f->score.known();
     Picture b = match_picture(e, config_, now, clock, show ? &f->score : nullptr);
     if (b.leave > 0) return b;
-    // Lists and tables take turns, 9 of every 32 seconds, but not in the last hour
-    if (now % 32 >= 23) {
-      size_t turn = (size_t) (now / 128) * 2 + (now / 32) % 2;
-      std::vector<Club> clubs;
-      for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
-      if ((now / 64) % 2 == 1 && !config_.hide) {
-        std::vector<TablePage> pages;
-        for (size_t i = 0; i < tables_.size(); i++)
-          if (!table_over(tables_[i].league, tables_[i].rows))
-            for (auto &p : table_pages(i, tables_[i].rows, clubs)) pages.push_back(p);
-        if (!pages.empty()) {
-          auto &p = pages[turn % pages.size()];
-          return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
-        }
-      }
+    std::vector<Club> clubs;
+    for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
+    std::vector<TablePage> pages;
+    if (!config_.hide)
+      for (size_t i = 0; i < tables_.size(); i++)
+        if (!table_over(tables_[i].league, tables_[i].rows))
+          for (auto &p : table_pages(i, tables_[i].rows, clubs)) pages.push_back(p);
+    // Without a key: the result from the calendar, a little later
+    Followed old;
+    std::vector<const std::vector<Event> *> all;
+    for (auto &k : calendars_) all.push_back(&k.events);
+    if (!last && calendar_result(all, now, old)) last = &old;
+    bool have[SHOWS]{};
+    have[SHOW_FIXTURES] = games.size() > 1;
+    have[SHOW_TABLE] = !pages.empty();
+    have[SHOW_RESULT] = last && !config_.hide && last != f;
+    have[SHOW_PICTURE] = own_ != 0 && info_on_;
+    have[SHOW_BUS] = bus;
+    turn_ = turn_of(config_, have, now);
+    size_t turn = turn_.round;
+    if (turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_);
+    if (turn_.what == SHOW_TABLE) {
+      auto &p = pages[turn % pages.size()];
+      return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
+    }
+    if (turn_.what == SHOW_FIXTURES) {
       std::vector<Followed> today;
       for (auto &x : followed_)
         if (local_day(config_.tz, x.event.at) == local_day(config_.tz, now)) today.push_back(x);
@@ -707,11 +771,11 @@ class TinyBus final : public AsyncWebHandler {
         else if (!had[g.calendar]) had[g.calendar] = true, others.push_back(g);  // the next one for each of the other clubs
       }
       if (today.size() > 1 && turn % 2 == 0) return today_picture(today, config_, clock);
-      if (!others.empty() && (main.empty() || turn % 2 == 1)) return fixtures_picture(main.empty() ? games : others, config_, clock);
+      size_t page = today.size() > 1 ? turn / 2 : turn;
+      if (!others.empty() && (main.empty() || page % 2 == 1)) return fixtures_picture(main.empty() ? games : others, config_, clock);
       if (main.size() > 1) return fixtures_picture(main, config_, clock, clubs[0].name);
-      if (games.size() > 1) return fixtures_picture(games, config_, clock);
+      return fixtures_picture(games, config_, clock);
     }
-    if (last && !config_.hide && last != f && now % 64 >= 38 && now % 64 < 48) return result_picture(last->event, last->score, config_);
     return b;
   }
 
@@ -1252,7 +1316,7 @@ class TinyBus final : public AsyncWebHandler {
 
   display::Display *screen_{nullptr};
   qr_code::QrCode *qr_{nullptr};
-  font::Font *font_[4]{};
+  font::Font *font_[5]{};
   const char *version_{""}, *contact_{""};
   TaskHandle_t task_{nullptr};
   Picture picture_;
@@ -1280,6 +1344,8 @@ class TinyBus final : public AsyncWebHandler {
   std::atomic<int> own_{0};  // 0 = no picture
   std::mutex m_;  // everything below is shared between the tasks
   Config config_, new_config_;
+  Timer timer_;
+  Turn turn_;  // main loop only
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;
   Next next_;

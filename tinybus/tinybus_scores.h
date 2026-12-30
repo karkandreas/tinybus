@@ -109,7 +109,7 @@ inline std::string calendar_club(const std::vector<Match> &all, size_t calendar,
   std::string own = own_club(mine), home, away;
   if (!own.empty() || mine.empty() || hint.find("/fixtures/") == std::string::npos || !teams(mine[0].event->title, home, away)) return own;
   std::string name = hint.substr(hint.rfind('/') + 1);
-  if (name.size() > 4) name.resize(name.size() - 4);
+  name.resize(std::min(name.find('.'), name.size()));  // "norge.no.ics" is Norway with Norwegian names
   std::replace(name.begin(), name.end(), '-', ' ');
   int h = same_club(name, home), a = same_club(name, away);
   return h == a ? "" : h > a ? home : away;
@@ -128,6 +128,20 @@ struct Followed {
   // Asked until the end, also with extra time, penalties and a late answer
   bool open(time_t now) const { return score.state != Score::DONE && score.state != Score::OFF && now < event.at + 4 * 3600; }
 };
+
+// The last result in the calendars, for those without a key. The main club comes first
+inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, time_t now, Followed &out) {
+  bool found = false;
+  for (size_t i = 0; i < calendars.size() && !found; i++)
+    for (auto &e : *calendars[i]) {
+      int h, a;
+      if (e.score.empty() || e.at + EVENT_ON > now || e.at + RESULT_KEPT < now || sscanf(e.score.c_str(), "%d-%d", &h, &a) != 2) continue;
+      out = {e, i, {}};
+      out.score.state = Score::DONE, out.score.h = h, out.score.a = a;
+      found = true;
+    }
+  return found;
+}
 
 // ---------- the answers. in can be a string, or read straight from the network ----------
 template<class In> bool scores_read(In &&in, std::vector<Score> &out) {

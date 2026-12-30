@@ -4,7 +4,7 @@
 #include <iostream>
 #include <map>
 using namespace tinybus;
-std::map<std::string, double> W[4];
+std::map<std::string, double> W[5];
 struct Out {
   void clear() { puts("N"); }
   int width(int f, const std::string &s) { double w = 0; for (size_t i = 0; i < s.size();) { size_t n = 1; while (i + n < s.size() && (s[i + n] & 0xC0) == 0x80) n++; w += W[f][s.substr(i, n)]; i += n; } return (int) std::ceil(w); }

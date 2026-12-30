@@ -10,7 +10,9 @@ struct Event {
   bool all_day{false};
   std::string title;
   std::string place;    // the address, as written in the calendar
+  std::string score;    // "2-1", from our own match calendars when the match is over
 };
+static constexpr int RESULT_KEPT = 36 * 3600;  // a result is news until the day after
 static constexpr int CALENDAR_DAYS = 7;  // how far ahead an event is shown
 
 // ---------- local time ----------
@@ -139,7 +141,7 @@ class CalendarReader {
   }
 
  private:
-  static constexpr size_t KEEP = 5;
+  static constexpr size_t KEEP = 6;
   struct Moment {
     bool known{false}, all_day{false};
     int64_t local{0};  // the clock on the wall, seconds since 1970
@@ -167,7 +169,7 @@ class CalendarReader {
       if (value == "VEVENT") {
         event_ = true;
         start_ = Moment();
-        title_.clear(), rule_.clear(), place_.clear();
+        title_.clear(), rule_.clear(), place_.clear(), score_.clear();
         skip_.clear();
         match_ = filter_.empty();
         cancelled_ = false;
@@ -196,6 +198,10 @@ class CalendarReader {
     if (!match_ && (key == "SUMMARY" || key == "DESCRIPTION" || key == "CATEGORIES" || key == "LOCATION")) match_ = lower(calendar_text(value, 600)).find(filter_) != std::string::npos;
     if (key == "DTSTART") start_ = moment(extra, value);
     if (key == "RRULE") rule_ = value;
+    if (key == "X-TINYBUS-SCORE") {
+      int h, a, n = 0;
+      if (value.size() < 6 && sscanf(value.c_str(), "%2d-%2d%n", &h, &a, &n) == 2 && n == (int) value.size() && h >= 0 && a >= 0) score_ = value;
+    }
     if (key == "STATUS") cancelled_ = value == "CANCELLED";
     if (key == "EXDATE")
       for (size_t i = 0; i < value.size() && skip_.size() < 40;) {
@@ -240,8 +246,9 @@ class CalendarReader {
     Event e;
     e.all_day = start_.all_day;
     e.at = from_local(start_.zone, local);
-    if (e.all_day ? local / 86400 < today_ : e.at + keep_ < now_) return false;
+    if (e.all_day ? local / 86400 < today_ : e.at + (score_.empty() ? keep_ : std::max(keep_, RESULT_KEPT)) < now_) return false;
     e.title = title_;
+    e.score = score_;
     e.place = place_;
     auto i = std::upper_bound(out.begin(), out.end(), e, [](const Event &a, const Event &b) { return a.at < b.at; });
     out.insert(i, e);
@@ -304,7 +311,7 @@ class CalendarReader {
     }
   }
 
-  std::string filter_, line_, title_, rule_, place_;
+  std::string filter_, line_, title_, rule_, place_, score_;
   TimeZone zone_;
   time_t now_;
   int keep_;

@@ -53,6 +53,9 @@ struct Calendar {
 };
 
 enum { CITY = 0, FOOTBALL = 1 };
+// The pictures that take turns, and how many seconds each of them stays. 0 = never
+enum Show { SHOW_MAIN, SHOW_FIXTURES, SHOW_TABLE, SHOW_RESULT, SHOW_PICTURE, SHOW_BUS, SHOW_EVENT, SHOW_LIST, SHOWS };
+static constexpr int SHOW_SECONDS[SHOWS] = {9, 9, 9, 10, 8, 12, 8, 7}, SHOW_MOST[SHOWS] = {60, 60, 60, 60, 24, 60, 24, 24};
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
   std::string league;                        // football: the tables to show, up to three codes from football-data.org: "PL,CL"
@@ -68,6 +71,7 @@ struct Config {
   int list{1};                               // list of departures: 0 never, 1 in the period below, 2 always
   int list_from{17 * 60}, list_to{4 * 60};
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
+  int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7]};
   std::vector<Trip> trips;
   std::vector<Calendar> calendars;
 };
@@ -196,6 +200,7 @@ inline void write_config(const Config &o, JsonObject j) {
   j["listTo"] = o.list_to;
   j["mark"] = o.mark;
   j["markName"] = o.mark_name;
+  for (int i = 0; i < SHOWS; i++) j["show"][i] = o.show[i];
   JsonArray a = j["trips"].to<JsonArray>();
   for (auto &r : o.trips) {
     JsonObject x = a.add<JsonObject>();
@@ -269,6 +274,10 @@ inline bool read_config(const std::string &text, Config &out) {
   o.list_to = clamp(d["listTo"] | 240, 0, 1439);
   o.mark = clean(d["mark"] | "", 30);
   o.mark_name = clean(d["markName"] | "", 20);
+  for (int i = 0; i < SHOWS; i++) {
+    int s = d["show"][i] | SHOW_SECONDS[i];
+    o.show[i] = s <= 0 && i != SHOW_MAIN ? 0 : clamp(s, 3, SHOW_MOST[i]);
+  }
   for (JsonObject x : d["trips"].as<JsonArray>()) {
     if (o.trips.size() >= MAX_TRIPS) break;
     Trip r;
@@ -312,6 +321,76 @@ inline bool read_config(const std::string &text, Config &out) {
   }
   out = o;
   return true;
+}
+
+// Whose turn it is on the football bus. The big match comes back between all the others
+struct Turn {
+  int what{SHOW_MAIN};
+  size_t round{0};  // so that lists with several pages can turn them
+};
+inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now) {
+  static const int ORDER[] = {SHOW_PICTURE, SHOW_FIXTURES, SHOW_RESULT, SHOW_TABLE, SHOW_BUS};
+  int total = 0;
+  for (int i : ORDER)
+    if (have[i] && o.show[i] > 0) total += o.show[SHOW_MAIN] + o.show[i];
+  Turn t;
+  if (total == 0) return t;
+  t.round = (size_t) (now / total);
+  int left = (int) (now % total);
+  for (int i : ORDER) {
+    if (!have[i] || o.show[i] <= 0) continue;
+    if ((left -= o.show[SHOW_MAIN]) < 0) return t;
+    if ((left -= o.show[i]) < 0) {
+      t.what = i;
+      return t;
+    }
+  }
+  return t;
+}
+
+// ---------- kitchen timer and stopwatch. All times in milliseconds since power-up ----------
+struct Timer {
+  enum State { OFF, DOWN, UP, DONE } state{OFF};
+  bool paused{false};
+  int64_t from{0}, length{0}, kept{0};  // kept = what had passed when it was paused
+  std::string name;
+  int64_t passed(int64_t ms) const { return paused ? kept : ms - from; }
+  int seconds_left(int64_t ms) const { return state == DOWN ? (int) std::max<int64_t>(0, (length - passed(ms) + 999) / 1000) : 0; }
+  void start(int64_t ms, int seconds, const std::string &title) {
+    *this = Timer();
+    state = seconds > 0 ? DOWN : UP;
+    from = ms;
+    length = (int64_t) clamp(seconds, 0, 24 * 3600 - 1) * 1000;
+    name = title;
+  }
+  void pause(int64_t ms) {
+    if (state != DOWN && state != UP) return;
+    if (paused) from = ms - kept;
+    else kept = ms - from;
+    paused = !paused;
+  }
+  // More time, also when it has just finished: then it runs for that long from now
+  void add(int64_t ms, int seconds) {
+    if (state == DONE) start(ms, std::max(1, seconds), std::string(name));
+    else if (state == DOWN) length = std::clamp<int64_t>(length + (int64_t) seconds * 1000, passed(ms), 24 * 3600000 - 1000);
+  }
+  // Called often. True at the moment it finishes. The alarm stops by itself after ten minutes
+  bool tick(int64_t ms) {
+    if (state == DOWN && !paused && ms - from >= length) {
+      state = DONE;
+      from += length;
+      return true;
+    }
+    if (state == DONE && ms - from > 600000) *this = Timer();
+    return false;
+  }
+};
+// 0:45, 12:05, 1:02:03
+inline std::string time_text(int seconds) {
+  char b[16];
+  if (seconds < 3600) snprintf(b, sizeof(b), "%d:%02d", seconds / 60, seconds % 60);
+  else snprintf(b, sizeof(b), "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+  return b;
 }
 
 // Is the time within [from, to)? Also works past midnight. Equal times = always.

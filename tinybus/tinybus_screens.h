@@ -6,10 +6,10 @@
 #include <cmath>
 
 namespace tinybus {
-enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3 };
+enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3, TIME = 4 };
 
 struct Picture {
-  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT, MATCH, OWN } type{MESSAGE};
+  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT, MATCH, OWN, TIMER } type{MESSAGE};
   struct Row {
     std::string time, route, in;
     uint32_t c_time, c_route, c_in;
@@ -110,6 +110,18 @@ template<class L> void draw(L &l, const Picture &b) {
       line(l, y + 68, F(GREY), b.t4, 112, TINY);
       return;
     }
+    case Picture::TIMER:
+      // leave = how much of the ring is lit, in degrees. t2 is the time
+      for (int a = 0; a < 360; a += 3) {
+        double r = (a - 90) * 3.14159265 / 180;
+        int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
+        if (a < b.leave) l.dot(x, y, 6, F(b.c4));
+        else l.dot(x, y, 1, F(0x3C3C3C));
+      }
+      line(l, 64, F(WHITE), b.t1, 104);
+      l.text(120, 118, b.t2.size() < 6 ? TIME : LARGE, F(b.c4), b.t2);
+      line(l, 170, F(GREY), b.t3, 104);
+      return;
     case Picture::OWN:
       l.own(b.light);
       return;
@@ -456,6 +468,34 @@ template<class Clock> Picture fixtures_picture(const std::vector<Match> &all, co
       r.route = two ? both_clubs(home, away) : e.title;
     }
     b.rows.push_back(r);
+  }
+  return b;
+}
+// The kitchen timer. When it's finished, the whole ring blinks and the time since then is shown
+template<class Clock> Picture timer_picture(const Timer &t, const Config &o, int64_t ms, time_t now, Clock clock) {
+  const Strings &S = STRINGS[o.language];
+  Picture b;
+  b.type = Picture::TIMER;
+  b.language = o.language;
+  b.t1 = !t.name.empty() ? t.name : t.state == Timer::UP ? S.stopwatch : S.timer;
+  if (t.state == Timer::DOWN) {
+    int left = t.seconds_left(ms);
+    b.t2 = time_text(left);
+    b.leave = std::max(1, (int) ((int64_t) left * 360000 / std::max<int64_t>(1000, t.length)));
+    b.c4 = t.paused ? GREY : left > 60 ? GREEN : left > 10 ? YELLOW : RED;
+    b.t3 = t.paused ? S.paused : now > 1750000000 ? S.done_at + clock(now + left) : "";
+  } else if (t.state == Timer::UP) {
+    int s = (int) (t.passed(ms) / 1000);
+    b.t2 = time_text(s);
+    b.leave = s % 60 * 6 + 1;
+    b.c4 = t.paused ? GREY : 0x4A9BFF;
+    b.t3 = t.paused ? S.paused : "";
+  } else {
+    int s = (int) (t.passed(ms) / 1000);
+    b.t2 = time_text(s);
+    b.t3 = S.done;
+    b.leave = s % 2 ? 0 : 360;
+    b.c4 = s % 2 ? ORANGE : RED;
   }
   return b;
 }

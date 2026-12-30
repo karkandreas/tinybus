@@ -7,7 +7,7 @@
 # Build:   pip install esphome && esphome run tinybus.yaml
 
 substitutions:
-  version: "1.3.0"
+  version: "1.4.0"
   # Where the timetable services can reach the maker of this firmware. Transitous requires it.
   # If you publish your own build, put your own project page here.
   contact: "https://github.com/karkandreas/tinybus"
@@ -32,7 +32,7 @@ esphome:
     priority: 300  # before wifi (250)
     then:
       - lambda: |-
-          tinybus::app.start(id(screen), id(code), id(f_huge), id(f_large), id(f_small), id(f_tiny), "${version}", "${contact}");
+          tinybus::app.start(id(screen), id(code), id(f_huge), id(f_large), id(f_small), id(f_tiny), id(f_time), "${version}", "${contact}");
 
 esp32:
   variant: esp32c3
@@ -85,6 +85,12 @@ api:
         seconds: int
       then:
         - lambda: tinybus::app.show_note(message, seconds);
+    - action: start_timer
+      variables:
+        seconds: int
+        name: string
+      then:
+        - lambda: 'if (seconds > 0) tinybus::app.start_timer(seconds, name);'
 
 interval:
   - interval: 10s
@@ -120,7 +126,23 @@ interval:
           first = false;
   - interval: 1s
     then:
-      - lambda: tinybus::app.tick();
+      - lambda: |-
+          tinybus::app.tick();
+          static std::string state = "?";
+          auto t = tinybus::app.timer();
+          std::string s = tinybus::TinyBus::timer_state(t);
+          if (s != state) {
+            id(ha_timer).publish_state(s);
+            id(ha_timer_done).publish_state(s == "finished");
+          }
+          static int64_t from = 0, length = 0;
+          if (s != state || t.from != from || t.length != length) {
+            std::string e = tinybus::app.timer_ends();
+            id(ha_timer_ends).publish_state(e.empty() ? "unknown" : e);
+            from = t.from;
+            length = t.length;
+          }
+          state = s;
 
 qr_code:
   - id: code
@@ -132,6 +154,11 @@ font:
     size: 84
     bpp: 4
     glyphs: "0123456789"
+  - file: fonts/Roboto-700.ttf
+    id: f_time
+    size: 68
+    bpp: 4
+    glyphs: "0123456789:"
   - file: fonts/Roboto-700.ttf
     id: f_large
     size: 52
@@ -220,6 +247,14 @@ text_sensor:
     id: ha_event_start
     device_class: timestamp
   - platform: template
+    name: Timer
+    id: ha_timer
+    icon: mdi:timer-outline
+  - platform: template
+    name: Timer ends
+    id: ha_timer_ends
+    device_class: timestamp
+  - platform: template
     name: Line
     id: ha_line
     icon: mdi:bus
@@ -238,6 +273,10 @@ binary_sensor:
     id: ha_event_on
     icon: mdi:whistle
   - platform: template
+    name: Timer finished
+    id: ha_timer_done
+    icon: mdi:bell-ring-outline
+  - platform: template
     name: Live time
     id: ha_live
     icon: mdi:access-point
@@ -247,7 +286,33 @@ binary_sensor:
     entity_category: diagnostic
     lambda: return tinybus::app.contact_ok();
 
+button:
+  - platform: template
+    name: Stop timer
+    icon: mdi:timer-off-outline
+    on_press:
+      - lambda: tinybus::app.stop_timer();
+  - platform: template
+    name: Start stopwatch
+    icon: mdi:timer-play-outline
+    on_press:
+      - lambda: tinybus::app.start_timer(0, "");
+
 number:
+  - platform: template
+    name: Start timer
+    id: ha_start_timer
+    icon: mdi:timer-plus-outline
+    unit_of_measurement: min
+    min_value: 0
+    max_value: 240
+    step: 1
+    mode: box
+    update_interval: never
+    set_action:
+      - lambda: |-
+          if (x > 0) tinybus::app.start_timer((int) (x * 60), "");
+          else tinybus::app.stop_timer();
   - platform: template
     name: Walk to stop 1
     id: ha_walk1
