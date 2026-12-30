@@ -1,11 +1,13 @@
 """Makes one small calendar per football club and national team, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
 Runs on GitHub three times a day (.github/workflows/fixtures.yml), so OpenLigaDB is asked once for everybody and not by every bus.
 Match data: OpenLigaDB (https://www.openligadb.de), Open Database License (ODbL) 1.0. The files made here have the same licence."""
-import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.request
+import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.request, zoneinfo
 
 # OpenLigaDB's name, the name on the settings page, the table at football-data.org. A club is listed under the first one it plays in
 LEAGUES = [("pl", "Premier League", "PL"), ("bl1", "Bundesliga", "BL1"), ("bl2", "2. Bundesliga", ""), ("ere", "Eredivisie", "DED"), ("ucl", "Champions League", "CL"), ("uel2026", "Europa League", ""), ("nla", "National teams", "")]
 NATIONS = "National teams"
+# Extra matches for the clubs above. Nothing stops if one of them is missing
+CUPS = [("dfb", "DFB-Pokal"), ("uecl2026", "Conference League")]
 # English, Norwegian, German (as in OpenLigaDB) and Spanish. The bus shows them in its own language
 COUNTRIES = [x.split("|") for x in """Albania|Albania|Albanien|Albania
 Andorra|Andorra|Andorra|Andorra
@@ -87,7 +89,7 @@ def slug(n):
     return re.sub(r"[^a-z0-9]+", "-", "".join(c for c in n if not unicodedata.combining(c))).strip("-")
 
 
-def get(league):
+def get(league, needed=True):
     for wait in (5, 20, 60, 0):
         try:
             r = urllib.request.Request(f"https://api.openligadb.de/getmatchdata/{league}/{season}", headers={"User-Agent": "TinyBus fixtures (https://github.com/karkandreas/tinybus)"})
@@ -95,6 +97,8 @@ def get(league):
         except Exception as e:
             print(league, e)
             time.sleep(wait)
+    if not needed:
+        return []
     sys.exit(f"No answer for {league}. The old files stay as they are.")
 
 
@@ -113,6 +117,22 @@ def country(t):
 
 def text(s):
     return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
+
+
+# The English cups, from cups.txt next to this file: (id, when, home, away, cup). A line that can't be read is skipped
+def by_hand():
+    found = []
+    for line in (pathlib.Path(__file__).parent / "cups.txt").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        try:
+            when, cup, both = [x.strip() for x in line.split("|")]
+            a, b = both.split(" - ")
+            when = dt.datetime.strptime(when, "%Y-%m-%d %H:%M").replace(tzinfo=zoneinfo.ZoneInfo("Europe/London")).astimezone(dt.timezone.utc)
+            found.append((f"{slug(cup)}-{when:%Y%m%d}-{slug(a)}", when, a, b, cup))
+        except ValueError as e:
+            print("Skipped in cups.txt:", line, e)
+    return found
 
 
 def main(out):
@@ -141,6 +161,20 @@ def main(out):
         print(title, found, "matches")
         if found < (20 if title == NATIONS else 100):
             sys.exit(f"Too few matches in {title}. The old files stay as they are.")
+    for key, title in CUPS:
+        for m in get(key.replace("2026", str(season)), needed=False):
+            when = dt.datetime.fromisoformat(m["matchDateTimeUTC"].replace("Z", "+00:00"))
+            coming = when > now - dt.timedelta(hours=3) and not m.get("matchIsFinished")
+            a, b = name(m["team1"]), name(m["team2"])
+            for t in (a, b):
+                if slug(t) in clubs and (coming or (score(m) and now - dt.timedelta(hours=36) < when < now)):
+                    games.setdefault(slug(t), {})[m["matchID"]] = (when, [f"{a} - {b}"], title, "" if coming else score(m))
+    for i, when, a, b, cup in by_hand():
+        if not {slug(a), slug(b)} & set(clubs):
+            print("No club on the list in cups.txt:", a, "-", b)
+        for t in (a, b):
+            if slug(t) in clubs and when > now - dt.timedelta(hours=3):
+                games.setdefault(slug(t), {})[i] = (when, [f"{a} - {b}"], cup, "")
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
@@ -150,11 +184,11 @@ def main(out):
         for n, file in enumerate(c.get("files", [i])):
             rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TinyBus//Fixtures from OpenLigaDB (ODbL)//EN", f"X-WR-CALNAME:{text(c.get('names', [c['name']])[n])}"]
             for match, (when, titles, league, result) in mine:
-                rows += ["BEGIN:VEVENT", f"UID:{match}@openligadb.de", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(titles[n])}", f"DESCRIPTION:{text(league)}", *([f"X-TINYBUS-SCORE:{result}"] if result else []), "END:VEVENT"]
+                rows += ["BEGIN:VEVENT", f"UID:{match}@{'openligadb.de' if isinstance(match, int) else 'tinybus'}", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(titles[n])}", f"DESCRIPTION:{text(league)}", *([f"X-TINYBUS-SCORE:{result}"] if result else []), "END:VEVENT"]
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence.\n", encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup and the League Cup are filled in by hand, in `tools/cups.txt`.\n", encoding="utf-8")
     print(len(listed), "teams")
 
 
