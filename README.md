@@ -78,7 +78,7 @@ Any wire colours will do. Solder it, or don't: the same chassis fits both, and *
 
 To find the settings again, unplug the bus and plug it back in. The code is shown for 15 seconds.
 
-Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
+Giving it away? Under "Wifi and reset", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
 
 ## Home Assistant
 
@@ -88,9 +88,8 @@ Optional. The departures come straight from the timetable service either way, so
 
 It uses the ESPHome integration that comes with Home Assistant. You don't need HACS or any extra apps.
 
-This needs version 1.1 or newer. To update, download [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin) and upload it on the settings page of the bus, under "Wifi and updates". Your stops are kept.
+This needs version 1.1 or newer. From version 1.5.0 the bus can update by itself. If yours is older, install [the file](firmware/tinybus.ota.bin) once on its settings page. Your stops are kept. [How to update](firmware/README.md)
 
-Want new functions before they are fully tested? There is [a beta, and a way back](firmware/README.md).
 
 It runs on my own buses, and adding a brand new one works too. Does something not work? [Tell me here](https://github.com/karkandreas/tinybus/issues).
 
@@ -170,7 +169,7 @@ The bus can show the next thing in a calendar: a football match, a concert, bin 
 3. Want only some of the events? Enter a word that they have in common, such as `Champions League`.
 4. Press **Save**. Within a minute, the page shows the next event it found.
 
-You can add up to five calendars. The next event within a week appears for a few seconds about every other minute.
+You can add up to six calendars. The next event within a week appears for a few seconds about every other minute.
 
 **Your own events:** make a separate calendar in Google Calendar or iCloud, make it public, and paste its public link. Whatever you add on your phone then turns up on the bus, usually within six hours.
 

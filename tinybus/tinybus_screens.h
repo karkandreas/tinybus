@@ -1,6 +1,7 @@
 // The pictures on the round 240 x 240 screen.
 // Canvas L needs: clear(), text(x,y,font,rgb,s), width(font,s), dot(x,y,r,rgb), box(x,y,w,h,rgb), qr(x,y,size)
 #pragma once
+#include "tinybus_news.h"
 #include "tinybus_scores.h"
 #include "tinybus_texts.h"
 #include <cmath>
@@ -9,7 +10,7 @@ namespace tinybus {
 enum FontSize { HUGE_ = 0, LARGE = 1, SMALL = 2, TINY = 3, TIME = 4 };
 
 struct Picture {
-  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT, MATCH, OWN, TIMER } type{MESSAGE};
+  enum Type { MESSAGE, NOTE, GREETING, QR, NEXT, COUNTDOWN, LIST, EVENT, MATCH, OWN, TIMER, NEWS } type{MESSAGE};
   struct Row {
     std::string time, route, in;
     uint32_t c_time, c_route, c_in;
@@ -110,6 +111,10 @@ template<class L> void draw(L &l, const Picture &b) {
       line(l, y + 68, F(GREY), b.t4, 112, TINY);
       return;
     }
+    case Picture::NEWS:
+      wrapped(l, F(WHITE), b.t1, 5, 112);
+      line(l, 202, F(YELLOW), b.t2, 108, TINY);
+      return;
     case Picture::TIMER:
       // leave = how much of the ring is lit, in degrees. t2 is the time
       for (int a = 0; a < 360; a += 3) {
@@ -351,6 +356,13 @@ template<class Clock> Picture list_picture(const Page &p, time_t now, const Conf
 inline std::string event_title(const std::string &s) {
   std::string home, away;
   return teams(s, home, away) ? home + " –\n" + away : s;
+}
+inline Picture news_picture(const std::string &title, const std::string &source) {
+  Picture b;
+  b.type = Picture::NEWS;
+  b.t1 = title;
+  b.t2 = source;
+  return b;
 }
 // 30.12, or 12/30 with a 12-hour clock
 inline std::string short_date(int64_t day, const Config &o) {

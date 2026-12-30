@@ -2,10 +2,12 @@
 #pragma once
 #include "tinybus_page.h"
 #include "tinybus_screens.h"
+#include "tinybus_update.h"
 
 #include "esphome/components/display/display.h"
 #include "esphome/components/font/font.h"
 #include "esphome/components/network/util.h"
+#include "esphome/components/ota/ota_backend_factory.h"
 #include "esphome/components/qr_code/qr_code.h"
 #include "esphome/components/time/posix_tz.h"
 #include "esphome/components/web_server_base/web_server_base.h"
@@ -103,6 +105,7 @@ class TinyBus final : public AsyncWebHandler {
     if (!s.empty() && !read_config(s, config_)) ESP_LOGW(TAG, "Saved settings could not be read");
     use_time_zone(config_.tz);
     key_ = read_nvs("fd_key");
+    just_updated_ = !read_nvs("updated").empty();
     own_ = read_nvs("own_c").size() == OWN_COLOURS ? 1 : 0;
     code_ = read_nvs("code");
     if (code_.size() != 8) {
@@ -144,6 +147,7 @@ class TinyBus final : public AsyncWebHandler {
       if (task_) xTaskNotifyGive(task_);
     }
     was_online_ = online;
+    if (just_updated_) check_update(online, ms);
 
     Picture b;
     turn_ = Turn();
@@ -241,8 +245,15 @@ class TinyBus final : public AsyncWebHandler {
           if (now % 128 < 72 + config_.show[SHOW_EVENT] + (p.t3.empty() ? 0 : 2)) b = p;  // the way there takes longer to read
         }
       }
+      // A headline, in the first half of the round
+      if (!football && info_on_ && calm && !night && !news_.empty() && config_.show[SHOW_NEWS] && now % 128 >= 40 && now % 128 < 40 + std::max(config_.show[SHOW_NEWS], news_seconds(news_))) {
+        bool test = b.test;
+        auto &h = news_[(size_t) (now / 128) % news_.size()];
+        b = news_picture(h.title, h.source);
+        b.test = test;
+      }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH)) {
+      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
@@ -279,6 +290,16 @@ class TinyBus final : public AsyncWebHandler {
           b = timer_picture(timer_, config_, up, now, clock);
           b.light = config_.light;
         }
+      }
+      // Is this a good moment for an update? Not when somebody follows a match, a timer or the next departure
+      bool match_near = football && (event_.on || (!event_.title.empty() && event_.minutes < 60));
+      for (auto &x : followed_) match_near = match_near || (now >= x.event.at && now - x.event.at < 3 * 3600);
+      bool leaving = !night && next_.found && next_.leave < 5;
+      quiet_ = timer_.state == Timer::OFF && !preview_ && !match_near;
+      very_quiet_ = quiet_ && !leaving;
+      if (update_percent_ >= 0) {
+        b = message(STRINGS[config_.language].updating, std::to_string((int) update_percent_) + " %", STRINGS[config_.language].keep_power);
+        b.light = std::max(30, config_.light);
       }
     }
     if (!drawn_ || !(b == picture_)) {
@@ -445,11 +466,24 @@ class TinyBus final : public AsyncWebHandler {
         d["freeLowest"] = (uint32_t) heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
         d["errors"] = errors_;
         d["httpStatus"] = (int) http_status_;
+        d["update"]["percent"] = (int) update_percent_;
+        d["update"]["failed"] = (bool) update_failed_;
+        d["update"]["possible"] = !release_base(contact_).empty();
         int64_t up = esp_timer_get_time() / 1000;
         d["timer"]["state"] = timer_state(timer_);
         d["timer"]["up"] = timer_.state == Timer::UP;
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
+        JsonArray n = d["news"].to<JsonArray>();
+        for (auto &f : feeds_) {
+          JsonObject x = n.add<JsonObject>();
+          x["url"] = f.url;
+          x["ok"] = f.ok;
+          x["source"] = f.source;
+          x["seen"] = f.seen;
+          JsonArray k = x["titles"].to<JsonArray>();
+          for (auto &q : f.titles) k.add(q);
+        }
         JsonArray a = d["calendars"].to<JsonArray>();
         time_t now = clock_now();
         for (auto &k : calendars_) {
@@ -487,6 +521,10 @@ class TinyBus final : public AsyncWebHandler {
           x["rssi"] = s.get_rssi();
           x["locked"] = locked;
         }
+      } else if (u.rfind("/api/picture/", 0) == 0) {  // the picture in the same parts as it was sent, for the setup file
+        int part = atoi(u.c_str() + 13);
+        std::string data = own_ == 0 || part < 0 || part > OWN_PARTS ? "" : read_nvs(part < OWN_PARTS ? ("own_" + std::to_string(part)).c_str() : "own_c");
+        d["data"] = base64_write(data);
       } else {
         r->send(404);
         return;
@@ -526,6 +564,10 @@ class TinyBus final : public AsyncWebHandler {
   }
   bool post(const std::string &u, const std::string &k) {
     if (u == "/api/config") {
+      // A settings page that was open during an update knows other settings than this version, and would delete the new ones
+      JsonDocument page, only;
+      only["page"] = true;
+      if (deserializeJson(page, k, DeserializationOption::Filter(only)) || strcmp(version_, page["page"] | "") != 0) return false;
       Config o;
       if (!read_config(k, o)) return false;
       std::lock_guard<std::mutex> lock(m_);
@@ -554,6 +596,15 @@ class TinyBus final : public AsyncWebHandler {
       else if (what == "pause") pause_timer();
       else if (what == "stop") stop_timer();
       else return false;
+      return true;
+    }
+    if (u == "/api/update") {  // the newest version of the chosen kind, now, also when that is an older one
+      if (!d["beta"].is<bool>() || release_base(contact_).empty()) return false;
+      std::lock_guard<std::mutex> lock(m_);
+      update_beta_ = d["beta"];
+      update_wanted_ = true;
+      update_failed_ = false;
+      if (task_) xTaskNotifyGive(task_);
       return true;
     }
     if (u == "/api/preview") {  // pretend that it's another time for three minutes, with real departures for that time
@@ -749,9 +800,11 @@ class TinyBus final : public AsyncWebHandler {
     have[SHOW_TABLE] = !pages.empty();
     have[SHOW_RESULT] = last && !config_.hide && last != f;
     have[SHOW_PICTURE] = own_ != 0 && info_on_;
+    have[SHOW_NEWS] = !news_.empty() && !config_.hide && info_on_;  // a headline can give the score away
     have[SHOW_BUS] = bus;
-    turn_ = turn_of(config_, have, now);
+    turn_ = turn_of(config_, have, now, news_seconds(news_));
     size_t turn = turn_.round;
+    if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_);
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
@@ -808,6 +861,7 @@ class TinyBus final : public AsyncWebHandler {
       if (task_) xTaskNotifyGive(task_);
     }
     if (!ssid.empty()) wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
+    if (restart_) App.safe_reboot();
     if (forget) {
       // ESPHome keeps wifi in its own area, the trips are in ours
       erase_nvs("esphome");
@@ -1050,6 +1104,84 @@ class TinyBus final : public AsyncWebHandler {
     std::lock_guard<std::mutex> lock(m_);
     calendars_ = std::move(fresh);
   }
+  // ---- news: twice an hour, and right after it is changed ----
+  void read_news(NewsFeed &f, const std::vector<std::string> &clubs, const std::string &words) {
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = f.url.c_str();
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 2048;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    NewsReader reader;
+    reader.clubs = clubs;
+    reader.words = words;
+    size_t total = 0;
+    bool ok = false;
+    if (c != nullptr) {
+      esp_http_client_set_header(c, "Accept", "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5");
+      for (int jump = 0; jump < 5; jump++) {
+        ok = request(c, "", [&](const char *p, size_t n) {
+          total += n;
+          return total < 1000000 && reader.feed(p, n);
+        });
+        int s = http_status_;
+        if (s != 301 && s != 302 && s != 303 && s != 307 && s != 308) break;
+        if (esp_http_client_set_redirection(c) != ESP_OK) break;
+      }
+      esp_http_client_cleanup(c);
+    }
+    ok = ok && reader.ok();
+    ESP_LOGI(TAG, "News: HTTP %d, %u bytes, %u headlines", (int) http_status_, (unsigned) total, (unsigned) reader.out.size());
+    f.ok = ok;
+    f.seen = reader.seen;
+    if (!ok) return;  // the old headlines are kept
+    f.titles = std::move(reader.out);
+    f.source = reader.source;
+  }
+  void fetch_news() {
+    std::vector<std::string> want, clubs;
+    std::vector<NewsFeed> feeds;
+    std::string words;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      want = config_.news;
+      for (auto &u : want) {
+        NewsFeed f;
+        f.url = u;
+        for (auto &old : feeds_)
+          if (old.url == u) f = old;
+        feeds.push_back(f);
+      }
+      words = config_.news_words;
+      if (config_.mode == FOOTBALL && words.empty() && !want.empty()) {
+        time_t now = ::time(nullptr);
+        auto games = all_matches(now);
+        for (size_t i = 0; i < calendars_.size(); i++) {
+          std::string c = calendar_club(games, i, calendars_[i].from.url);
+          if (!c.empty()) clubs.push_back(c);
+        }
+      }
+      if (want.empty()) {
+        feeds_.clear();
+        news_.clear();
+      }
+    }
+    std::vector<std::string> asked = want;  // other clubs or words need another look at the feeds
+    asked.push_back(words);
+    asked.insert(asked.end(), clubs.begin(), clubs.end());
+    bool changed = asked != news_asked_, all = true;
+    news_asked_ = asked;
+    if (want.empty() || (!changed && (int32_t) (millis() - news_next_) < 0)) return;
+    for (auto &f : feeds) read_news(f, clubs, words), all = all && f.ok;
+    news_next_ = millis() + ((all ? 1800 : 3600) + esp_random() % 300) * 1000;
+    auto round = news_round(feeds);
+    std::lock_guard<std::mutex> lock(m_);
+    feeds_ = std::move(feeds);
+    news_ = std::move(round);
+  }
   // ---- the way to the events: Entur only, for calendars where it's chosen ----
   struct WayState {
     time_t at{0};
@@ -1280,17 +1412,127 @@ class TinyBus final : public AsyncWebHandler {
     }
     return open.empty() ? 0 : 30;
   }
+  // ---- new versions, from the project's own files on GitHub ----
+  template<class Sink> bool download(const std::string &url, Sink sink) {
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = url.c_str();
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 20000;
+    cfg.buffer_size = 2048;
+    cfg.buffer_size_tx = 3072;  // GitHub sends us on to a very long address
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c == nullptr) return false;
+    int before = http_status_;
+    bool ok = false;
+    for (int jump = 0; jump < 4; jump++) {
+      ok = request(c, "", sink);
+      int s = http_status_;
+      if ((s != 301 && s != 302 && s != 303 && s != 307 && s != 308) || esp_http_client_set_redirection(c) != ESP_OK) break;
+    }
+    ESP_LOGI(TAG, "%s: HTTP %d", url.c_str(), (int) http_status_);
+    http_status_ = before;
+    esp_http_client_cleanup(c);
+    return ok;
+  }
+  bool install(const Release &r) {
+    auto backend = ota::make_ota_backend();
+    if (backend->begin(r.size) != ota::OTA_RESPONSE_OK) return false;
+    backend->set_update_md5(r.md5.c_str());
+    size_t done = 0;
+    bool ok = true;
+    update_percent_ = 0;
+    auto take = [&](char *p, size_t n) {
+      ok = done + n <= r.size && backend->write((uint8_t *) p, n) == ota::OTA_RESPONSE_OK;
+      done += n;
+      update_percent_ = (int) (done * 100 / r.size);
+      return ok;
+    };
+    bool got = download(release_page(contact_, r), take);
+    if (!got && done == 0) got = download(release_base(contact_) + r.file, take);
+    ok = got && ok && done == r.size;
+    if (ok) ok = backend->end() == ota::OTA_RESPONSE_OK;  // also checks the fingerprint of the file
+    else backend->abort();
+    if (!ok) update_percent_ = -1;
+    return ok;
+  }
+  void fetch_update() {
+    bool wanted, beta, automatic;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      wanted = update_wanted_;
+      update_wanted_ = false;
+      automatic = config_.auto_update;
+      beta = wanted ? update_beta_ : config_.beta;
+    }
+    if (restart_ || release_base(contact_).empty()) return;
+    if (update_next_ == 0) update_next_ = std::max<uint32_t>(1, millis() + (600 + esp_random() % 600) * 1000);  // let the bus settle first
+    if (!wanted && (!automatic || (int32_t) (millis() - update_next_) < 0)) return;
+    auto later = [&](uint32_t seconds) { update_next_ = std::max<uint32_t>(1, millis() + seconds * 1000); };
+    if (wanted || release_.version.empty() || release_beta_ != beta) {
+      std::string list;
+      bool ok = download(release_base(contact_) + "firmware/latest.json", [&](char *p, size_t n) {
+        list.append(p, n);
+        return list.size() < 4096;
+      });
+      release_beta_ = beta;
+      if (!ok || !read_release(list, beta, release_)) {
+        release_ = Release();
+        if (wanted) update_failed_ = true;
+        else later(3600);
+        return;
+      }
+      release_seen_ = millis();
+    }
+    if (!wanted) {
+      // A version that has been tried once is not tried again by itself. Then a bad one can't come back every night
+      if (compare_versions(release_.version, version_) <= 0 || read_nvs("tried") == release_.version) {
+        release_ = Release();
+        return later(24 * 3600 + esp_random() % 3600);
+      }
+      bool long_wait = millis() - release_seen_ > 36 * 3600000u;
+      if (!(very_quiet_ || (long_wait && quiet_))) return later(240);
+    }
+    ESP_LOGI(TAG, "Updating from %s to %s", version_, release_.version.c_str());
+    write_nvs("tried", release_.version);
+    if (install(release_)) {
+      write_nvs("updated", "1");
+      vTaskDelay(pdMS_TO_TICKS(1500));  // so that the phone sees 100 %
+      restart_ = true;
+      return;
+    }
+    update_failed_ = true;
+    forget_nvs("tried");  // the download failed, not the version
+    release_ = Release();
+    later(6 * 3600);
+  }
+  // After an update: a version that crashes is taken back by the start-up program. One that can't get on wifi is taken back here
+  void check_update(bool online, uint32_t ms) {
+    if (online && ms - online_ms_ > 60000) {
+      just_updated_ = false;
+      forget_nvs("updated");
+    } else if (!has_been_online_ && ms - started_ > 15 * 60000) {
+      just_updated_ = false;
+      forget_nvs("updated");
+      const esp_partition_t *old = esp_ota_get_next_update_partition(nullptr);
+      ESP_LOGW(TAG, "No wifi after the update, going back");
+      if (old != nullptr && esp_ota_set_boot_partition(old) == ESP_OK) App.safe_reboot();
+    }
+  }
   void fetch_loop() {
     uint32_t wait = 1, buses_next = 0;
     bool ok = true;
     while (true) {
       bool woken = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait * 1000)) > 0;
-      bool ready, football;
+      bool ready, football, connected;
       {
         std::lock_guard<std::mutex> lock(m_);
         ready = online_ && clock_ok_ && (!config_.trips.empty() || !config_.calendars.empty());
         football = config_.mode == FOOTBALL;
+        connected = online_ && clock_ok_;
       }
+      if (connected) fetch_update();
       if (!ready) {
         wait = 2;
         continue;
@@ -1299,7 +1541,7 @@ class TinyBus final : public AsyncWebHandler {
       bool due = !football || woken || buses_next == 0 || (int32_t) (millis() - buses_next) >= 0;
       if (due) ok = fetch();
       int status = http_status_;
-      if (ok || football) fetch_calendars(), fetch_ways();  // the matches don't need the timetable service
+      if (ok || football) fetch_calendars(), fetch_ways(), fetch_news();  // the matches don't need the timetable service
       int hurry = football ? fetch_scores() : 0;
       vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
       std::lock_guard<std::mutex> lock(m_);
@@ -1321,6 +1563,7 @@ class TinyBus final : public AsyncWebHandler {
   TaskHandle_t task_{nullptr};
   Picture picture_;
   std::string qr_text_, code_, body_;
+  bool just_updated_{false};
   bool running_{false}, drawn_{false}, was_online_{false}, has_been_online_{false}, address_shown_{false};
   uint32_t started_{0}, online_ms_{0};
 
@@ -1331,7 +1574,11 @@ class TinyBus final : public AsyncWebHandler {
   uint32_t evening_edition_{0};
   uint8_t evening_mask_{0};
   std::vector<Calendar> calendars_asked_;
-  uint32_t calendars_next_{0}, scores_next_{0}, scores_quiet_{0};
+  std::vector<std::string> news_asked_;
+  uint32_t news_next_{0}, calendars_next_{0}, scores_next_{0}, scores_quiet_{0};
+  Release release_;
+  bool release_beta_{false};
+  uint32_t update_next_{0}, release_seen_{0};
   int calls_left_{10}, calls_reset_{60};
   std::string own_stop_id_;
   Position own_stop_;
@@ -1341,11 +1588,14 @@ class TinyBus final : public AsyncWebHandler {
   std::atomic<uint32_t> info_seen_ms_{0}, own_until_{0};
   std::atomic<int> scores_status_{0};
   std::atomic<bool> scores_again_{false};
+  std::atomic<int> update_percent_{-1};  // -1 = no update is running
+  std::atomic<bool> update_failed_{false}, restart_{false}, quiet_{false}, very_quiet_{false};
   std::atomic<int> own_{0};  // 0 = no picture
   std::mutex m_;  // everything below is shared between the tasks
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  bool update_wanted_{false}, update_beta_{false};
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;
   Next next_;
@@ -1360,6 +1610,8 @@ class TinyBus final : public AsyncWebHandler {
   time_t fetched_{0};
   std::vector<Board> boards_;
   std::vector<CalendarState> calendars_;
+  std::vector<NewsFeed> feeds_;
+  std::vector<Headline> news_;
   std::vector<WayState> ways_;
 };
 
