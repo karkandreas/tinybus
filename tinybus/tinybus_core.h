@@ -73,7 +73,7 @@ struct Config {
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
   int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7], SHOW_SECONDS[8]};
   std::vector<std::string> news;             // the addresses of news feeds (RSS or Atom). Empty = no news
-  bool auto_update{false};                   // look for a new version once a day and install it
+  bool auto_update{true};                    // look for a new version once a day and install it. On for a new bus, but off when the saved settings are from before this existed
   bool beta{false};                          // which versions: the betas too, or only the tested ones
   std::string news_words;                    // only headlines with one of these. Empty = those that name your clubs
   std::vector<Trip> trips;
