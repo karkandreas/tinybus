@@ -20,7 +20,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Version 1.3.0 has a [football mode](https://karkandreas.github.io/tinybus/football.html). **TinyChampions**, a red parade bus for football fans, is built and running. It comes on MakerWorld as a model of its own soon.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: a [timer and stopwatch](#timer-and-stopwatch), and a choice of what the screen shows. There is also a [football mode](https://karkandreas.github.io/tinybus/football.html). **TinyChampions**, a red parade bus for football fans, is built and running. It comes on MakerWorld as a model of its own soon.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 
@@ -180,6 +180,34 @@ You can add up to five calendars. The next event within a week appears for a few
 **Privacy:** the bus fetches the calendar straight from the link. With the way there turned on, it sends the place and the time to Entur, but never the title. Anyone on your wifi can open the settings page and see the link, so don't use a private calendar.
 
 **Not supported:** repeats such as "the second Tuesday of the month", and calendars that need a login.
+
+## Timer and stopwatch
+
+<img src="docs/photos/timer.png" width="420" alt="Three screens: a timer named Pasta with 8:12 left, the timer finished, and a stopwatch at 1:15">
+
+Open the bus's address followed by `/timer` on your phone, for example `http://192.168.1.50/timer`, and add it to your home screen. Then a timer is two taps away. It is also at the top of the settings page. The timer fills the whole screen until it is done or stopped, also at night, and blinks when the time is up.
+
+The bus has no sound. With [Home Assistant](#home-assistant) you can play one: the bus has the numbers and buttons **Start timer**, **Stop timer** and **Start stopwatch**, an action `start_timer` with seconds and a name, and a sensor, **Timer finished**, that turns on when the time is up.
+
+```yaml
+alias: Sound when the timer is done
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.tinybus_xxxxxx_timer_finished
+    to: "on"
+actions:
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.kitchen
+    data:
+      media:
+        media_content_id: media-source://media_source/local/bell.mp3
+        media_content_type: music
+```
+
+## What the screen shows
+
+Pictures, lists and tables take turns. On the settings page you can turn each of them off, and choose how many seconds it stays.
 
 ## Football
 
