@@ -1,5 +1,5 @@
 """Makes one small calendar per football club and national team, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
-Runs on GitHub three times a day (.github/workflows/fixtures.yml), so the sources are asked once for everybody and not by every bus.
+Runs on GitHub six times a day (.github/workflows/fixtures.yml), so the sources are asked once for everybody and not by every bus.
 Match data: OpenLigaDB (https://www.openligadb.de), Open Database License (ODbL) 1.0. The files made here have the same licence."""
 import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.parse, urllib.request, zoneinfo
 
@@ -118,6 +118,27 @@ def score(m):
     return f"{r['pointsTeam1']}-{r['pointsTeam2']}"
 
 
+# Who scored, "Bassey 12;Hincapie 20, Tzolis 41": the home team, then the away team. Volunteers write the names,
+# often some hours after the match, so this is empty until every goal has one
+def scorers(m):
+    sides, before = ({}, {}), (0, 0)
+    goals = sorted(m.get("goals") or [], key=lambda g: ((g.get("scoreTeam1") or 0) + (g.get("scoreTeam2") or 0)))
+    if not score(m) or f"{before[0]}-{before[1]}" == score(m):
+        return ""
+    for g in goals:
+        after = (g.get("scoreTeam1") or 0, g.get("scoreTeam2") or 0)
+        who = re.sub(r"^(?:\S{1,2}\.[\s-]*)+", "", re.sub(r"[,;\\\s]+", " ", g.get("goalGetterName") or "")).strip()
+        if not who or after not in ((before[0] + 1, before[1]), (before[0], before[1] + 1)):
+            return ""
+        when = f"{g['matchMinute']}" if g.get("matchMinute") else ""
+        when += " (og)" if g.get("isOwnGoal") else " (p)" if g.get("isPenalty") else ""
+        sides[after[1] > before[1]].setdefault(who, []).append(when.strip())
+        before = after
+    if f"{before[0]}-{before[1]}" != score(m):
+        return ""
+    return ";".join(", ".join(f"{who} {', '.join(x for x in when if x)}".strip() for who, when in side.items()) for side in sides)
+
+
 def country(t):
     return next((c for c in COUNTRIES if t["teamName"].strip() in c), [name(t)] * 4)
 
@@ -175,7 +196,7 @@ def wikipedia(page, **how):
 
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
-    clubs, games = {}, {}
+    clubs, games, who = {}, {}, {}
     for key, title, table in LEAGUES:
         found = 0
         for m in get(key.replace("2026", str(season))):
@@ -196,6 +217,7 @@ def main(out):
                 if coming or (score(m) and now - dt.timedelta(hours=36) < when < now):
                     both = list(zip(country(a), country(b))) if nation else [(name(a), name(b))]
                     games.setdefault(i, {})[m["matchID"]] = (when, [f"{x} - {y}" for x, y in both], title, "" if coming else score(m))
+                    who[m["matchID"]] = scorers(m)
         print(title, found, "matches")
         if found < (20 if title == NATIONS else 100):
             sys.exit(f"Too few matches in {title}. The old files stay as they are.")
@@ -207,6 +229,7 @@ def main(out):
             for t in (a, b):
                 if slug(t) in clubs and (coming or (score(m) and now - dt.timedelta(hours=36) < when < now)):
                     games.setdefault(slug(t), {})[m["matchID"]] = (when, [f"{a} - {b}"], title, "" if coming else score(m))
+                    who[m["matchID"]] = scorers(m)
     for page, title in PAGES:
         all = wikipedia(f"{season}–{(season + 1) % 100:02} {page}")
         print(title, len(all), "matches")
@@ -237,11 +260,11 @@ def main(out):
         for n, file in enumerate(c.get("files", [i])):
             rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TinyBus//Fixtures from OpenLigaDB (ODbL)//EN", f"X-WR-CALNAME:{text(c.get('names', [c['name']])[n])}"]
             for match, (when, titles, league, result) in mine:
-                rows += ["BEGIN:VEVENT", f"UID:{match}@{'openligadb.de' if isinstance(match, int) else 'tinybus'}", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(titles[n])}", f"DESCRIPTION:{text(league)}", *([f"X-TINYBUS-SCORE:{result}"] if result else []), "END:VEVENT"]
+                rows += ["BEGIN:VEVENT", f"UID:{match}@{'openligadb.de' if isinstance(match, int) else 'tinybus'}", f"DTSTAMP:{now:%Y%m%dT%H%M%SZ}", f"DTSTART:{when:%Y%m%dT%H%M%SZ}", f"DTEND:{when + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}", f"SUMMARY:{text(titles[n])}", f"DESCRIPTION:{text(league)}", *([f"X-TINYBUS-SCORE:{result}"] if result else []), *([f"X-TINYBUS-GOALS:{who[match]}"] if result and who.get(match) else []), "END:VEVENT"]
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup and the qualifying for Euro 2028 come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, six times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup and the qualifying for Euro 2028 come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
     print(len(listed), "teams")
 
 

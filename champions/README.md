@@ -38,7 +38,7 @@ TinyChampions and [TinyBus](../README.md) share one program, so both get everyth
 | [`tinybus/tinybus_colours.h`](../tinybus/tinybus_colours.h) | The colours of about 200 clubs |
 | [`tinybus/tinybus_calendar.h`](../tinybus/tinybus_calendar.h) | Reads the match calendars |
 | [`tinybus/tinybus_news.h`](../tinybus/tinybus_news.h) | Picks the headlines |
-| [`tools/fixtures.py`](../tools/fixtures.py) | Makes the match list, three times a day |
+| [`tools/fixtures.py`](../tools/fixtures.py) | Makes the match list, six times a day |
 | [`docs/champions-signs.html`](../docs/champions-signs.html) | The sign designer |
 
 Ready-made files are in [`firmware/`](../firmware), and what has changed is in the [version history](../CHANGELOG.md). Is your club missing, or its colour wrong? [Tell me](https://github.com/karkandreas/tinybus/issues).
