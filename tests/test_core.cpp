@@ -46,7 +46,15 @@ int main() {
       CHECK(x.ok() && x.source == "The Guardian" && x.out.size() == 3);
       if (x.out.size() == 3) CHECK(x.out[0] == "Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99" && x.out[1] == "Transfer & injury \xE2\x80\x93 new 5 < 6" && x.out[2] == "Gabriel scores twice at Goodison !" && x.seen == 6);
     }
-    for (const char *yes : {"Saka is back in training", "Arsenal sign Olise for \xC2\xA3" "90m", "Viking slo Brann med 3-0", "Rice: \xE2\x80\x98I live for these nights\xE2\x80\x99 says Arteta"}) CHECK(tells_something(yes));
+    for (const char *yes : {"Saka is back in training", "Arsenal sign Olise for \xC2\xA3" "90m", "Viking slo Brann med 3-0", "Rice: \xE2\x80\x98I live for these nights\xE2\x80\x99 says Arteta", "Spillerb\xC3\xB8rs: Saka best med 9, Havertz svakest", "Arsenal ratings: Saka 9/10 in 2-1 win", "Arsenal must use 'special talent' Dowman - Arteta", "David Raya feels Premier League is harder after latest hit to Arsenal\xE2\x80\x99s title defence"}) CHECK(tells_something(yes));
+    for (const char *no : {"Tom Jenkins\xE2\x80\x99s best sport photographs of 2026", "Youth, exits and a left-side issue - Arsenal's transfer dilemmas", "Sutton's predictions v superstar DJ Paul Oakenfold", "Disasi defiant, Izolis struggles - Palace v Arsenal ratings", "How Arsenal won the title in the last minute", "Spillerb\xC3\xB8rs: Arsenal - Palace 2-1", "Arsenal player ratings: the 2026 season", "Slik kan Arsenal vinne ligaen i mai"}) CHECK(!tells_something(no));
+    CHECK(names_club("Arteta: Arsenal\xE2\x80\x99s season starts now", "Arsenal") && names_club("Arsenals Saka er skadet", "Arsenal") && !names_club("Pochettino avoids the table", "Arsenal"));
+    CHECK(names_club("Man Utd sign a new striker", "Manchester United") && !names_club("Leeds United sign a new striker", "Manchester United") && !names_club("Man City sign a new striker", "Manchester United") && names_club("Spurs draw again", "Tottenham Hotspur"));
+    CHECK(names_club("Hauge blir i Bod\xC3\xB8/Glimt", "Bod\xC3\xB8/Glimt") && names_club("FC Bayern verliert", "FC Bayern M\xC3\xBCnchen"));
+    CHECK(has_word("Bukayo Saka is back", "arteta, saka") && has_word("Declan Rice: we are ready", "declan rice") && !has_word("The price is right", "rice") && !has_word("Saka", " , "));
+    { Config a, b; CHECK(read_config(R"({"newsWords":"Saka, Rice","trips":[]})", a) && a.news_words == "Saka, Rice" && read_config(config_json(a), b) && b.news_words == a.news_words); }
+    { NewsReader x; x.clubs = {"Everton"}; x.feed(rss.data(), rss.size()); CHECK(x.ok() && x.out.empty() && x.seen == 6); }
+    { NewsReader x; x.words = "gabriel"; x.feed(rss.data(), rss.size()); CHECK(x.out.size() == 1); }
     for (const char *no : {"", "Transfer news", "Arsenal injury news", "Who will win the Premier League this year?", "Fulham v Arsenal: Premier League \xE2\x80\x93 live!", "Arsenal beat Fulham at the Cottage live", "Football quiz: name every Arsenal captain", "Mikel Arteta gives a long injury update about Saka and Gabriel and Rice and all of the others before the match on Friday"}) CHECK(!tells_something(no));
     std::string many = "<feed xmlns=\"a\"><title type=\"text\">Club</title>";
     for (int i = 0; i < 9; i++) many += "<entry><title type=\"html\">Arsenal sign player number " + std::to_string(i) + "</title></entry>";

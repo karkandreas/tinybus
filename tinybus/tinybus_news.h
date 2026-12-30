@@ -1,6 +1,6 @@
 // Headlines from a news feed that the owner has chosen. Reads RSS and Atom as a stream and keeps only the first titles.
 #pragma once
-#include "tinybus_core.h"
+#include "tinybus_scores.h"
 
 namespace tinybus {
 inline void add_utf8(std::string &out, uint32_t c) {
@@ -55,6 +55,19 @@ inline std::string news_text(const std::string &raw, size_t max) {
   return clean(out.c_str(), max);
 }
 
+// A mark from 1 to 10: "Saka 9/10", "Saka gets an 8". Not the 2-1 of a match, a year or a shirt number like 41
+inline bool has_mark(const std::string &s) {
+  for (size_t i = 0; i < s.size(); i++) {
+    if (!isdigit((unsigned char) s[i])) continue;
+    size_t e = i;
+    while (e < s.size() && isdigit((unsigned char) s[e])) e++;
+    int n = e - i > 2 ? 0 : atoi(s.substr(i, e - i).c_str());
+    bool score = (i > 0 && (s[i - 1] == '-' || (unsigned char) s[i - 1] >= 0x80)) || (e < s.size() && (s[e] == '-' || (unsigned char) s[e] >= 0x80));
+    if (n >= 1 && n <= 10 && !score) return true;
+    i = e;
+  }
+  return false;
+}
 // Does the headline tell something by itself? "Transfer news" and "Arsenal v Fulham: live" don't, a question seldom does,
 // and one that is too long for the screen would lose its end
 inline bool tells_something(const std::string &title) {
@@ -63,16 +76,53 @@ inline bool tells_something(const std::string &title) {
   for (unsigned char c : title) letters += (c & 0xC0) != 0x80, words += c == ' ';
   if (words < 4 || letters < 20 || letters > 95 || title.back() == '?') return false;
   std::string s = " " + lower(title) + " ";
+  // These point to an article instead of telling the news
+  for (const char *w : {" how ", " why ", " what ", " who ", " where ", " when ", " which ", " meet ", " inside ", " hvordan ", " hvorfor ", " hva ", " hvem ", " slik ", " her ", " wie ", " warum ", " was ", " wer ", " so ", " c\xC3\xB3mo ", " por qu\xC3\xA9 ", " qu\xC3\xA9 "})
+    if (s.rfind(w, 0) == 0) return false;
+  for (const char *w : {"photo", "bilder", "gallery", "predict", "ranked", "ranking", "dilemma", "talking point", "things we ", "things to ", "lessons from", "preview", "fantasy", "opinion", "column", "in numbers", "in focus", "tickets", "best of ", "'s best ", "\xE2\x80\x99s best ", "of the week", "of the month", "round-up", "roundup", "how to ", "everything you", "all you need", "you need to know", "explained"})
+    if (s.find(w) != std::string::npos) return false;
   // "Arsenal v Fulham: live!", but not "I live for these nights"
   for (const char *w : {": live", "\xE2\x80\x93 live", "- live", "| live", " live ", " live! "}) {
     size_t at = s.rfind(w);
     if (at != std::string::npos && (w[0] != ' ' || at + strlen(w) == s.size())) return false;
   }
+  // Player ratings are fun when the mark is in the headline, not when one must open the article
+  for (const char *w : {"rating", "karakter", "spillerb\xC3\xB8rs", "b\xC3\xB8rsen", "einzelkritik"})
+    if (s.find(w) != std::string::npos && !has_mark(title)) return false;
   for (auto &c : s)
     if (strchr(".,:;!()[]\"|/", c)) c = ' ';
   for (const char *w : {" quiz ", " podcast ", " newsletter ", " as it happened ", " in pictures ", " video ", " watch ", " direkte ", " minutt for minutt ", " horoscope ", " liveticker ", " en directo ", " en vivo "})
     if (s.find(w) != std::string::npos) return false;
   return true;
+}
+// Does the headline name one of the clubs? "Man Utd" is Manchester United, but "City" alone can be anybody
+inline bool names_club(const std::string &title, const std::string &club) {
+  int sum = 0;
+  auto have = words_of(plain_letters(title));
+  auto family = [](const std::string &w) { return w == "man" ? std::string("manchester") : w == "utd" ? std::string("united") : w == "spurs" ? std::string("tottenham") : w; };
+  for (auto &w : words_of(plain_letters(club))) {
+    if (w.size() < 3) continue;
+    bool found = false;
+    for (auto &x : have) found = found || family(x) == family(w) || (w.size() > 4 && x.rfind(w, 0) == 0);  // "Arsenals"
+    if (found) sum += same_club(w, w);
+  }
+  return sum >= 4;
+}
+// The owner's own words, with commas between. "Saka, Arteta"
+inline bool has_word(const std::string &title, const std::string &words) {
+  std::string s = " " + plain_letters(title), w, l = plain_letters(words) + ",";
+  for (auto &c : s)
+    if ((unsigned char) c < 0x80 && !isalnum((unsigned char) c)) c = ' ';
+  for (char c : l) {
+    if (c != ',') {
+      if (c != ' ' || !w.empty()) w += c;
+      continue;
+    }
+    while (!w.empty() && w.back() == ' ') w.pop_back();
+    if (!w.empty() && s.find(" " + w) != std::string::npos) return true;
+    w.clear();
+  }
+  return false;
 }
 struct Headline {
   std::string title, source;
@@ -116,6 +166,8 @@ class NewsReader {
   static constexpr size_t MOST = 5;
   std::vector<std::string> out;
   std::string source;  // the name of the feed
+  std::vector<std::string> clubs;  // only news that names one of them...
+  std::string words;               // ...or one of these words. Both empty = everything
   int seen{0};         // all headlines, also those that say too little
 
   // False = enough, or this isn't a feed
@@ -156,6 +208,13 @@ class NewsReader {
   }
   bool ok() const { return feed_ && !bad_; }
 
+  bool wanted(const std::string &title) const {
+    if (!words.empty()) return has_word(title, words);
+    for (auto &c : clubs)
+      if (names_club(title, c)) return true;
+    return clubs.empty();
+  }
+
  private:
   enum { TEXT, TAG, CDATA, COMMENT } mode_{TEXT};
   void keep(char c) {
@@ -182,7 +241,7 @@ class NewsReader {
     if ((name == "/item" || name == "/entry") && item_) {
       item_ = false;
       seen++;
-      if (feed_ && tells_something(title_) && std::find(out.begin(), out.end(), title_) == out.end()) out.push_back(title_);
+      if (feed_ && tells_something(title_) && wanted(title_) && std::find(out.begin(), out.end(), title_) == out.end()) out.push_back(title_);
     }
     return out.size() < MOST && seen < 40;
   }

@@ -1074,7 +1074,7 @@ class TinyBus final : public AsyncWebHandler {
     calendars_ = std::move(fresh);
   }
   // ---- news: twice an hour, and right after it is changed ----
-  void read_news(NewsFeed &f) {
+  void read_news(NewsFeed &f, const std::vector<std::string> &clubs, const std::string &words) {
     std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
     esp_http_client_config_t cfg = {};
     cfg.url = f.url.c_str();
@@ -1085,6 +1085,8 @@ class TinyBus final : public AsyncWebHandler {
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     NewsReader reader;
+    reader.clubs = clubs;
+    reader.words = words;
     size_t total = 0;
     bool ok = false;
     if (c != nullptr) {
@@ -1109,8 +1111,9 @@ class TinyBus final : public AsyncWebHandler {
     f.source = reader.source;
   }
   void fetch_news() {
-    std::vector<std::string> want;
+    std::vector<std::string> want, clubs;
     std::vector<NewsFeed> feeds;
+    std::string words;
     {
       std::lock_guard<std::mutex> lock(m_);
       want = config_.news;
@@ -1121,15 +1124,27 @@ class TinyBus final : public AsyncWebHandler {
           if (old.url == u) f = old;
         feeds.push_back(f);
       }
+      words = config_.news_words;
+      if (config_.mode == FOOTBALL && words.empty() && !want.empty()) {
+        time_t now = time(nullptr);
+        auto games = all_matches(now);
+        for (size_t i = 0; i < calendars_.size(); i++) {
+          std::string c = calendar_club(games, i, calendars_[i].from.url);
+          if (!c.empty()) clubs.push_back(c);
+        }
+      }
       if (want.empty()) {
         feeds_.clear();
         news_.clear();
       }
     }
-    bool changed = want != news_asked_, all = true;
-    news_asked_ = want;
+    std::vector<std::string> asked = want;  // other clubs or words need another look at the feeds
+    asked.push_back(words);
+    asked.insert(asked.end(), clubs.begin(), clubs.end());
+    bool changed = asked != news_asked_, all = true;
+    news_asked_ = asked;
     if (want.empty() || (!changed && (int32_t) (millis() - news_next_) < 0)) return;
-    for (auto &f : feeds) read_news(f), all = all && f.ok;
+    for (auto &f : feeds) read_news(f, clubs, words), all = all && f.ok;
     news_next_ = millis() + ((all ? 1800 : 3600) + esp_random() % 300) * 1000;
     auto round = news_round(feeds);
     std::lock_guard<std::mutex> lock(m_);
