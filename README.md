@@ -170,7 +170,7 @@ The bus can show the next thing in a calendar: a football match, a concert, bin 
 3. Want only some of the events? Enter a word that they have in common, such as `Champions League`.
 4. Press **Save**. Within a minute, the page shows the next event it found.
 
-You can add up to five calendars. The next event within a week appears for a few seconds about every other minute.
+You can add up to six calendars. The next event within a week appears for a few seconds about every other minute.
 
 **Your own events:** make a separate calendar in Google Calendar or iCloud, make it public, and paste its public link. Whatever you add on your phone then turns up on the bus, usually within six hours.
 

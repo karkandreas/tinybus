@@ -14,7 +14,7 @@
 namespace tinybus {
 
 static constexpr size_t MAX_TRIPS = 4;
-static constexpr size_t MAX_CALENDARS = 5, MAX_CALENDAR_URL = 300;
+static constexpr size_t MAX_CALENDARS = 6, MAX_NEWS = 3, MAX_CALENDAR_URL = 300;
 enum Source { ENTUR = 0, TRANSITOUS = 1 };  // Norway / everywhere else
 enum Mode { M_OTHER, M_BUS, M_TRAM, M_METRO, M_RAIL, M_BOAT };
 
@@ -54,8 +54,8 @@ struct Calendar {
 
 enum { CITY = 0, FOOTBALL = 1 };
 // The pictures that take turns, and how many seconds each of them stays. 0 = never
-enum Show { SHOW_MAIN, SHOW_FIXTURES, SHOW_TABLE, SHOW_RESULT, SHOW_PICTURE, SHOW_BUS, SHOW_EVENT, SHOW_LIST, SHOWS };
-static constexpr int SHOW_SECONDS[SHOWS] = {9, 9, 9, 10, 8, 12, 8, 7}, SHOW_MOST[SHOWS] = {60, 60, 60, 60, 24, 60, 24, 24};
+enum Show { SHOW_MAIN, SHOW_FIXTURES, SHOW_TABLE, SHOW_RESULT, SHOW_PICTURE, SHOW_BUS, SHOW_EVENT, SHOW_LIST, SHOW_NEWS, SHOWS };
+static constexpr int SHOW_SECONDS[SHOWS] = {9, 9, 9, 10, 8, 12, 8, 7, 9}, SHOW_MOST[SHOWS] = {60, 60, 60, 60, 24, 60, 24, 24, 24};
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
   std::string league;                        // football: the tables to show, up to three codes from football-data.org: "PL,CL"
@@ -71,7 +71,8 @@ struct Config {
   int list{1};                               // list of departures: 0 never, 1 in the period below, 2 always
   int list_from{17 * 60}, list_to{4 * 60};
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
-  int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7]};
+  int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7], SHOW_SECONDS[8]};
+  std::vector<std::string> news;             // the addresses of news feeds (RSS or Atom). Empty = no news
   std::vector<Trip> trips;
   std::vector<Calendar> calendars;
 };
@@ -163,6 +164,18 @@ inline bool base64_read(const char *in, std::string &out) {
   return true;
 }
 
+inline std::string base64_write(const std::string &in) {
+  static const char ABC[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string out;
+  out.reserve((in.size() + 2) / 3 * 4);
+  for (size_t i = 0; i < in.size(); i += 3) {
+    uint32_t v = 0;
+    for (size_t k = 0; k < 3; k++) v = v << 8 | (i + k < in.size() ? (uint8_t) in[i + k] : 0);
+    for (size_t k = 0; k < 4; k++) out += i + k > in.size() ? '=' : ABC[v >> (18 - 6 * k) & 63];
+  }
+  return out;
+}
+
 // ---------- settings ----------
 inline void write_position(const Position &p, JsonArray a) {
   a.add(p.lat);
@@ -200,6 +213,8 @@ inline void write_config(const Config &o, JsonObject j) {
   j["listTo"] = o.list_to;
   j["mark"] = o.mark;
   j["markName"] = o.mark_name;
+  JsonArray n = j["news"].to<JsonArray>();
+  for (auto &s : o.news) n.add(s);
   for (int i = 0; i < SHOWS; i++) j["show"][i] = o.show[i];
   JsonArray a = j["trips"].to<JsonArray>();
   for (auto &r : o.trips) {
@@ -274,6 +289,10 @@ inline bool read_config(const std::string &text, Config &out) {
   o.list_to = clamp(d["listTo"] | 240, 0, 1439);
   o.mark = clean(d["mark"] | "", 30);
   o.mark_name = clean(d["markName"] | "", 20);
+  for (JsonVariant v : d["news"].as<JsonArray>()) {
+    std::string s = calendar_url(v | "");
+    if (!s.empty() && o.news.size() < MAX_NEWS && std::find(o.news.begin(), o.news.end(), s) == o.news.end()) o.news.push_back(s);
+  }
   for (int i = 0; i < SHOWS; i++) {
     int s = d["show"][i] | SHOW_SECONDS[i];
     o.show[i] = s <= 0 && i != SHOW_MAIN ? 0 : clamp(s, 3, SHOW_MOST[i]);
@@ -328,11 +347,13 @@ struct Turn {
   int what{SHOW_MAIN};
   size_t round{0};  // so that lists with several pages can turn them
 };
-inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now) {
-  static const int ORDER[] = {SHOW_PICTURE, SHOW_FIXTURES, SHOW_RESULT, SHOW_TABLE, SHOW_BUS};
+// news: how long the headlines need, when that is more than what is chosen
+inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now, int news = 0) {
+  static const int ORDER[] = {SHOW_PICTURE, SHOW_FIXTURES, SHOW_RESULT, SHOW_TABLE, SHOW_NEWS, SHOW_BUS};
+  auto seconds = [&](int i) { return i == SHOW_NEWS ? std::max(o.show[i], news) : o.show[i]; };
   int total = 0;
   for (int i : ORDER)
-    if (have[i] && o.show[i] > 0) total += o.show[SHOW_MAIN] + o.show[i];
+    if (have[i] && o.show[i] > 0) total += o.show[SHOW_MAIN] + seconds(i);
   Turn t;
   if (total == 0) return t;
   t.round = (size_t) (now / total);
@@ -340,7 +361,7 @@ inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now) {
   for (int i : ORDER) {
     if (!have[i] || o.show[i] <= 0) continue;
     if ((left -= o.show[SHOW_MAIN]) < 0) return t;
-    if ((left -= o.show[i]) < 0) {
+    if ((left -= seconds(i)) < 0) {
       t.what = i;
       return t;
     }

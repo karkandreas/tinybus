@@ -30,6 +30,30 @@ int main() {
   CHECK(!read_config("[]", c) && !read_config("{", c));
   CHECK(read_config(R"({"source":1,"language":9,"clock12":true,"light":500,"tz":{"std":-300,"dst":-240,"start":[3,2,0,7200],"end":[11,1,0,7200]},"trips":[{"fromId":"us x:1","from":"5 Av","walk":99,"towards":["Up","Down"],"lines":["M 1"]},{"fromId":""}]})", c));
   CHECK(c.language == 3 && c.light == 100 && c.tz.std == -300 && c.tz.start[1] == 2 && c.tz.end[0] == 11 && c.trips.size() == 1 && c.trips[0].walk == 60 && c.trips[0].towards.size() == 2);
+  {
+    Config n;
+    CHECK(read_config(R"({"news":[" https://example.com/rss ","x","https://example.com/rss","https://b.com/feed","https://c.com/feed","https://d.com/feed"]})", n) && n.news.size() == 3 && read_config(config_json(n), n) && n.news.size() == 3 && n.news[0] == "https://example.com/rss" && n.news[1] == "https://b.com/feed" && n.show[SHOW_NEWS] == 9);
+    CHECK(read_config(R"({"news":["javascript:1"]})", n) && n.news.empty());
+    std::string raw("\0\xff\x10pic", 6), back;
+    for (size_t i = 0; i <= raw.size(); i++) CHECK(base64_read(base64_write(raw.substr(0, i)).c_str(), back) && back == raw.substr(0, i));
+    CHECK(base64_write("ab") == "YWI=" && base64_write("abc") == "YWJj");
+    // News: read in pieces of every size
+    std::string rss = "\xEF\xBB\xBF<?xml version=\"1.0\"?><!-- <title>no</title> --><rss><channel><title>Arsenal | The Guardian</title><image><title>Logo</title></image><item><title><![CDATA[Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99]]></title><media:title>other</media:title><description>&lt;title&gt;x</description></item>"
+                      "<item><title>Transfer &amp;amp; injury &#8211; &lt;i&gt;new&lt;/i&gt; \n  5 &lt; 6</title></item><item><title/></item><item><title>Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99</title></item><item><title>Transfer news</title></item><item><title>Gabriel scores twice at Goodison \xF0\x9F\x94\xB4!</title></item></channel></rss>";
+    for (size_t piece = 1; piece < 60; piece++) {
+      NewsReader x;
+      for (size_t i = 0; i < rss.size(); i += piece) x.feed(rss.data() + i, std::min(piece, rss.size() - i));
+      CHECK(x.ok() && x.source == "The Guardian" && x.out.size() == 3);
+      if (x.out.size() == 3) CHECK(x.out[0] == "Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99" && x.out[1] == "Transfer & injury \xE2\x80\x93 new 5 < 6" && x.out[2] == "Gabriel scores twice at Goodison !" && x.seen == 6);
+    }
+    for (const char *yes : {"Saka is back in training", "Arsenal sign Olise for \xC2\xA3" "90m", "Viking slo Brann med 3-0", "Rice: \xE2\x80\x98I live for these nights\xE2\x80\x99 says Arteta"}) CHECK(tells_something(yes));
+    for (const char *no : {"", "Transfer news", "Arsenal injury news", "Who will win the Premier League this year?", "Fulham v Arsenal: Premier League \xE2\x80\x93 live!", "Arsenal beat Fulham at the Cottage live", "Football quiz: name every Arsenal captain", "Mikel Arteta gives a long injury update about Saka and Gabriel and Rice and all of the others before the match on Friday"}) CHECK(!tells_something(no));
+    std::string many = "<feed xmlns=\"a\"><title type=\"text\">Club</title>";
+    for (int i = 0; i < 9; i++) many += "<entry><title type=\"html\">Arsenal sign player number " + std::to_string(i) + "</title></entry>";
+    { NewsReader x; CHECK(!x.feed(many.data(), many.size()) && x.ok() && x.out.size() == 5 && x.source == "Club"); }
+    { NewsReader x; std::string h = "<!DOCTYPE html><html><title>Hi</title>"; CHECK(!x.feed(h.data(), h.size()) && !x.ok()); }
+    { NewsReader x; std::string h = "BEGIN:VCALENDAR"; x.feed(h.data(), h.size()); CHECK(!x.ok()); }
+  }
   Config c2;
   CHECK(read_config(config_json(c), c2) && config_json(c) == config_json(c2));
 
@@ -395,11 +419,19 @@ int main() {
     std::fill(all, all + SHOWS, true);
     CHECK(turn_of(o, have, 12345).what == SHOW_MAIN);
     int n[SHOWS]{};
-    for (int i = 0; i < 930; i++) n[turn_of(o, all, 1800000000 / 93 * 93 + i).what]++;
-    CHECK(n[SHOW_MAIN] == 450 && n[SHOW_TABLE] == 90 && n[SHOW_BUS] == 120 && n[SHOW_PICTURE] == 80 && n[SHOW_RESULT] == 100 && n[SHOW_FIXTURES] == 90 && n[SHOW_EVENT] == 0);
+    for (int i = 0; i < 1110; i++) n[turn_of(o, all, 1800000000 / 111 * 111 + i).what]++;
+    CHECK(n[SHOW_MAIN] == 540 && n[SHOW_NEWS] == 90 && n[SHOW_TABLE] == 90 && n[SHOW_BUS] == 120 && n[SHOW_PICTURE] == 80 && n[SHOW_RESULT] == 100 && n[SHOW_FIXTURES] == 90 && n[SHOW_EVENT] == 0);
     o.show[SHOW_TABLE] = 0;
     for (int i = 0; i < 300; i++) CHECK(turn_of(o, all, i).what != SHOW_TABLE);
-    CHECK(turn_of(o, all, 750).round == 10);
+    CHECK(turn_of(o, all, 930).round == 10);
+    int longer[SHOWS]{};
+    for (int i = 0; i < 960; i++) longer[turn_of(o, all, i, 12).what]++;
+    CHECK(longer[SHOW_NEWS] == 120 && longer[SHOW_BUS] == 120);
+    o.show[SHOW_NEWS] = 0;
+    for (int i = 0; i < 300; i++) CHECK(turn_of(o, all, i, 12).what != SHOW_NEWS);
+    CHECK(news_seconds({}) == 0 && news_seconds({{"Saka is back", ""}}) == 5 && news_seconds({{"a", ""}, {std::string(66, 'x'), ""}}) == 9 && news_seconds({{std::string(400, 'x'), ""}}) == 13);
+    auto all_news = news_round({{"u", "A", {"a1", "a2", "same"}, 3, true}, {"v", "B", {}, 0, false}, {"w", "C", {"same", "c2"}, 2, true}});
+    CHECK(all_news.size() == 4 && all_news[0].title == "a1" && all_news[1].source == "C" && all_news[2].title == "a2" && all_news[3].title == "c2" && news_round({}).empty());
     std::string games = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270327T170000Z\nSUMMARY:Norge - England\nX-TINYBUS-SCORE:2-1\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270330T184500Z\nSUMMARY:England - Norge\nX-TINYBUS-SCORE:2-x\nEND:VEVENT\nEND:VCALENDAR\n";
     auto read = [&](const char *now) {
       CalendarReader r("", TimeZone(), parse_time(now), EVENT_ON);

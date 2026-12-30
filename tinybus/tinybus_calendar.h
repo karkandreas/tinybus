@@ -189,7 +189,9 @@ class CalendarReader {
       return;
     }
     if (!event_ || inside_ > 0) return;
-    if (key == "SUMMARY") title_ = calendar_text(value, 90);
+    if (key == "SUMMARY") {
+      title_ = calendar_text(value, 90);
+    }
     if (key == "LOCATION") {
       // iPhones put the name and the address on separate lines
       for (size_t i = 0; (i = value.find("\\n", i)) != std::string::npos;) value.replace(i, 2, ", ");

@@ -241,8 +241,15 @@ class TinyBus final : public AsyncWebHandler {
           if (now % 128 < 72 + config_.show[SHOW_EVENT] + (p.t3.empty() ? 0 : 2)) b = p;  // the way there takes longer to read
         }
       }
+      // A headline, in the first half of the round
+      if (!football && info_on_ && calm && !night && !news_.empty() && config_.show[SHOW_NEWS] && now % 128 >= 40 && now % 128 < 40 + std::max(config_.show[SHOW_NEWS], news_seconds(news_))) {
+        bool test = b.test;
+        auto &h = news_[(size_t) (now / 128) % news_.size()];
+        b = news_picture(h.title, h.source);
+        b.test = test;
+      }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH)) {
+      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
@@ -450,6 +457,16 @@ class TinyBus final : public AsyncWebHandler {
         d["timer"]["up"] = timer_.state == Timer::UP;
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
+        JsonArray n = d["news"].to<JsonArray>();
+        for (auto &f : feeds_) {
+          JsonObject x = n.add<JsonObject>();
+          x["url"] = f.url;
+          x["ok"] = f.ok;
+          x["source"] = f.source;
+          x["seen"] = f.seen;
+          JsonArray k = x["titles"].to<JsonArray>();
+          for (auto &q : f.titles) k.add(q);
+        }
         JsonArray a = d["calendars"].to<JsonArray>();
         time_t now = clock_now();
         for (auto &k : calendars_) {
@@ -487,6 +504,10 @@ class TinyBus final : public AsyncWebHandler {
           x["rssi"] = s.get_rssi();
           x["locked"] = locked;
         }
+      } else if (u.rfind("/api/picture/", 0) == 0) {  // the picture in the same parts as it was sent, for the setup file
+        int part = atoi(u.c_str() + 13);
+        std::string data = own_ == 0 || part < 0 || part > OWN_PARTS ? "" : read_nvs(part < OWN_PARTS ? ("own_" + std::to_string(part)).c_str() : "own_c");
+        d["data"] = base64_write(data);
       } else {
         r->send(404);
         return;
@@ -749,9 +770,11 @@ class TinyBus final : public AsyncWebHandler {
     have[SHOW_TABLE] = !pages.empty();
     have[SHOW_RESULT] = last && !config_.hide && last != f;
     have[SHOW_PICTURE] = own_ != 0 && info_on_;
+    have[SHOW_NEWS] = !news_.empty() && !config_.hide && info_on_;  // a headline can give the score away
     have[SHOW_BUS] = bus;
-    turn_ = turn_of(config_, have, now);
+    turn_ = turn_of(config_, have, now, news_seconds(news_));
     size_t turn = turn_.round;
+    if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_);
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
@@ -1050,6 +1073,69 @@ class TinyBus final : public AsyncWebHandler {
     std::lock_guard<std::mutex> lock(m_);
     calendars_ = std::move(fresh);
   }
+  // ---- news: twice an hour, and right after it is changed ----
+  void read_news(NewsFeed &f) {
+    std::string agent = std::string("TinyBus/") + version_ + " (" + contact_ + ")";
+    esp_http_client_config_t cfg = {};
+    cfg.url = f.url.c_str();
+    cfg.user_agent = agent.c_str();
+    cfg.timeout_ms = 15000;
+    cfg.buffer_size = 1536;
+    cfg.buffer_size_tx = 2048;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    NewsReader reader;
+    size_t total = 0;
+    bool ok = false;
+    if (c != nullptr) {
+      esp_http_client_set_header(c, "Accept", "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5");
+      for (int jump = 0; jump < 5; jump++) {
+        ok = request(c, "", [&](const char *p, size_t n) {
+          total += n;
+          return total < 1000000 && reader.feed(p, n);
+        });
+        int s = http_status_;
+        if (s != 301 && s != 302 && s != 303 && s != 307 && s != 308) break;
+        if (esp_http_client_set_redirection(c) != ESP_OK) break;
+      }
+      esp_http_client_cleanup(c);
+    }
+    ok = ok && reader.ok();
+    ESP_LOGI(TAG, "News: HTTP %d, %u bytes, %u headlines", (int) http_status_, (unsigned) total, (unsigned) reader.out.size());
+    f.ok = ok;
+    f.seen = reader.seen;
+    if (!ok) return;  // the old headlines are kept
+    f.titles = std::move(reader.out);
+    f.source = reader.source;
+  }
+  void fetch_news() {
+    std::vector<std::string> want;
+    std::vector<NewsFeed> feeds;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      want = config_.news;
+      for (auto &u : want) {
+        NewsFeed f;
+        f.url = u;
+        for (auto &old : feeds_)
+          if (old.url == u) f = old;
+        feeds.push_back(f);
+      }
+      if (want.empty()) {
+        feeds_.clear();
+        news_.clear();
+      }
+    }
+    bool changed = want != news_asked_, all = true;
+    news_asked_ = want;
+    if (want.empty() || (!changed && (int32_t) (millis() - news_next_) < 0)) return;
+    for (auto &f : feeds) read_news(f), all = all && f.ok;
+    news_next_ = millis() + ((all ? 1800 : 3600) + esp_random() % 300) * 1000;
+    auto round = news_round(feeds);
+    std::lock_guard<std::mutex> lock(m_);
+    feeds_ = std::move(feeds);
+    news_ = std::move(round);
+  }
   // ---- the way to the events: Entur only, for calendars where it's chosen ----
   struct WayState {
     time_t at{0};
@@ -1299,7 +1385,7 @@ class TinyBus final : public AsyncWebHandler {
       bool due = !football || woken || buses_next == 0 || (int32_t) (millis() - buses_next) >= 0;
       if (due) ok = fetch();
       int status = http_status_;
-      if (ok || football) fetch_calendars(), fetch_ways();  // the matches don't need the timetable service
+      if (ok || football) fetch_calendars(), fetch_ways(), fetch_news();  // the matches don't need the timetable service
       int hurry = football ? fetch_scores() : 0;
       vTaskDelay(pdMS_TO_TICKS(1500));  // lets the main loop work out the next pause
       std::lock_guard<std::mutex> lock(m_);
@@ -1331,7 +1417,8 @@ class TinyBus final : public AsyncWebHandler {
   uint32_t evening_edition_{0};
   uint8_t evening_mask_{0};
   std::vector<Calendar> calendars_asked_;
-  uint32_t calendars_next_{0}, scores_next_{0}, scores_quiet_{0};
+  std::vector<std::string> news_asked_;
+  uint32_t news_next_{0}, calendars_next_{0}, scores_next_{0}, scores_quiet_{0};
   int calls_left_{10}, calls_reset_{60};
   std::string own_stop_id_;
   Position own_stop_;
@@ -1360,6 +1447,8 @@ class TinyBus final : public AsyncWebHandler {
   time_t fetched_{0};
   std::vector<Board> boards_;
   std::vector<CalendarState> calendars_;
+  std::vector<NewsFeed> feeds_;
+  std::vector<Headline> news_;
   std::vector<WayState> ways_;
 };
 
