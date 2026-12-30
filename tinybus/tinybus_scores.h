@@ -139,6 +139,15 @@ inline Phase phase_of(const Event &e, const Score *s, time_t now) {
   time_t passed = now - e.at;
   return passed >= 47 * 60 && passed < 62 * 60 ? Phase::BREAK : passed < 112 * 60 ? Phase::PLAY : Phase::NONE;
 }
+// Minutes played, 0-90. The service doesn't always give the minute. Then the clock is used: two halves of 45, and 17 minutes from the first to the second
+inline int played(const Event &e, const Score *s, time_t now) {
+  if (s && s->state == Score::DONE) return 90;
+  if (s && s->state == Score::BREAK) return 45;
+  int m = (int) ((now - e.at) / 60);
+  if (s && s->state == Score::PLAY && s->minute > 0) m = s->minute;
+  else m = m < 62 ? std::min(m, 45) : m - 17;
+  return std::clamp(m, 0, 90);
+}
 // Who has scored since last time: 1 = home, -1 = away, 0 = nobody. A goal that is taken back is not a goal
 inline int goal_in(const Score &before, const Score &now) {
   if (!before.known() || !now.known() || now.h < before.h || now.a < before.a) return 0;

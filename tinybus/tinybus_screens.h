@@ -20,6 +20,7 @@ struct Picture {
   std::vector<Row> rows;
   std::string t1, t2, t3, t4, t5, qr;
   uint32_t c4{0x969696}, c5{0x969696};
+  int played{0};  // minutes of the match, 0-90
   int leave{0};
   int light{100};
   int language{0};
@@ -153,7 +154,14 @@ template<class L> void draw(L &l, const Picture &b) {
           else l.dot(x, y, 1, F(0x3C3C3C));
         }
       } else if (b.c4 == RED || b.c4 == GREEN) {
-        ring_of_dots(l, 112, 6, 4, F(b.c4));
+        // How much of the match has been played, from the top. It only closes when the match is over
+        int to = b.c4 == GREEN ? 360 : std::min(b.played * 4, 351);
+        for (int a = 0; a < 360; a += 3) {
+          double r = (a - 90) * 3.14159265 / 180;
+          int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
+          if (a <= to) l.dot(x, y, 5, F(b.c4));
+          else l.dot(x, y, a == 180 ? 3 : 1, F(a == 180 ? GREY : 0x3C3C3C));  // half-time is at the bottom
+        }
       }
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
@@ -412,6 +420,7 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   // Extra time: the match goes on for as long as the service says so
   if (on_now(e, now) || (score && now >= e.at && (score->state == Score::PLAY || score->state == Score::BREAK))) {
     b.t2 = "LIVE";
+    b.played = played(e, score, now);
     b.t3 = S.match_on;
     b.t4 = S.started + clock(e.at);
     b.c4 = RED;

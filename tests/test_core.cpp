@@ -343,6 +343,14 @@ int main() {
       Score none, play, half, done;
       play.state = Score::PLAY, play.h = 1, play.a = 1;
       half = play, half.state = Score::BREAK, done = play, done.state = Score::DONE;
+      auto pl = [&](const Score *x, int minutes) { return played(e, x, e.at + minutes * 60); };
+      Score p_none = s[0]; p_none.state = Score::PLAY, p_none.minute = 0;
+      Score p_rest = p_none; p_rest.state = Score::BREAK;
+      Score p_end = p_none; p_end.state = Score::DONE;
+      CHECK(pl(nullptr, 0) == 0 && pl(nullptr, 20) == 20 && pl(nullptr, 50) == 45 && pl(nullptr, 62) == 45 && pl(nullptr, 80) == 63 && pl(nullptr, 115) == 90);
+      CHECK(pl(&p_none, 50) == 45 && pl(&p_none, 90) == 73 && pl(&p_rest, 66) == 45 && pl(&p_end, 100) == 90);
+      p_none.minute = 63;
+      CHECK(pl(&p_none, 90) == 63);
       auto ph = [&](const Score *x, int minutes) { return phase_of(e, x, e.at + minutes * 60); };
       CHECK(ph(nullptr, -1) == Phase::NONE && ph(nullptr, 0) == Phase::PLAY && ph(nullptr, 46) == Phase::PLAY && ph(nullptr, 47) == Phase::BREAK && ph(nullptr, 61) == Phase::BREAK && ph(nullptr, 62) == Phase::PLAY && ph(nullptr, 112) == Phase::NONE && ph(&none, 50) == Phase::BREAK);
       CHECK(ph(&play, 50) == Phase::PLAY && ph(&play, 150) == Phase::PLAY && ph(&half, 44) == Phase::BREAK && ph(&done, 100) == Phase::NONE);
