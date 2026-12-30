@@ -54,8 +54,8 @@ struct Calendar {
 
 enum { CITY = 0, FOOTBALL = 1 };
 // The pictures that take turns, and how many seconds each of them stays. 0 = never
-enum Show { SHOW_MAIN, SHOW_FIXTURES, SHOW_TABLE, SHOW_RESULT, SHOW_PICTURE, SHOW_BUS, SHOW_EVENT, SHOW_LIST, SHOW_NEWS, SHOWS };
-static constexpr int SHOW_SECONDS[SHOWS] = {9, 9, 9, 10, 8, 12, 8, 7, 9}, SHOW_MOST[SHOWS] = {60, 60, 60, 60, 24, 60, 24, 24, 24};
+enum Show { SHOW_MAIN, SHOW_FIXTURES, SHOW_TABLE, SHOW_RESULT, SHOW_PICTURE, SHOW_BUS, SHOW_EVENT, SHOW_LIST, SHOW_NEWS, SHOW_LEAGUE, SHOWS };  // new ones last: the numbers are in the saved settings
+static constexpr int SHOW_SECONDS[SHOWS] = {9, 9, 9, 10, 8, 12, 8, 7, 9, 9}, SHOW_MOST[SHOWS] = {60, 60, 60, 60, 24, 60, 24, 24, 24, 60};
 struct Config {
   int mode{CITY};                            // what the screen is about: departures, or matches from the calendars
   std::string league;                        // football: the tables to show, up to three codes from football-data.org: "PL,CL"
@@ -72,7 +72,7 @@ struct Config {
   int list{1};                               // list of departures: 0 never, 1 in the period below, 2 always
   int list_from{17 * 60}, list_to{4 * 60};
   std::string mark, mark_name;               // departures towards "mark" are highlighted and shown as "mark_name"
-  int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7], SHOW_SECONDS[8]};
+  int show[SHOWS]{SHOW_SECONDS[0], SHOW_SECONDS[1], SHOW_SECONDS[2], SHOW_SECONDS[3], SHOW_SECONDS[4], SHOW_SECONDS[5], SHOW_SECONDS[6], SHOW_SECONDS[7], SHOW_SECONDS[8], SHOW_SECONDS[9]};
   std::vector<std::string> news;             // the addresses of news feeds (RSS or Atom). Empty = no news
   bool auto_update{true};                    // look for a new version once a day and install it. On for a new bus, but off when the saved settings are from before this existed
   bool beta{false};                          // which versions: the betas too, or only the tested ones
@@ -361,7 +361,7 @@ struct Turn {
 };
 // news: how long the headlines need, when that is more than what is chosen
 inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now, int news = 0) {
-  static const int ORDER[] = {SHOW_PICTURE, SHOW_FIXTURES, SHOW_RESULT, SHOW_TABLE, SHOW_NEWS, SHOW_BUS};
+  static const int ORDER[] = {SHOW_PICTURE, SHOW_LEAGUE, SHOW_FIXTURES, SHOW_RESULT, SHOW_TABLE, SHOW_NEWS, SHOW_BUS};
   auto seconds = [&](int i) { return i == SHOW_NEWS ? std::max(o.show[i], news) : o.show[i]; };
   int total = 0;
   for (int i : ORDER)

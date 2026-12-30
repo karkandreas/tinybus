@@ -354,8 +354,42 @@ int main() {
       Config c1;
       c1.language = 1, c1.club = 1;
       time_t even = (e.at + 1200) / 2 * 2;
-      Picture g = goal_picture(e, c1, even, clk, more, true);
-      CHECK(g.goal && g.t2 == "2-1" && g.t3 == "MÅL!" && g.c5 == RED && !goal_picture(e, c1, even + 1, clk, more, true).goal && goal_picture(e, c1, even, clk, more, false).c5 == WHITE);
+      Picture g = goal_picture(e, c1, even, clk, more, 1, true);
+      CHECK(g.goal && g.t2 == "2-1" && g.t3 == "MÅL!" && g.c5 == RED && !goal_picture(e, c1, even + 1, clk, more, 1, true).goal && goal_picture(e, c1, even, clk, more, 1, false).c5 == WHITE);
+      // The other matches in the league
+      auto day = [](const char *a, const char *b, const char *c) {
+        std::string m;
+        auto add = [&](const char *code, const char *h, const char *w, const char *at, const std::string &x) { m += std::string(m.empty() ? "" : ",") + R"({"competition":{"code":")" + code + R"("},"utcDate":")" + at + R"(","homeTeam":{"name":")" + h + R"( FC","shortName":")" + h + R"("},"awayTeam":{"name":")" + w + R"( FC","shortName":")" + w + R"("},)" + x + "}"; };
+        add("PL", "Fulham", "Arsenal", "2026-12-30T19:30:00Z", a);
+        add("PL", "Leeds", "Everton", "2026-12-30T19:30:00Z", b);
+        add("SA", "Roma", "Lazio", "2026-12-30T19:30:00Z", b);
+        add("PL", "Chelsea", "Sunderland", "2026-12-30T21:00:00Z", c);
+        std::vector<Score> all;
+        scores_read(R"({"matches":[)" + m + "]}", all);
+        return all;
+      };
+      auto goals = [](const char *state, int h, int w) { return std::string(R"("status":")") + state + R"(","score":{"fullTime":{"home":)" + std::to_string(h) + R"(,"away":)" + std::to_string(w) + "}}"; };
+      const char *wait = R"("status":"TIMED")";
+      std::vector<Score> kept;
+      time_t kick = parse_time("2026-12-30T19:30:00Z"), later = kick + 1800;
+      Event own;
+      own.title = "Fulham - Arsenal", own.at = kick;
+      std::string zero = goals("IN_PLAY", 0, 0), one = goals("IN_PLAY", 0, 1), end = goals("FINISHED", 0, 1);
+      CHECK(!league_live(kept, later) && league_news(kept, day(wait, wait, wait), {"PL"}, {own}, kick - 60).empty() && kept.size() == 2 && !league_live(kept, kick - 60) && league_live(kept, later) && league_pages(kept, o, later).empty());
+      CHECK(league_news(kept, day(zero.c_str(), zero.c_str(), wait), {"PL"}, {own}, later).empty());
+      auto hit = league_news(kept, day(one.c_str(), one.c_str(), wait), {"PL"}, {own}, later);
+      CHECK(hit.size() == 1 && hit[0].side == -1 && hit[0].event.title == "Leeds - Everton" && hit[0].score.text() == "0-1" && !hit[0].followed);
+      Picture lg = goal_picture(hit[0].event, c1, even, clk, hit[0].score, hit[0].side, false, false);
+      CHECK(!lg.goal && lg.t2 == "0-1" && lg.t4 == "Everton" && lg.c4 == YELLOW);
+      auto pages = league_pages(kept, c1, later);
+      CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);
+      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
+      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"CL"}, {own}, later).empty() && kept.empty());
+      bool only[SHOWS]{};
+      only[SHOW_LEAGUE] = true;
+      int seen = 0;
+      for (int i = 0; i < 18; i++) seen += turn_of(o, only, i).what == SHOW_LEAGUE;
+      CHECK(seen == 9);
       CHECK(read_config("{}", c1) && c1.match_only && read_config(R"({"matchOnly":false})", c1) && !c1.match_only && read_config(config_json(c1), c1) && !c1.match_only);
     }
     CHECK(safe_key("0123456789abcdef0123456789abcdef") && !safe_key("") && !safe_key("0123456789abcdef\r\nX: y") && safe_league("PL") && safe_league("BL1") && !safe_league("../x") && !safe_league(""));
@@ -457,6 +491,7 @@ int main() {
     o = Config();
     bool have[SHOWS]{}, all[SHOWS];
     std::fill(all, all + SHOWS, true);
+    all[SHOW_LEAGUE] = false;
     CHECK(turn_of(o, have, 12345).what == SHOW_MAIN);
     int n[SHOWS]{};
     for (int i = 0; i < 1110; i++) n[turn_of(o, all, 1800000000 / 111 * 111 + i).what]++;
