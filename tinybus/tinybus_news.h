@@ -74,12 +74,12 @@ inline bool tells_something(const std::string &title) {
   if (title.empty()) return false;
   int letters = 0, words = 1;
   for (unsigned char c : title) letters += (c & 0xC0) != 0x80, words += c == ' ';
-  if (words < 4 || letters < 20 || letters > 95 || title.back() == '?') return false;
+  if (words < 4 || letters < 20 || letters > 95 || title.find('?') != std::string::npos) return false;
   std::string s = " " + lower(title) + " ";
   // These point to an article instead of telling the news
   for (const char *w : {" how ", " why ", " what ", " who ", " where ", " when ", " which ", " meet ", " inside ", " hvordan ", " hvorfor ", " hva ", " hvem ", " slik ", " her ", " wie ", " warum ", " was ", " wer ", " so ", " c\xC3\xB3mo ", " por qu\xC3\xA9 ", " qu\xC3\xA9 "})
     if (s.rfind(w, 0) == 0) return false;
-  for (const char *w : {"photo", "bilder", "gallery", "predict", "ranked", "ranking", "dilemma", "talking point", "things we ", "things to ", "lessons from", "preview", "fantasy", "opinion", "column", "in numbers", "in focus", "tickets", "best of ", "'s best ", "\xE2\x80\x99s best ", "of the week", "of the month", "round-up", "roundup", "how to ", "everything you", "all you need", "you need to know", "explained"})
+  for (const char *w : {"photo", "bilder", "gallery", "predict", "ranked", "ranking", "dilemma", "talking point", "big questions", "things we ", "things to ", "lessons from", "preview", "fantasy", "opinion", "column", "in numbers", "in focus", "tickets", "best of ", "'s best ", "\xE2\x80\x99s best ", "of the week", "of the month", "round-up", "roundup", "how to ", "everything you", "all you need", "you need to know", "explained"})
     if (s.find(w) != std::string::npos) return false;
   // "Arsenal v Fulham: live!", but not "I live for these nights"
   for (const char *w : {": live", "\xE2\x80\x93 live", "- live", "| live", " live ", " live! "}) {
