@@ -65,6 +65,11 @@ Switzerland|Sveits|Schweiz|Suiza
 Türkiye|Tyrkia|Türkei|Turquía
 Ukraine|Ukraina|Ukraine|Ucrania
 Wales|Wales|Wales|Gales""".splitlines()]
+# How Wikipedia writes them in the qualifying groups: {{fb|NOR}}
+CODES = dict(x.split("=") for x in """ALB=Albania AND=Andorra ARM=Armenia AUT=Austria AZE=Azerbaijan BLR=Belarus BEL=Belgium BIH=Bosnia BUL=Bulgaria CRO=Croatia CYP=Cyprus CZE=Czechia DEN=Denmark ENG=England EST=Estonia FRO=Faroe_Islands FIN=Finland FRA=France GEO=Georgia GER=Germany GIB=Gibraltar GRE=Greece HUN=Hungary ISL=Iceland IRL=Ireland ISR=Israel ITA=Italy KAZ=Kazakhstan KOS=Kosovo KVX=Kosovo LVA=Latvia LIE=Liechtenstein LTU=Lithuania LUX=Luxembourg MLT=Malta MDA=Moldova MNE=Montenegro NED=Netherlands MKD=North_Macedonia NIR=Northern_Ireland NOR=Norway POL=Poland POR=Portugal ROU=Romania SMR=San_Marino SCO=Scotland SRB=Serbia SVK=Slovakia SVN=Slovenia ESP=Spain SWE=Sweden SUI=Switzerland TUR=Türkiye UKR=Ukraine WAL=Wales""".replace("_", "\u00a0").split(" "))
+CODES = {k: next(c for c in COUNTRIES if c[0] == v.replace("\u00a0", " ")) for k, v in CODES.items()}
+# One page for each group, with the kick-off in Central European time. "Winner of quarter-final 1" is left out until the page has a team there
+QUALIFYING = [(f"UEFA Euro 2028 qualifying Group {g}", "Euro 2028 qualifying") for g in "ABCDEFGHIJKL"]
 LANGUAGES = ["", ".no", ".de", ".es"]
 # Shorter, and as the clubs write it themselves
 SHORT = {"FC Arsenal": "Arsenal", "FC Liverpool": "Liverpool", "FC Chelsea": "Chelsea", "FC Everton": "Everton", "FC Fulham": "Fulham", "FC Sunderland": "Sunderland", "Brentford F.C.": "Brentford", "Brighton & Hove Albion": "Brighton", "Wolverhampton Wanderers": "Wolves",
@@ -129,7 +134,7 @@ def plain(x):
 
 
 # All matches with a date and a time in the text of a cup page: (id, when, home, away, score)
-def boxes(page):
+def boxes(page, zone="Europe/London", nations=False):
     found = []
     for part in re.split(r"\{\{\s*football ?box(?: collapsible)?\s*(?=[\n|])", page, flags=re.I)[1:]:
         f = {}
@@ -138,12 +143,14 @@ def boxes(page):
         day = re.search(r"(\d{1,2}) ([A-Z][a-z]+) (\d{4})", plain(f.get("date", ""))) or re.search(r"\{\{start date\|(\d{4})\|(\d+)\|(\d+)", f.get("date", ""), re.I)
         clock = re.search(r"(\d{1,2})[:.](\d\d)\s*([ap])?", plain(f.get("time", "")), re.I)
         a, b = [name({"teamName": re.sub(r"\s*\(\d+\)$", "", plain(f.get(k, "")))}) for k in ("team1", "team2")]
+        if nations:
+            a, b = [CODES.get((re.findall(r"\{\{\s*fb(?:-rt)?\s*\|\s*([A-Z]{3})\b", f.get(k, "")) or [""])[0], [""])[0] for k in ("team1", "team2")]
         if not day or not clock or not a or not b or "{" in a + b:
             continue
         try:
             d = dt.datetime.strptime(day[0], "%d %B %Y") if day[2][0].isalpha() else dt.datetime(*[int(x) for x in day.groups()])
             hour = int(clock[1]) % 12 + (12 if clock[3].lower() == "p" else 0) if clock[3] else int(clock[1])
-            when = d.replace(hour=hour, minute=int(clock[2]), tzinfo=zoneinfo.ZoneInfo("Europe/London")).astimezone(dt.timezone.utc)
+            when = d.replace(hour=hour, minute=int(clock[2]), tzinfo=zoneinfo.ZoneInfo(zone)).astimezone(dt.timezone.utc)
         except ValueError as e:
             print("Skipped:", a, b, e)
             continue
@@ -153,14 +160,13 @@ def boxes(page):
     return found
 
 
-def wikipedia(cup):
-    page = f"{season}–{(season + 1) % 100:02} {cup}"
+def wikipedia(page, **how):
     url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "redirects": 1, "format": "json", "formatversion": 2, "maxlag": 5, "titles": page})
     for wait in (5, 20, 60, 0):
         try:
             r = urllib.request.Request(url, headers={"User-Agent": "TinyBus fixtures/1.0 (https://github.com/karkandreas/tinybus)"})
             p = json.load(urllib.request.urlopen(r, timeout=60))["query"]["pages"][0]
-            return boxes(p["revisions"][0]["slots"]["main"]["content"]) if "revisions" in p else []
+            return boxes(p["revisions"][0]["slots"]["main"]["content"], **how) if "revisions" in p else []
         except Exception as e:
             print(page, e)
             time.sleep(wait)
@@ -202,13 +208,26 @@ def main(out):
                 if slug(t) in clubs and (coming or (score(m) and now - dt.timedelta(hours=36) < when < now)):
                     games.setdefault(slug(t), {})[m["matchID"]] = (when, [f"{a} - {b}"], title, "" if coming else score(m))
     for page, title in PAGES:
-        all = wikipedia(page)
+        all = wikipedia(f"{season}–{(season + 1) % 100:02} {page}")
         print(title, len(all), "matches")
         for i, when, a, b, result in all:
             coming = when > now - dt.timedelta(hours=3) and not result
             for t in (a, b):
                 if slug(t) in clubs and (coming or (result and now - dt.timedelta(hours=36) < when)):
                     games.setdefault(slug(t), {})[f"{slug(title)}-{i}"] = (when, [f"{a} - {b}"], title, "" if coming else result)
+    found = 0
+    for page, title in QUALIFYING:
+        all = wikipedia(page, zone="Europe/Oslo", nations=True)
+        found += len(all)
+        for i, when, a, b, result in all:
+            coming = when > now - dt.timedelta(hours=3) and not result
+            both = [next(c for c in COUNTRIES if c[0] == t) for t in (a, b)]
+            for names in both:
+                n = slug(names[0])
+                clubs.setdefault(n, {"id": n, "name": names[0], "league": NATIONS, "table": "", "tables": [], "names": names, "files": [slug(x) + l for x, l in zip(names, LANGUAGES)]})
+                if coming or (result and now - dt.timedelta(hours=36) < when):
+                    games.setdefault(n, {})[f"euro-{i}"] = (when, [f"{x} - {y}" for x, y in zip(*both)], title, "" if coming else result)
+    print("Euro 2028 qualifying", found, "matches")
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
@@ -222,7 +241,7 @@ def main(out):
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup and the League Cup come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, three times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup and the qualifying for Euro 2028 come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
     print(len(listed), "teams")
 
 

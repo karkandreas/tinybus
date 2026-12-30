@@ -1,19 +1,29 @@
 # Version history
 
-What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Wifi and updates**. You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
+What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Update** (before 1.5.0: **Wifi and updates**). You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
 
-The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). There is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
+The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.5.0-beta.1 – 30 December 2026 (beta, little tested)
+## 1.5.0 – 30 December 2026
+
+**From this version, the bus can update by itself.** Coming from 1.4.0 or older, you install the file once, as before. Then tick **Update by itself** under **Update**, and press Save.
 
 **For every bus**
-- One setup for several buses: save everything on the settings page to a file, with your own picture, and open it on another bus. Wifi and the key for scores are never in the file. Stops and calendar links are.
+- **Updates over the air.** Choose **Tested** or **Beta**, and install the newest one with a button. Going back works the same way. [How it works, and whether it is safe](firmware/README.md)
+- **Update by itself.** On for a new bus. The bus looks once a day and installs at a quiet moment, never during a match or a timer. It is made to go back to the old version if the new one doesn't start, or can't get on your wifi.
+- **A tidier settings page.** Your stop or your team first. Everything else is folded away, with a line that says what is in there.
+- **Backup.** Save everything on the settings page to a file: teams, stops, colours, texts, news sources and your own picture. It is useful in three ways:
+  - As a backup, before you change a lot. Open the file on the same bus, and everything is back.
+  - When a board breaks and you put in a new one.
+  - When you make buses for friends. Set up one, save the file, and open it on the others. Each friend only adds their own wifi.
+  - The wifi password and the key for scores are never in the file. Your stops and calendar links are, so take them out before you share it, if they are private.
 - Room for six calendars and teams, and a clear message when the bus is full.
+- **Report a problem** from the settings page, with the version filled in.
+- A settings page that was left open during an update can no longer delete newer settings.
 
 **Football**
-- News headlines on the screen, from up to three news feeds (RSS) that you add yourself. The settings page shows which ones you have and what they show now. News can be turned off, and long headlines stay longer.
-
-[Tell me how it works](https://github.com/karkandreas/tinybus/issues), please.
+- News headlines on the screen, from up to three news feeds (RSS) that you add yourself. Only news that names a team you follow, or words that you choose. Questions, lists and others that don't tell you anything on the screen itself are skipped.
+- All 54 European national teams in the Nations League and the qualifying for Euro 2028. This works with 1.4.0 too.
 
 ## 1.4.0 – 30 December 2026
 

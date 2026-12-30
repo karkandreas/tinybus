@@ -78,7 +78,7 @@ Any wire colours will do. Solder it, or don't: the same chassis fits both, and *
 
 To find the settings again, unplug the bus and plug it back in. The code is shown for 15 seconds.
 
-Giving it away? Under "Wifi and updates", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
+Giving it away? Under "Wifi and reset", **Forget wifi** keeps the stops, and **Delete everything** makes it like new. Both bring back the first code.
 
 ## Home Assistant
 
@@ -88,9 +88,8 @@ Optional. The departures come straight from the timetable service either way, so
 
 It uses the ESPHome integration that comes with Home Assistant. You don't need HACS or any extra apps.
 
-This needs version 1.1 or newer. To update, download [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin) and upload it on the settings page of the bus, under "Wifi and updates". Your stops are kept.
+This needs version 1.1 or newer. From version 1.5.0 the bus can update by itself. If yours is older, install [the file](firmware/tinybus.ota.bin) once on its settings page. Your stops are kept. [How to update](firmware/README.md)
 
-Want new functions before they are fully tested? There is [a beta, and a way back](firmware/README.md).
 
 It runs on my own buses, and adding a brand new one works too. Does something not work? [Tell me here](https://github.com/karkandreas/tinybus/issues).
 
