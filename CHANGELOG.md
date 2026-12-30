@@ -4,14 +4,23 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). There is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.5.0-beta.1 – 30 December 2026 (beta, little tested)
+## 1.5.0-beta.2 – 30 December 2026 (beta, little tested)
 
 **For every bus**
-- One setup for several buses: save everything on the settings page to a file, with your own picture, and open it on another bus. Wifi and the key for scores are never in the file. Stops and calendar links are.
+- **Backup, and the same setup on several buses.** Under "Wifi and updates" you can save everything on the settings page to a file: teams, stops, colours, texts, news sources and your own picture. It is useful in three ways:
+  - As a backup, before you try a beta or change a lot. Open the file on the same bus, and everything is back.
+  - When a board breaks and you put in a new one.
+  - When you make buses for friends. Set up one, save the file, and open it on the others. Each friend only adds their own wifi.
+  - The wifi password and the key for scores are never in the file, so it can't give them away. Your stops and calendar links are in it, so take them out before you share the file, if they are private.
 - Room for six calendars and teams, and a clear message when the bus is full.
 
 **Football**
-- News headlines on the screen, from up to three news feeds (RSS) that you add yourself. The settings page shows which ones you have and what they show now. News can be turned off, and long headlines stay longer.
+- News headlines on the screen, from up to three news feeds (RSS) that you add yourself. The settings page shows which ones you have and what they show now.
+- Only news that names a team you follow, or words that you choose, such as players. Questions, lists, picture series and others that don't tell you anything on the screen itself are skipped. Player ratings are shown when the mark is in the headline.
+- News can be turned off, and long headlines stay longer.
+- National teams: a clearer text says that you can follow any country on the list, whatever language the screen has.
+
+**Also new, for buses with 1.4.0 too, without an update:** many more national teams, with the matches in the qualifying for Euro 2028.
 
 [Tell me how it works](https://github.com/karkandreas/tinybus/issues), please.
 
