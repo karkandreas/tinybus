@@ -212,6 +212,18 @@ inline bool win_now(const Followed &x, const std::string &club, time_t now) {
   return h > a ? x.score.h > x.score.a : a > h && x.score.a > x.score.h;
 }
 
+// Who scored, from the calendars. Empty until somebody has written it down
+inline std::string scorers(const Event &e, const std::vector<const std::vector<Event> *> &calendars) {
+  for (auto *k : calendars)
+    for (auto &x : *k)
+      if (!x.goals.empty() && x.at == e.at && x.title == e.title) return x.goals;
+  return "";
+}
+// A match has been played, and its scorers are not here yet. Then the calendars are read more often
+inline bool scorers_missing(const std::vector<Event> &all, const TimeZone &zone, time_t now) {
+  return std::any_of(all.begin(), all.end(), [&](const Event &e) { return !e.all_day && e.goals.empty() && e.score != "0-0" && result_fresh(e, zone, now); });
+}
+
 // The last result in the calendars, for those without a key. The main club comes first
 inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, const TimeZone &zone, time_t now, Followed &out) {
   bool found = false;

@@ -90,6 +90,21 @@ template<class L> int wrapped(L &l, uint32_t color, const std::string &s, size_t
   return y;
 }
 
+// "Saka 12, 45 (p), Rice 80" -> "Saka, Rice"
+inline std::string only_names(const std::string &all) {
+  std::string out;
+  for (size_t i = 0; i < all.size();) {
+    size_t e = std::min(all.find(", ", i), all.size());
+    std::string one = all.substr(i, e - i);
+    i = e + 2;
+    size_t cut = one.find_first_of("0123456789(");
+    if (cut != std::string::npos) one.resize(cut);
+    while (!one.empty() && one.back() == ' ') one.pop_back();
+    if (!one.empty()) out += (out.empty() ? "" : ", ") + one;
+  }
+  return out;
+}
+
 template<class L> void draw(L &l, const Picture &b) {
   auto F = [&](uint32_t f) { return dim(f, b.light); };
   const Strings &S = STRINGS[b.language];
@@ -165,6 +180,15 @@ template<class L> void draw(L &l, const Picture &b) {
       }
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
+      if (!b.t5.empty()) {  // who scored: the home team first
+        auto names = [&](int y, const std::string &all) {  // many goals: without the minutes
+          line(l, y, F(WHITE), l.width(TINY, all) <= room(y, 10, 104) ? all : only_names(all), 104);
+        };
+        names(b.t4.empty() ? 166 : 159, b.t3);
+        names(181, b.t4);
+        line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
+        return;
+      }
       line(l, 164, F(GREY), b.t3, 104);
       line(l, 191, F(YELLOW), b.t4, 104);
       return;
@@ -534,7 +558,7 @@ template<class Clock> Picture timer_picture(const Timer &t, const Config &o, int
   return b;
 }
 // The last result, for the rest of the day
-inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false) {
+inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false, const std::string &goals = "") {
   const Strings &S = STRINGS[o.language];
   Picture b;
   b.type = Picture::MATCH;
@@ -544,6 +568,13 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
   b.t3 = S.full_time;
   b.t4 = short_date(local_day(o.tz, e.at), o);
   b.c4 = win ? GREEN : WHITE;  // green has the ring around it
+  size_t middle = goals.find(';');
+  if (middle != std::string::npos && goals.size() > 1) {
+    std::string home = goals.substr(0, middle), away = goals.substr(middle + 1);
+    b.t5 = std::string(S.full_time) + " " + b.t4;
+    b.t3 = home.empty() ? away : home;
+    b.t4 = home.empty() ? "" : away;
+  }
   return b;
 }
 // Your clubs in this table, the main club first

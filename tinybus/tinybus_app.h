@@ -867,7 +867,7 @@ class TinyBus final : public AsyncWebHandler {
     size_t turn = turn_.round;
     if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_LEAGUE) return league[turn % league.size()];
-    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win);
+    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win, scorers(last->event, all));
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
       return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
@@ -1162,7 +1162,9 @@ class TinyBus final : public AsyncWebHandler {
       }
       fresh.push_back(std::move(s));
     }
-    calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600) * 1000;
+    time_t now = time(nullptr);
+    if (std::any_of(fresh.begin(), fresh.end(), [&](const CalendarState &s) { return scorers_missing(s.events, zone, now); })) all = false;
+    calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600 + esp_random() % 300) * 1000;
     std::lock_guard<std::mutex> lock(m_);
     calendars_ = std::move(fresh);
   }

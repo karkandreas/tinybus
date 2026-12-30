@@ -11,6 +11,7 @@ struct Event {
   std::string title;
   std::string place;    // the address, as written in the calendar
   std::string score;    // "2-1", from our own match calendars when the match is over
+  std::string goals;    // "Bassey 12;Hincapie 20, Tzolis 41", home and away. Comes some hours after the score
 };
 static constexpr int RESULT_KEPT = 36 * 3600;  // a result is news until the day after
 static constexpr int CALENDAR_DAYS = 7;  // how far ahead an event is shown
@@ -169,7 +170,7 @@ class CalendarReader {
       if (value == "VEVENT") {
         event_ = true;
         start_ = Moment();
-        title_.clear(), rule_.clear(), place_.clear(), score_.clear();
+        title_.clear(), rule_.clear(), place_.clear(), score_.clear(), goals_.clear();
         skip_.clear();
         match_ = filter_.empty();
         cancelled_ = false;
@@ -204,6 +205,7 @@ class CalendarReader {
       int h, a, n = 0;
       if (value.size() < 6 && sscanf(value.c_str(), "%2d-%2d%n", &h, &a, &n) == 2 && n == (int) value.size() && h >= 0 && a >= 0) score_ = value;
     }
+    if (key == "X-TINYBUS-GOALS") goals_ = clean(value.c_str(), 160);
     if (key == "STATUS") cancelled_ = value == "CANCELLED";
     if (key == "EXDATE")
       for (size_t i = 0; i < value.size() && skip_.size() < 40;) {
@@ -251,6 +253,7 @@ class CalendarReader {
     if (e.all_day ? local / 86400 < today_ : e.at + (score_.empty() ? keep_ : std::max(keep_, RESULT_KEPT)) < now_) return false;
     e.title = title_;
     e.score = score_;
+    if (!score_.empty()) e.goals = goals_;
     e.place = place_;
     auto i = std::upper_bound(out.begin(), out.end(), e, [](const Event &a, const Event &b) { return a.at < b.at; });
     out.insert(i, e);
@@ -313,7 +316,7 @@ class CalendarReader {
     }
   }
 
-  std::string filter_, line_, title_, rule_, place_, score_;
+  std::string filter_, line_, title_, rule_, place_, score_, goals_;
   TimeZone zone_;
   time_t now_;
   int keep_;

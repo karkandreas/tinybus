@@ -537,6 +537,25 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
       auto until = [&](const char *when) { return result_fresh(w.event, TimeZone(), parse_time(when)); };
       CHECK(until("2026-12-30T23:30:00Z") && until("2026-12-31T10:59:00Z") && !until("2026-12-31T11:00:00Z") && !until("2026-12-30T19:00:00Z"));
       CHECK(win_now(w, "Arsenal", t(121)) && win_now(w, "Arsenal", t(239)) && !win_now(w, "Arsenal", t(240)) && !win_now(w, "Fulham", t(121)) && !win_now(w, "", t(121)) && !win_now(w, "Chelsea", t(121)));
+      {
+        std::string file = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261230T193000Z\nSUMMARY:Fulham - Arsenal\nX-TINYBUS-SCORE:1-2\nX-TINYBUS-GOALS:Bassey 12;Hincapie 20, Tzolis 41\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270102T150000Z\nSUMMARY:Arsenal - Ipswich Town\nEND:VEVENT\nEND:VCALENDAR\n";
+        time_t next_day = parse_time("2026-12-31T08:00:00Z");
+        CalendarReader r("", TimeZone(), next_day, EVENT_ON);
+        r.feed(file.data(), file.size());
+        r.finish();
+        CHECK(r.out.size() == 2 && r.out[0].goals == "Bassey 12;Hincapie 20, Tzolis 41" && r.out[1].goals.empty());
+        std::string who = scorers(w.event, {&r.out});
+        auto p = result_picture(w.event, w.score, o, true, who);
+        CHECK(p.t3 == "Bassey 12" && p.t4 == "Hincapie 20, Tzolis 41" && p.t5.find("30") != std::string::npos);
+        p = result_picture(w.event, w.score, o, false, ";Saka 3");
+        CHECK(p.t3 == "Saka 3" && p.t4.empty() && !p.t5.empty() && result_picture(w.event, w.score, o, false, ";").t5.empty() && result_picture(w.event, w.score, o).t5.empty());
+        CHECK(only_names("Saka 12, 45 (p), Bruno Fernandes 80") == "Saka, Bruno Fernandes" && only_names("Rice") == "Rice" && only_names("").empty());
+        CHECK(!scorers_missing(r.out, TimeZone(), next_day));
+        r.out[0].goals.clear();
+        CHECK(scorers_missing(r.out, TimeZone(), next_day) && !scorers_missing(r.out, TimeZone(), next_day + 6 * 3600) && scorers(w.event, {&r.out}).empty());
+        r.out[0].score = "0-0";
+        CHECK(!scorers_missing(r.out, TimeZone(), next_day));
+      }
       CHECK(result_picture(w.event, w.score, o, true).c4 == GREEN && result_picture(w.event, w.score, o).c4 == WHITE);
       w.score.a = 1;
       CHECK(!win_now(w, "Arsenal", t(121)) && !win_now(w, "Fulham", t(121)));
