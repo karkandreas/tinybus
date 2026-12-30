@@ -1,0 +1,58 @@
+# Version history
+
+What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Wifi and updates**. You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
+
+The file to install is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin).
+
+## 1.3.0 – 28 December 2026
+
+**Football**
+- New choice on the settings page: Departures or Football. See [how to set it up](https://karkandreas.github.io/tinybus/football.html).
+- Choose your team from a list, up to five of them. Countdown to the next match, and a list of the coming ones.
+- Score and league tables, with your own free key from football-data.org.
+- Hide results, for those who watch later.
+
+**For every bus**
+- Your own picture on the screen now and then.
+- Home Assistant: next event, minutes to it, and a sensor that turns on at kick-off.
+
+*The score has not been tried during a real match yet.*
+
+## 1.2.0 – 28 December 2026
+
+- Calendars: the next event from up to five calendar links (.ics), such as matches, concerts and bin days.
+- In Norway: when to leave for the event, which line to take, and the last one home.
+
+## 1.1.0 – 27 December 2026
+
+- Home Assistant, for those who have it. The bus can show your own messages, report the next departure, and have its screen turned on and off. Everybody else can ignore it.
+
+## 1.0.6 – 27 December 2026
+
+- Spanish on the screen and the settings page.
+- Shorter German titles.
+- The update file can be picked on phones that used to grey it out.
+
+## 1.0.5 – 26 December 2026
+
+- Remembers where the stop is, in case the timetable service gives it a new id. Was your bus set up before this version? Open the settings and press Save once.
+
+## 1.0.4 – 26 December 2026
+
+- Asks Transitous only for the details that the bus shows.
+
+## 1.0.3 – 26 December 2026
+
+- About half as many requests to Transitous.
+
+## 1.0.2 – 26 December 2026
+
+- Long stop names in capital letters are written more calmly: "New York Penn Station".
+
+## 1.0.1 – 26 December 2026
+
+- Leaves out the name of the town after the stop.
+
+## 1.0.0 – 26 December 2026
+
+- The first version: minutes until you must leave, real-time departures, setup from the phone, and updates over wifi. Norway through Entur, other countries through Transitous. English, Norwegian and German.

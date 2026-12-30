@@ -20,7 +20,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new). Version 1.3.0 has a [football mode](https://karkandreas.github.io/tinybus/football.html). **TinyChampions**, a red parade bus for football fans, is on its way. The first one is built, and it comes on MakerWorld as a model of its own when it has been tested.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Version 1.3.0 has a [football mode](https://karkandreas.github.io/tinybus/football.html). **TinyChampions**, a red parade bus for football fans, is built and running. It comes on MakerWorld as a model of its own soon.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 
