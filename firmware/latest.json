@@ -6,9 +6,9 @@
   "md5": "47bbb914c49e45d92b32c1c726d4035a"
  },
  "beta": {
-  "version": "1.5.0-beta.4",
-  "file": "firmware/beta/tinybus-1.5.0-beta.4.ota.bin",
-  "size": 1418592,
-  "md5": "7143f17c7138dc87658c1ddc62032ca9"
+  "version": "1.5.0-beta.5",
+  "file": "firmware/beta/tinybus-1.5.0-beta.5.ota.bin",
+  "size": 1418736,
+  "md5": "91910644ae8bf2c62108ee41f07998ea"
  }
 }

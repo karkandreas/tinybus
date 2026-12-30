@@ -1,8 +1,19 @@
 # Version history
 
-What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Wifi and updates**. You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
+What is new in the program on the bus, newest first. To see your own version, open the settings page and look under **Update** (before 1.5.0: **Wifi and updates**). You [update over wifi](https://karkandreas.github.io/tinybus/#setup), and your stops, teams and settings are kept.
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). There is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
+
+## 1.5.0-beta.5 – 30 December 2026 (beta, little tested)
+
+**For every bus**
+- **Updates over the air.** Choose **Tested** or **Beta** on the settings page, and install the newest one with a button. No file to download. Going back to the tested version works the same way.
+- **Update by itself**, if you turn it on. The bus looks once a day and installs at a quiet moment, never during a match or a timer. A version that doesn't start, or can't get on your wifi, is taken back.
+- **A tidier settings page.** Your stop or your team first. Everything else is folded away, with a line that says what is in there. Backup has its own place.
+- A settings page that was left open during an update can no longer delete newer settings.
+- The team part says so if you also follow teams through calendar links.
+
+[How updates work, and whether it is safe](firmware/README.md)
 
 ## 1.5.0-beta.2 – 30 December 2026 (beta, little tested)
 
