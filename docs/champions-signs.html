@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signs for TinyChampions</title>
+<meta name="description" content="Put your team, your season and your badge on the football bus. See it in 3D and download the signs for Bambu Studio.">
+<style>
+@font-face{font-family:Overpass;src:url(lib/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:TinyRoboto;src:url(lib/roboto-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:TinyRoboto;src:url(lib/roboto-700.woff2) format("woff2");font-weight:700}
+:root{color-scheme:light dark;--sun:#c8202a;--gold:#f7c600;--paper:light-dark(#ffffff,#26070b);--ink:light-dark(#15161a,#fff5f5);--soft:light-dark(#4b4d55,#e3c3c5);--link:light-dark(#b01620,#ffc9cc);--line:light-dark(#c8202a40,#ffffff2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:800;letter-spacing:-.015em;text-wrap:balance}h2{font-size:clamp(30px,4.4vw,46px)}h3{font-size:22px}
+p{margin:0;max-width:62ch}a{color:var(--link);text-underline-offset:3px}img{max-width:100%;height:auto;display:block}
+.band{padding:clamp(44px,7vw,92px) max(5vw,18px)}.in{max-width:1180px;margin:auto}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:4px 24px 0;border-radius:10px;background:var(--ink);color:var(--paper);font-weight:700;text-decoration:none}
+.btn.two{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--sun);color:#fff;border-bottom:8px solid var(--gold);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-left:max(5vw,18px,calc((100vw - 1180px)/2))}
+h1{font-size:clamp(42px,6vw,76px);font-weight:900;letter-spacing:-.035em}.lead{font-size:clamp(18px,1.9vw,22px);line-height:1.4;margin-top:16px;max-width:27em}.home{display:inline-block;color:inherit;font-weight:700;margin-bottom:22px}
+#bus{position:relative;height:min(52vw,470px);touch-action:pan-y;cursor:grab}#bus canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+main{padding:clamp(26px,4vw,56px) max(5vw,18px)}main>div{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px 64px;align-items:start}
+h2{font-size:28px;margin-bottom:14px}section+section{margin-top:38px}.hint{color:var(--soft);font-size:16px;margin:-6px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{display:flex;align-items:center;gap:8px;min-height:44px;padding:3px 14px 0 10px;border:2px solid var(--line);border-radius:10px;background:none;font-size:16px;font-weight:600}
+.chips button::before{content:attr(data-n);color:var(--t);font:800 14px/25px Overpass,Arial,sans-serif;text-align:center}.two button::before{content:""}.chips button::before,.two button::before{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px light-dark(#0006,#fff8);margin-top:-3px}.chips [aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}.chips .plus{border-style:dashed;border-color:currentColor;padding:3px 14px 0}.chips .plus::before{display:none}.pick{margin-top:16px}
+label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:5px}input:not([type=file],[type=range],[type=color]){width:100%;min-height:50px;padding:4px 14px 0;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font:700 20px Overpass,Arial,sans-serif;text-transform:uppercase}
+.form{display:grid;gap:18px}.seg{display:grid;grid-template-columns:repeat(3,auto);border:2px solid var(--ink);border-radius:10px;overflow:hidden}.seg.half{grid-template-columns:1fr 1fr}.seg button{min-height:46px;padding:3px 8px 0;line-height:1.15;border:0;background:none;font-weight:700;font-size:16px}.seg [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.two{display:flex;flex-wrap:wrap;gap:2px;margin-left:-7px}.two button{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.two button::before{width:28px;height:28px;margin:0}.two [aria-pressed=true]::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+#big{display:block;width:100%;height:auto;border-radius:2.5%/4.8%;box-shadow:0 0 0 1px light-dark(#0004,#fff6);cursor:grab;touch-action:none}#big:active{cursor:grabbing}#fbig label{margin-top:16px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;display:block;height:46px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--ink)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--paper);border:6px solid var(--ink)}input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--paper);border:6px solid var(--ink)}
+#fmiss,.warn{padding:14px 16px;border-radius:10px;background:light-dark(#fff3c4,#4a1a20);font-size:16px}.warn{margin-top:12px}#fmiss .btn{border:0;margin-top:12px;min-height:46px;font-size:16px}#note{color:var(--soft);font-size:16px;min-height:1.55em}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px}.grid li{position:relative}.grid button{display:block;width:100%;padding:0;border:0;border-radius:9px;background:none}.grid canvas{display:block;width:100%;border-radius:8px;box-shadow:0 0 0 1px light-dark(#0004,#fff6)}.grid [aria-pressed=true] canvas{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.grid .x{position:absolute;right:-10px;top:-12px;width:44px;height:44px;display:grid;place-items:center}.x::before{content:"×";width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);font:700 20px/27px Arial,sans-serif;text-align:center}
+.grid .add{aspect-ratio:30.7/23.4;border:2px dashed currentColor;font-weight:700}
+.end{margin-top:26px;padding-top:22px;border-top:2px solid var(--ink)}.end .btn{border:0;margin-top:16px}.end p b{font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.link{min-height:44px;padding:0;border:0;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}ol.how{margin:16px 0 0;padding-left:1.2em;font-size:16px}ol.how li{padding:4px 0}
+@media(max-width:900px){header{grid-template-columns:minmax(0,1fr);padding:0}header>div:first-child{padding:26px max(5vw,18px) 0}#bus{height:62vw}body{overflow-x:visible}main>div{grid-template-columns:minmax(0,1fr)}
+ .stage{position:sticky;top:0;z-index:2}header{display:contents}header>div{background:var(--sun);color:#fff}.stage{border-bottom:6px solid var(--sun)}.stage #bus{height:min(52vw,270px)}}
+@media(max-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+#fpic #found{margin:8px 0 14px}#find{text-transform:none;-webkit-appearance:none;appearance:none}#find::placeholder{color:var(--soft);opacity:1;font-weight:500}.hits{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:262px;overflow-y:auto;margin-bottom:18px;padding:3px}.hits button{aspect-ratio:1;padding:6px;border:2px solid var(--line);border-radius:10px;background:#fff}.hits img{width:100%;height:100%}.hits [aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.part{display:grid;grid-template-columns:34px 26px minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding:3px 0}.part::before{content:'→';grid-area:1/2;font-weight:700;text-align:center;color:var(--soft)}.part i{grid-area:1/1;width:34px;height:34px;border-radius:8px;background:var(--c);box-shadow:0 0 0 1px light-dark(#0006,#fff8)}.part .two{margin:0;grid-area:1/3}.part .two button::before{content:attr(data-n);color:var(--t);font:800 14px/31px Overpass,Arial,sans-serif;text-align:center}
+.mix{position:relative;width:44px;height:44px;margin:0;display:grid;place-items:center}.mix::before{content:'';width:28px;height:28px;border-radius:50%;background:var(--c,conic-gradient(#c12e1f,#f7d117,#1f8a4c,#8fcdea,#0078bf,#6b4a9e,#c12e1f));box-shadow:0 0 0 1px light-dark(#0006,#fff8)}.mix.on::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}.mix input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.mix:focus-within{outline:3px solid var(--link);border-radius:50%}
+.sides{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px}.sides li:last-child{grid-column:1/-1;width:78%}.sides button{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font-weight:700;font-size:16px}.sides canvas{display:block;width:100%;margin-top:4px;border-radius:2.5%/4.8%;box-shadow:0 0 0 1px light-dark(#0004,#fff6)}.sides [aria-pressed=true] canvas{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;margin:0}.check input:not([type=file]){width:24px;min-height:24px;height:24px;flex:none;margin:0;padding:0;accent-color:var(--sun)}.pair{display:grid;grid-template-columns:3fr 2fr;gap:14px}.seg.four{grid-template-columns:repeat(4,1fr)}.sub{border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:480px){.sides{gap:12px}.sides li:last-child{width:100%}}
+.stage{background:#f7c600!important;align-self:stretch;display:grid;align-items:center}header>div:first-child{padding-block:34px;padding-right:40px}#bus{width:100%}
+[hidden]{display:none!important}.file{position:relative}.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.file span{display:flex;align-items:center;justify-content:center;min-height:50px;padding:4px 14px 0;border:2px dashed var(--ink);border-radius:10px;font-weight:700}.file input:focus-visible+span{outline:3px solid var(--link);outline-offset:3px}.form .hint{margin:8px 0 0}
+footer.band{padding-block:34px}
+</style>
+<header>
+  <div><a class="home" href="football.html">← TinyChampions</a><h1>Your team on the bus</h1><p class="lead">Write your team, your season or whatever you like, and add a badge. You get three signs: one for each side and one for the front. They click on without glue, so a new season only needs new signs.</p><p class="lead">Design on your phone or computer. To print, open the file in Bambu Studio on a computer. The Bambu Handy app can’t open it.</p></div>
+  <div class="stage"><div id="bus" tabindex="0" role="img" aria-label="The bus with your signs. Drag sideways, or use the arrow keys, to turn it."><canvas></canvas><div id="tags" hidden></div></div></div>
+</header>
+<main><div>
+  <div>
+    <section><h2>What it says</h2><div class="form">
+      <div class="seg" id="which-sign" role="group" aria-label="Sign"></div>
+      <div id="fbig"><canvas id="big" tabindex="0" role="img" aria-label="The sign, enlarged. Drag, or use the arrow keys, to move the badge."></canvas><p class="warn" id="thin" role="status">Some lines in the badge are thinner than the printer can draw, so they are missing. Make it larger, or use a simpler one.</p></div>
+      <div><label for="word">Team or word</label><input id="word" maxlength="18" autocomplete="off" spellcheck="false"></div>
+      <div class="pair" id="fside"><div><label for="line2">Second line</label><input id="line2" maxlength="18" autocomplete="off" spellcheck="false"></div><div><label for="season">Season</label><input id="season" maxlength="9" autocomplete="off" spellcheck="false"></div></div>
+      <label class="check" id="fsame"><input type="checkbox" id="same" checked><span>The same on both sides</span></label>
+      <p id="note" role="status"></p></div></section>
+    <section class="sub"><div class="row"><h2>Badge</h2><button id="nobadge" class="link" type="button">Remove</button></div><div class="form">
+      <button class="btn two" id="copy" type="button" style="border:0;justify-content:center">Use the badge from the side</button>
+      <div class="file"><input id="pic" type="file" accept="image/*" aria-label="Use your own picture"><span id="picname">Choose a picture</span></div>
+      <p class="hint" style="margin-top:-8px">Simple badges with few colours work best. PNG with a clear background, or SVG. The picture stays on your device. Only use ones you are allowed to use.</p>
+      <div id="fpic"><label for="find">Or search for a drawing</label><input id="find" type="search" placeholder="Try football, trophy or lion" autocomplete="off" spellcheck="false" enterkeyhint="search"><p class="hint" id="found" role="status"></p><div class="hits" id="hits"></div></div>
+      <div id="fzoom"><label for="zoom">Size of the badge: <output id="zn" for="zoom"></output></label><input id="zoom" type="range" min="50" max="400" step="5"><p class="hint">Drag it on the sign above to move it.</p></div>
+      <div id="fparts"><span class="lab">Which filament each colour gets</span><div id="parts"></div></div>
+      <div id="fmiss"><p id="miss"></p><button id="add" class="btn" type="button">Add them to my colours</button></div></div></section>
+    <section class="sub"><h2>Colours and letters</h2><p class="hint">For all three signs.</p><div class="form">
+      <div><span class="lab">Background</span><div class="two" id="bg" role="group" aria-label="Background"></div></div>
+      <div><span class="lab">Word and border</span><div class="two" id="c1" role="group" aria-label="Word and border"></div></div>
+      <div><span class="lab">Season</span><div class="two" id="c2" role="group" aria-label="Season"></div></div>
+      <div><span class="lab">Letters</span><div class="seg half" id="font" role="group" aria-label="Letters"><button type="button" data-v="block">Stadium</button><button type="button" data-v="road">Road sign</button></div></div>
+      <div><span class="lab">Border</span><div class="seg half" id="border" role="group" aria-label="Border"><button type="button">With</button><button type="button">Without</button></div></div></div></section>
+  </div>
+  <div>
+    <section><h2>Filaments you have</h2><p class="hint">Tap a place in the AMS, then the colour that sits there. The closest colour is good enough: what you load is what you get.</p>
+      <div class="chips" id="slots" role="group" aria-label="Filaments"></div>
+      <div class="pick"><div class="row"><span class="lab" id="which"></span><button id="drop" class="link" type="button">Remove</button></div><div class="two" id="palette" role="group" aria-label="Colour"></div></div></section>
+    <section><h2>Your signs</h2><ul class="sides" id="plate"></ul>
+      <div class="end"><span class="lab">How many sets?</span><div class="seg four" id="copies" role="group" aria-label="Number of sets"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button></div>
+      <p id="sum" style="margin-top:16px"></p><button class="btn" id="get" type="button">Download for Bambu Studio</button>
+      <ol class="how"><li>In Bambu Studio, choose your printer and sync the filaments first, or add them by hand in the same order as above.</li><li>Then open the file. It may say the file is from an old version, and that is fine.</li><li>Print it as it lies: face down, no supports.</li><li>Take the old signs off, and click the new ones on.</li></ol></div></section>
+    <section><h2>The bus in the picture</h2><p class="hint">Only to see how the signs look on yours. It changes nothing in the file.</p><div class="form">
+      <div><span class="lab">Bus</span><div class="two" id="body" role="group" aria-label="Bus"></div></div><div><span class="lab">Ring and lamps</span><div class="two" id="trim" role="group" aria-label="Ring and lamps"></div></div></div></section>
+  </div>
+</div></main>
+<style>footer{background:var(--sun);color:#fff;border-top:8px solid var(--gold);font-size:16px}footer a{color:inherit}footer .in{max-width:1180px;margin:auto}</style>
+<footer class="band"><div class="in"><p>Everything happens in your browser, and nothing you write or choose is sent anywhere. The signs fit <a href="https://makerworld.com/en/models/3971314">TinyChampions on MakerWorld</a>. For the ordinary bus, use the <a href="signs.html">TinyBus sign editor</a>. TinyChampions is a hobby project and is not connected with any club or league. The drawings are <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji</a> by Microsoft, and the search words come from <a href="https://emojibase.dev">Emojibase</a>, both under the <a href="icons/LICENSE.txt">MIT license</a>.</p></div></footer>
+<script type="module">
+import*as S from'./3d/signs.js?v=10';import*as C from'./3d/champ.js?v=1';import*as I from'./3d/icons.js?v=1';
+const $=i=>document.getElementById(i),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const COLORS=[['White','#ffffff'],['Black','#17181b'],['Gold','#e4a62a'],['Yellow','#f7d117'],['Red','#c12e1f'],['Dark red','#7a1f2b'],['Blue','#0078bf'],['Dark blue','#1c2f5e'],['Light blue','#8fcdea'],['Green','#1f8a4c'],['Orange','#f0781e'],['Pink','#f2a3b8'],['Grey','#9b9ea0'],['Brown','#7d4f34'],['Purple','#6b4a9e']];
+const far=(a,b)=>[16,8,0].reduce((t,k)=>t+((parseInt(a.slice(1),16)>>k&255)-(parseInt(b.slice(1),16)>>k&255))**2,0),nameOf=c=>COLORS.find(x=>x[1]==c)?.[0]??`Own ${COLORS.reduce((a,b)=>far(b[1],c)<far(a[1],c)?b:a)[0].toLowerCase()}`,lum=c=>{const v=parseInt(c.slice(1),16);return(.3*(v>>16)+.59*(v>>8&255)+.11*(v&255))/255};
+// The first bus had these signs. Everybody who prints it can change them for the next season
+let have=['#c12e1f','#e4a62a','#ffffff','#17181b'],slot=0,copies=1,cur='left',same=true,follow=true,bad='',bus;
+const look={bg:'#c12e1f',c1:'#e4a62a',c2:'#ffffff',font:'block',border:false},ride={body:'#c12e1f',trim:'#e4a62a'};
+const make=(word,season='')=>({word,line2:'',season,picture:null,parts:[],to:{},zoom:1,dx:0,dy:0,main:[]});
+const own={left:make('Champions','25/26'),right:make('Champions','25/26'),front:make('Champions')};
+const at=k=>own[k=='right'&&same?'left':k],full=()=>{for(const s of Object.values(own))Object.assign(s,look,{have});return{left:at('left'),right:at('right'),front:own.front}};
+const press=(b,on)=>b.setAttribute('aria-pressed',!!on),NAMES={left:'Left side',right:'Right side',front:'Front'},kindOf=k=>C.PLACES.find(p=>p[0]==k);
+const pic=(k,s,n)=>{const[,kind,a]=kindOf(k),c=el('canvas',{width:C.KIND[kind].W*n|0,height:C.KIND[kind].H*n|0});C.draw(c,s,kind,a);return c};
+const against=c=>have.filter(x=>x!=c).sort((a,b)=>Math.abs(lum(b)-lum(c))-Math.abs(lum(a)-lum(c)))[0];
+const swatch=(c,on,pick,n)=>{const b=el('button',{type:'button',title:nameOf(c),onclick:pick});b.style.setProperty('--c',c);b.style.setProperty('--t',lum(c)>.55?'#15161a':'#fff');b.setAttribute('aria-label',n?`Filament ${n}, ${nameOf(c)}`:nameOf(c));if(n)b.dataset.n=n;press(b,on);return b};
+function show(){
+  const set=full(),s=at(cur),[,kind,ahead]=kindOf(cur),got=C.sign(s,kind,ahead);
+  const chip=(t,c,i)=>{const b=el('button',{type:'button',textContent:t,onclick(){slot=i;show()}});b.dataset.n=i+1;b.style.setProperty('--c',c);b.style.setProperty('--t',lum(c)>.55?'#15161a':'#fff');b.setAttribute('aria-label',`Filament ${i+1}, ${t}`);press(b,i==slot);return b};
+  $('slots').replaceChildren(...have.map((c,i)=>chip(nameOf(c),c,i)),...have.length<8?[el('button',{type:'button',className:'plus',textContent:'Add',onclick(){have.push(COLORS.find(c=>!have.includes(c[1]))[1]);slot=have.length-1;show()}})]:[]);
+  $('which').textContent=`Filament ${slot+1} is ${nameOf(have[slot]).toLowerCase()}. Change it to:`;$('drop').hidden=have.length<3;
+  const change=c=>{const was=have[slot],i=have.indexOf(c);if(i>=0)have[i]=was;else{for(const k of['bg','c1','c2'])if(look[k]==was)look[k]=c;for(const x of Object.values(own))for(const k in x.to)if(x.to[k]==was)x.to[k]=c}have[slot]=c;show()},mine=!COLORS.some(x=>x[1]==have[slot]),mix=el('input',{type:'color',value:have[slot],onchange(){change(this.value.toLowerCase())}});mix.setAttribute('aria-label','Another colour');
+  $('palette').replaceChildren(...COLORS.map(([,c])=>swatch(c,c==have[slot],()=>change(c))),el('label',{className:'mix'+(mine?' on':''),title:'Another colour'},mix));if(mine)mix.parentNode.style.setProperty('--c',have[slot]);
+  // Word and season may share a colour, but neither may be the background
+  for(const k of['bg','c1','c2'])$(k).replaceChildren(...have.map(c=>swatch(c,look[k]==c,()=>{const was=look[k];if(k=='bg'){for(const o of['c1','c2'])if(look[o]==c)look[o]=was}else if(look.bg==c){look.bg=was;const o=k=='c1'?'c2':'c1';if(look[o]==was)look[o]=c}look[k]=c;show()})));
+  for(const k in ride)$(k).replaceChildren(...COLORS.map(([,c])=>swatch(c,ride[k]==c,()=>{ride[k]=c;show()})));
+  $('which-sign').replaceChildren(...(same?['left','front']:['left','right','front']).map(k=>{const b=el('button',{type:'button',textContent:same&&k=='left'?'Sides':NAMES[k],onclick(){go(k)}});press(b,k==cur);return b}));$('which-sign').className='seg'+(same?' half':'');
+  const n=kind=='front'?20:16,big=$('big');big.width=C.KIND[kind].W*n;big.height=C.KIND[kind].H*n;S.drawMap(big,got);big.style.cursor=s.picture?'':'default';big.style.touchAction=s.picture?'none':'auto';
+  $('fside').hidden=$('fsame').hidden=kind=='front';for(const k of['word','line2','season'])if($(k).value!=s[k])$(k).value=s[k];$('same').checked=same;
+  $('nobadge').hidden=$('fzoom').hidden=!s.picture;$('copy').hidden=!(kind=='front'&&!s.picture&&own.left.picture);$('zoom').value=s.zoom*100;$('zn').textContent=Math.round(s.zoom*100)+' %';$('picname').textContent=s.picture&&!s.icon?'Change the picture':'Choose a picture';$('thin').hidden=!s.picture||got.lost<.35;for(const b of $('hits').children)press(b,s.icon==b.dataset.id);
+  const lack=s.picture&&!Object.keys(s.to).length?s.main.filter(c=>!have.includes(c)):[],w=lack.map(c=>nameOf(c).toLowerCase());$('fmiss').hidden=!lack.length;$('miss').textContent=`The badge also has ${w.join(' and ')}, which ${w.length>1?'are':'is'} not among your filaments. The closest one you have is used instead.`;$('add').textContent=w.length>1?'Add them to my filaments':`Add ${w[0]} to my filaments`;
+  $('fparts').hidden=!s.picture;if(s.picture){const gets=S.filaments(s);$('parts').replaceChildren(...s.parts.map((p,i)=>{const from=el('i',{title:nameOf(p.c)});from.style.setProperty('--c',p.c);const row=el('div',{className:'two'},...have.map((c,j)=>swatch(c,gets[i]==c,()=>{s.to={...s.to,[i]:c};show()},j+1)));row.setAttribute('role','group');row.setAttribute('aria-label',`Colour ${i+1} in the badge, ${nameOf(p.c).replace('Own ','')}`);return el('div',{className:'part'},from,row)}))}
+  for(const b of $('font').children)press(b,b.dataset.v==look.font);[...$('border').children].forEach((b,i)=>press(b,look.border==!i));[...$('copies').children].forEach((b,i)=>press(b,copies==i+1));
+  $('plate').replaceChildren(...C.PLACES.map(([k])=>{const b=el('button',{type:'button',onclick(){if(k=='right'&&same)go('left','right');else go(k)}},NAMES[k],pic(k,set[k],kind=='front'?8:7));b.setAttribute('aria-label','Change '+NAMES[k].toLowerCase());press(b,k==cur||(same&&k=='right'&&cur=='left'));return el('li',{},b)}));
+  const p=C.plan(set,have),m=p.colors.length;
+  $('sum').innerHTML=`<b>${copies*3} signs, ${m} ${m>1?'colours':'colour'}:</b> ${p.colors.map(c=>`${have.indexOf(c)+1} ${nameOf(c).toLowerCase()}`).join(', ')}. About ${copies*10} g.${m>4?' One AMS holds four, so try to use fewer.':''}`;
+  const miss=C.missing([s.word,kind=='front'?'':s.line2+s.season].join(''),look.font=='road');$('note').textContent=bad?bad:miss.length?`These letters have no ${miss.join(' ')}, so it is left out.`:got.letter<.9?'So many letters get very thin. Try something shorter, or use the second line.':'';$('note').hidden=!$('note').textContent;
+  if(bus){bus.color('body',ride.body);bus.color('trim',ride.trim);C.PLACES.forEach(([k,kd,a],i)=>{const g=C.sign(set[k],kd,a);if(shown[k]!=g||shown.back!=p.back){shown[k]=g;bus.sign(C.solids(set[k],kd,a,p.back),i)}});shown.back=p.back}
+}
+const shown={},LOOK={left:-.95,right:.95,front:-.2},go=(k,see=k)=>{cur=k;bus?.look(LOOK[see]);show()};
+// The front says the same as the sides until you write something else there
+for(const k of['word','line2','season'])$(k).addEventListener('input',e=>{const s=at(cur);s[k]=e.target.value;if(k=='word'){if(cur=='front')follow=false;else if(cur=='left'&&follow)own.front.word=s.word}show()});
+$('same').addEventListener('change',e=>{same=e.target.checked;if(same){if(cur=='right')cur='left'}else own.right={...own.left,to:{...own.left.to}};show()});
+let soon=0;const later=()=>{soon||=requestAnimationFrame(()=>{soon=0;show()})},move=(x,y)=>{const s=at(cur);if(!s.picture)return;const m=n=>Math.max(-30,Math.min(30,n));s.dx=m(s.dx+x);s.dy=m(s.dy+y);later()};
+$('zoom').addEventListener('input',e=>{const s=at(cur),z=e.target.value/100;s.dx*=z/s.zoom;s.dy*=z/s.zoom;s.zoom=z;later()});
+let grab=null;$('big').addEventListener('pointerdown',e=>{grab=[e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId)});
+$('big').addEventListener('pointermove',e=>{if(!grab)return;const k=C.KIND[kindOf(cur)[1]].W/e.target.clientWidth;move((e.clientX-grab[0])*k,(grab[1]-e.clientY)*k);grab=[e.clientX,e.clientY]});
+for(const n of['pointerup','pointercancel'])$('big').addEventListener(n,()=>grab=null);
+$('big').addEventListener('keydown',e=>{const d={ArrowLeft:[-.5,0],ArrowRight:[.5,0],ArrowUp:[0,.5],ArrowDown:[0,-.5]}[e.key];if(d&&at(cur).picture){e.preventDefault();move(...d)}});
+$('add').addEventListener('click',()=>{have.push(...at(cur).main.filter(c=>!have.includes(c)));have.length=Math.min(have.length,8);show()});
+for(const[id,fn]of Object.entries({font:b=>look.font=b.dataset.v,border:b=>look.border=b==b.parentNode.firstElementChild,copies:b=>copies=+b.textContent}))$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){fn(b);show()}});
+const use=(s,m,icon=null)=>{Object.assign(s,{picture:m,icon,zoom:1,dx:0,dy:0,to:{},parts:S.partsOf(m)});s.main=S.studyPicture(m,[...COLORS.map(c=>c[1]),...have.filter(c=>!COLORS.some(x=>x[1]==c))],have,look.bg).main};
+$('pic').addEventListener('change',async e=>{const s=at(cur),f=e.target.files[0];if(!f)return;try{use(s,await S.readPicture(f))}catch(x){console.warn(x);bad='That file could not be read. Try a PNG, JPG or SVG.'}e.target.value='';show();bad=''});
+$('nobadge').addEventListener('click',()=>{Object.assign(at(cur),{picture:null,icon:null,parts:[],to:{},main:[]});show()});
+$('copy').addEventListener('click',()=>{const a=own.left;Object.assign(own.front,{picture:a.picture,icon:a.icon,parts:a.parts,to:{...a.to},main:a.main,zoom:a.zoom,dx:0,dy:0});show()});
+let asked=0;async function find(){
+  const me=++asked,q=$('find').value.trim();if(!q){$('hits').hidden=$('found').hidden=true;return}try{const list=await I.search(q),img=await Promise.all(list.map(x=>I.svg(x)));if(me!=asked)return;
+    $('found').hidden=!!list.length;$('found').textContent='Nothing for that word. Try a simpler one, in English, Spanish, German or Norwegian.';$('hits').hidden=!list.length;
+    $('hits').replaceChildren(...list.map((x,i)=>{const b=el('button',{type:'button',title:x.names[0],async onclick(){const s=at(cur);try{use(s,await S.readPicture(await I.file(x)),x.id)}catch(e){console.warn(e);bad='The drawing did not load. Try again.'}show();bad=''}},el('img',{alt:x.names[0],src:'data:image/svg+xml,'+encodeURIComponent(img[i])}));b.dataset.id=x.id;press(b,at(cur).icon==x.id);return b}));$('hits').scrollTop=0
+  }catch(e){console.warn(e);if(me==asked){$('found').hidden=false;$('found').textContent='The drawings did not load. Check the connection and try again.'}}}
+$('find').addEventListener('input',find);find();
+$('drop').addEventListener('click',()=>{have.splice(slot,1);slot=Math.min(slot,have.length-1);for(const s of Object.values(own))s.to=Object.fromEntries(Object.entries(s.to).filter(e=>have.includes(e[1])));if(!have.includes(look.bg))look.bg=against(look.c1);for(const k of['c1','c2'])if(!have.includes(look[k])||look[k]==look.bg)look[k]=against(look.bg);show()});
+$('get').addEventListener('click',async()=>{const a=el('a',{href:URL.createObjectURL(await C.project(full(),have,copies)),download:'tinychampions-signs.3mf'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)});
+show();
+try{const[{createBus},{default:parts}]=await Promise.all([import('./3d/view.js?v=5'),import('./3d/champbus.js?v=1')]);
+  bus=window.tinybus=await createBus($('bus'),$('tags'),[-.95,.12],{parts,tall:142,mid:50,paint:{gold:'#e4a62a',kit:'#c8202a',shorts:'#f4f4f4',skin:'#b9805a',ink:'#17181b'},wear:{chassis:'dark',windscreen:'dark',shell:'body',front:'body',team_shorts:'shorts',team_body:'kit',team_skin:'skin',team_black:'ink',team_gold:'gold',team_white:'shorts'},
+    mounts:[[0,0,-1,29.6,-1,0,0,47.45,0,1,0,47,0,0,0,1],[0,0,1,-29.6,1,0,0,47.45,0,1,0,47,0,0,0,1],[-1,0,0,0,0,0,1,-1.6,0,1,0,73.4,0,0,0,1]]});
+  const i=new Image;i.onload=()=>bus.picture(i);i.src='photos/football-days.png?v=11';show()}
+catch(e){console.error(e);document.querySelector('.stage').hidden=true}
+</script></body></html>
