@@ -90,7 +90,7 @@ footer.band{padding-block:34px}
       <p id="sum" style="margin-top:16px"></p><button class="btn" id="get" type="button">Download for Bambu Studio</button>
       <ol class="how"><li>In Bambu Studio, choose your printer and sync the filaments first, or add them by hand in the same order as above.</li><li>Then open the file. It may say the file is from an old version, and that is fine.</li><li>Print it as it lies: face down, no supports.</li><li>Take the old signs off, and click the new ones on.</li></ol></div></section>
     <section><h2>The bus in the picture</h2><p class="hint">Only to see how the signs look on yours. It changes nothing in the file.</p><div class="form">
-      <div><span class="lab">Bus</span><div class="two" id="body" role="group" aria-label="Bus"></div></div><div><span class="lab">Ring and lamps</span><div class="two" id="trim" role="group" aria-label="Ring and lamps"></div></div></div></section>
+      <div><span class="lab">Bus</span><div class="two" id="body" role="group" aria-label="Bus"></div></div><div><span class="lab">Ring and lamps</span><div class="two" id="trim" role="group" aria-label="Ring and lamps"></div></div><div><span class="lab">Shirts</span><div class="two" id="kit" role="group" aria-label="Shirts"></div></div></div></section>
   </div>
 </div></main>
 <style>footer{background:var(--sun);color:#fff;border-top:8px solid var(--gold);font-size:16px}footer a{color:inherit}footer .in{max-width:1180px;margin:auto}</style>
@@ -102,7 +102,7 @@ const COLORS=[['White','#ffffff'],['Black','#17181b'],['Gold','#e4a62a'],['Yello
 const far=(a,b)=>[16,8,0].reduce((t,k)=>t+((parseInt(a.slice(1),16)>>k&255)-(parseInt(b.slice(1),16)>>k&255))**2,0),nameOf=c=>COLORS.find(x=>x[1]==c)?.[0]??`Own ${COLORS.reduce((a,b)=>far(b[1],c)<far(a[1],c)?b:a)[0].toLowerCase()}`,lum=c=>{const v=parseInt(c.slice(1),16);return(.3*(v>>16)+.59*(v>>8&255)+.11*(v&255))/255};
 // The first bus had these signs. Everybody who prints it can change them for the next season
 let have=['#c12e1f','#e4a62a','#ffffff','#17181b'],slot=0,copies=1,cur='left',same=true,follow=true,bad='',bus;
-const look={bg:'#c12e1f',c1:'#e4a62a',c2:'#ffffff',font:'block',border:false},ride={body:'#c12e1f',trim:'#e4a62a'};
+const look={bg:'#c12e1f',c1:'#e4a62a',c2:'#ffffff',font:'block',border:false},ride={body:'#c12e1f',trim:'#e4a62a',kit:'#c12e1f'};
 const make=(word,season='')=>({word,line2:'',season,picture:null,parts:[],to:{},zoom:1,dx:0,dy:0,main:[]});
 const own={left:make('Champions','25/26'),right:make('Champions','25/26'),front:make('Champions')};
 const at=k=>own[k=='right'&&same?'left':k],full=()=>{for(const s of Object.values(own))Object.assign(s,look,{have});return{left:at('left'),right:at('right'),front:own.front}};
@@ -131,8 +131,11 @@ function show(){
   const p=C.plan(set,have),m=p.colors.length;
   $('sum').innerHTML=`<b>${copies*3} signs, ${m} ${m>1?'colours':'colour'}:</b> ${p.colors.map(c=>`${have.indexOf(c)+1} ${nameOf(c).toLowerCase()}`).join(', ')}. About ${copies*10} g.${m>4?' One AMS holds four, so try to use fewer.':''}`;
   const miss=C.missing([s.word,kind=='front'?'':s.line2+s.season].join(''),look.font=='road');$('note').textContent=bad?bad:miss.length?`These letters have no ${miss.join(' ')}, so it is left out.`:got.letter<.9?'So many letters get very thin. Try something shorter, or use the second line.':'';$('note').hidden=!$('note').textContent;
-  if(bus){bus.color('body',ride.body);bus.color('trim',ride.trim);C.PLACES.forEach(([k,kd,a],i)=>{const g=C.sign(set[k],kd,a);if(shown[k]!=g||shown.back!=p.back){shown[k]=g;bus.sign(C.solids(set[k],kd,a,p.back),i)}});shown.back=p.back}
+  if(bus){bus.color('body',ride.body);bus.color('trim',ride.trim);bus.color('kit',ride.kit);screen();C.PLACES.forEach(([k,kd,a],i)=>{const g=C.sign(set[k],kd,a);if(shown[k]!=g||shown.back!=p.back){shown[k]=g;bus.sign(C.solids(set[k],kd,a,p.back),i)}});shown.back=p.back}
 }
+// The screen shows the team you wrote. Until then it shows a real example
+let photo,on;const screen=()=>{const t=own.front.word.trim(),mine=t&&t.toLowerCase()!='champions';if(!mine&&!photo||on==(mine?t:''))return;on=mine?t:'';if(!mine)return bus.picture(photo);
+  const c=el('canvas',{width:460,height:460}),x=c.getContext('2d'),line=(t,y,z,col,w=700)=>{x.fillStyle=col;x.font=`${w} ${z}px TinyRoboto,Arial,sans-serif`;const k=Math.min(1,350/x.measureText(t).width);x.font=`${w} ${z*k}px TinyRoboto,Arial,sans-serif`;x.fillText(t,230,y)};x.fillRect(0,0,460,460);x.textAlign='center';line(t,125,48,'#fff');line('2',275,170,'#fff');line('days to go',325,38,'#9b9ea0',500);line('Saturday 18:00',385,40,'#f7c600');bus.picture(c)};
 const shown={},LOOK={left:-.95,right:.95,front:-.2},go=(k,see=k)=>{cur=k;bus?.look(LOOK[see]);show()};
 // The front says the same as the sides until you write something else there
 for(const k of['word','line2','season'])$(k).addEventListener('input',e=>{const s=at(cur);s[k]=e.target.value;if(k=='word'){if(cur=='front')follow=false;else if(cur=='left'&&follow)own.front.word=s.word}show()});
@@ -159,8 +162,8 @@ $('drop').addEventListener('click',()=>{have.splice(slot,1);slot=Math.min(slot,h
 $('get').addEventListener('click',async()=>{const a=el('a',{href:URL.createObjectURL(await C.project(full(),have,copies)),download:'tinychampions-signs.3mf'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)});
 show();
 try{const[{createBus},{default:parts}]=await Promise.all([import('./3d/view.js?v=5'),import('./3d/champbus.js?v=1')]);
-  bus=window.tinybus=await createBus($('bus'),$('tags'),[-.95,.12],{parts,tall:142,mid:50,paint:{gold:'#e4a62a',kit:'#c8202a',shorts:'#f4f4f4',skin:'#b9805a',ink:'#17181b'},wear:{chassis:'dark',windscreen:'dark',shell:'body',front:'body',team_shorts:'shorts',team_body:'kit',team_skin:'skin',team_black:'ink',team_gold:'gold',team_white:'shorts'},
-    mounts:[[0,0,-1,29.6,-1,0,0,47.45,0,1,0,47,0,0,0,1],[0,0,1,-29.6,1,0,0,47.45,0,1,0,47,0,0,0,1],[-1,0,0,0,0,0,1,-1.6,0,1,0,73.4,0,0,0,1]]});
-  const i=new Image;i.onload=()=>bus.picture(i);i.src='photos/football-days.png?v=11';show()}
+  bus=window.tinybus=(await document.fonts.load('700 20px TinyRoboto').catch(()=>{}),await createBus($('bus'),$('tags'),[-.95,.12],{parts,tall:142,mid:50,paint:{gold:'#e4a62a',kit:'#c8202a',shorts:'#f4f4f4',skin:'#b9805a',ink:'#17181b'},wear:{chassis:'dark',windscreen:'dark',shell:'body',front:'body',team_shorts:'shorts',team_body:'kit',team_skin:'skin',team_black:'ink',team_gold:'gold',team_white:'shorts'},
+    mounts:[[0,0,-1,29.6,-1,0,0,47.45,0,1,0,47,0,0,0,1],[0,0,1,-29.6,1,0,0,47.45,0,1,0,47,0,0,0,1],[-1,0,0,0,0,0,1,-1.6,0,1,0,73.4,0,0,0,1]]}));
+  const i=new Image;i.onload=()=>{photo=i;screen()};i.src='photos/football-days.png?v=11';show()}
 catch(e){console.error(e);document.querySelector('.stage').hidden=true}
 </script></body></html>
