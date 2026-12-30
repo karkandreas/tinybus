@@ -7,7 +7,7 @@ The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.b
 ## 1.6.0-beta.1 – 30 December 2026 (beta, little tested)
 
 **Football**
-- **Only the match while it is played.** Tables, news and the rest come back at half-time and after the match. You can turn this off under **Shown on the screen**.
+- **Only the match while it is played.** Tables, news and the rest come back at half-time and after the match. You can turn this off under **What the screen shows**.
 - **Goals on the screen.** The score, who scored, and a ring that blinks in the colour of your team, or white when the others score. With the free key, goals come some minutes after they happen.
 - **Other matches in the league:** the scores while they are played, and a goal as soon as the bus knows. This is for the leagues you have chosen under Tables, and needs the key. While your own team plays, only the goals are shown. Can be turned off.
 
