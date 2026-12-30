@@ -4,6 +4,16 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The file to install is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin).
 
+## 1.4.0 – not released yet
+
+**For every bus**
+- Kitchen timer and stopwatch. Start it from the settings page, from `/timer` on your phone, or from Home Assistant. The bus has no sound, but Home Assistant gets a sensor, Timer finished, that can play one.
+- Choose what the screen shows, and for how many seconds.
+
+**Football**
+- National teams, in the language of the screen.
+- The last result also without a key, usually by the next morning.
+
 ## 1.3.0 – 28 December 2026
 
 **Football**
