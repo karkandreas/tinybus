@@ -24,6 +24,7 @@ struct Picture {
   int language{0};
   bool test{false};  // preview of another time
   bool goal{false};  // the ring round the match lights up in c5
+  bool big{false};   // the score of a match in larger digits
   bool operator==(const Picture &o) const = default;
 };
 
@@ -146,7 +147,7 @@ template<class L> void draw(L &l, const Picture &b) {
         ring_of_dots(l, 112, 6, 4, F(b.c4));
       }
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
-      if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
+      if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : b.big && b.t2.size() < 6 ? TIME : LARGE, F(b.c4), b.t2);
       line(l, 164, F(GREY), b.t3, 104);
       line(l, 191, F(YELLOW), b.t4, 104);
       return;
@@ -441,11 +442,9 @@ template<class Clock> Picture goal_picture(const Event &e, const Config &o, time
   b.t3 = STRINGS[o.language].goal;
   std::string home, away;
   if (teams(e.title, home, away)) b.t4 = side > 0 ? home : away;  // who scored
-  if (!mine) {  // another match in the league: calm, no blinking
-    b.c4 = YELLOW;
-    return b;
-  }
-  b.c4 = b.c5 = ours ? CLUB_COLOURS[o.club] : WHITE;
+  // Another match in the league blinks in yellow, or in blue when yellow is the colour of your own club
+  b.c4 = b.c5 = !mine ? (CLUB_COLOURS[o.club] == YELLOW ? 0x4A9BFF : YELLOW) : ours ? CLUB_COLOURS[o.club] : WHITE;
+  b.big = true;
   b.goal = now % 2 == 0;
   if (!b.goal) b.c4 = WHITE, b.c5 = 0;
   return b;

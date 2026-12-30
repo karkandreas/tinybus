@@ -380,7 +380,10 @@ int main() {
       auto hit = league_news(kept, day(one.c_str(), one.c_str(), wait), {"PL"}, {own}, later);
       CHECK(hit.size() == 1 && hit[0].side == -1 && hit[0].event.title == "Leeds - Everton" && hit[0].score.text() == "0-1" && !hit[0].followed);
       Picture lg = goal_picture(hit[0].event, c1, even, clk, hit[0].score, hit[0].side, false, false);
-      CHECK(!lg.goal && lg.t2 == "0-1" && lg.t4 == "Everton" && lg.c4 == YELLOW);
+      CHECK(lg.goal && lg.big && lg.t2 == "0-1" && lg.t4 == "Everton" && lg.c5 == YELLOW && !goal_picture(hit[0].event, c1, even + 1, clk, hit[0].score, hit[0].side, false, false).goal);
+      c1.club = 0;
+      CHECK(goal_picture(hit[0].event, c1, even, clk, hit[0].score, hit[0].side, false, false).c5 == 0x4A9BFF);
+      c1.club = 1;
       auto pages = league_pages(kept, c1, later);
       CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
