@@ -4,10 +4,12 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.2-beta.1 – 30 December 2026 (beta, little tested)
+## 1.6.2 – 30 December 2026
 
 **Football**
 - **The ring shows how much of the match has been played.** Half-time is at the bottom, and the ring closes in green when the match is over. When the score service does not give the minute, the bus works it out from kick-off, so it can be a few minutes off.
+- **A win stays on the screen.** When your main team has won, the result is the big picture until four hours after kick-off. The next match takes its place among the others.
+- Results go at noon the day after. Before, they could stay for a day and a half.
 
 ## 1.6.1 – 30 December 2026
 
