@@ -4,7 +4,7 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). There is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.5.0-beta.6 – 30 December 2026 (beta)
+## 1.5.0-beta.7 – 30 December 2026 (beta)
 
 **For every bus**
 - **Updates over the air.** Choose **Tested** or **Beta** on the settings page, and install the newest one with a button. No file to download. Going back to the tested version works the same way.
@@ -12,6 +12,7 @@ The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.b
 - **A tidier settings page.** Your stop or your team first. Everything else is folded away, with a line that says what is in there. Backup has its own place.
 - A settings page that was left open during an update can no longer delete newer settings.
 - **Report a problem** from the settings page, with the version filled in.
+- Updates come from [Releases](https://github.com/karkandreas/tinybus/releases) when the version is there, so that GitHub can count the downloads. Nothing is sent about you.
 - The team part says so if you also follow teams through calendar links.
 
 [How updates work, and whether it is safe](firmware/README.md)

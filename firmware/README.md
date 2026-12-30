@@ -30,6 +30,8 @@ Your wifi, stops, teams and other settings are kept. While you run a beta, the s
 
 The buses get their files only from this project, over an encrypted connection, and check that the file arrived whole. Only the owner of the project can change what is here. Others can copy the project, but a copy never reaches buses made from this one. If you build your own version from a copy, those buses look in your copy instead.
 
+The bus reports nothing about you. GitHub counts how many times a file under [Releases](https://github.com/karkandreas/tinybus/releases) is downloaded, and that number is all I see: not who, and not where.
+
 **Tell me how it goes**, also when it works. **Report a problem** on the settings page fills in the version for you, or [write here](https://github.com/karkandreas/tinybus/issues). Say what you did and what happened. A photo of the screen helps. Don't include your football-data.org key or your wifi password.
 
 ## Go back
