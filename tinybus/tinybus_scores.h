@@ -129,6 +129,21 @@ struct Followed {
   bool open(time_t now) const { return score.state != Score::DONE && score.state != Score::OFF && now < event.at + 4 * 3600; }
 };
 
+// Where the match is now. The service tells when it is half-time. Until it has said anything, and without a key, the clock decides
+enum class Phase { NONE, PLAY, BREAK };
+inline Phase phase_of(const Event &e, const Score *s, time_t now) {
+  if (s && s->state == Score::PLAY) return Phase::PLAY;
+  if (s && s->state == Score::BREAK) return Phase::BREAK;
+  if ((s && s->state != Score::BEFORE) || !on_now(e, now)) return Phase::NONE;
+  time_t passed = now - e.at;
+  return passed >= 47 * 60 && passed < 62 * 60 ? Phase::BREAK : passed < 112 * 60 ? Phase::PLAY : Phase::NONE;
+}
+// Who has scored since last time: 1 = home, -1 = away, 0 = nobody. A goal that is taken back is not a goal
+inline int goal_in(const Score &before, const Score &now) {
+  if (!before.known() || !now.known() || now.h < before.h || now.a < before.a) return 0;
+  return now.h > before.h ? 1 : now.a > before.a ? -1 : 0;
+}
+
 // The last result in the calendars, for those without a key. The main club comes first
 inline bool calendar_result(const std::vector<const std::vector<Event> *> &calendars, time_t now, Followed &out) {
   bool found = false;

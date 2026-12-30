@@ -61,6 +61,7 @@ struct Config {
   std::string league;                        // football: the tables to show, up to three codes from football-data.org: "PL,CL"
   int club{0};                               // football: the colour of your own club in the table, see CLUB_COLOURS
   bool hide{false};                          // football: no scores and no table, for those who watch later
+  bool match_only{true};                     // football: nothing but the match while it is played. Tables and the rest at half-time and afterwards
   int source{TRANSITOUS};
   int language{0};                           // 0 English, 1 Norwegian, 2 German, 3 Spanish
   bool clock12{false};
@@ -196,6 +197,7 @@ inline void write_config(const Config &o, JsonObject j) {
   j["league"] = o.league;
   j["club"] = o.club;
   j["hide"] = o.hide;
+  j["matchOnly"] = o.match_only;
   j["source"] = o.source;
   j["language"] = o.language;
   j["clock12"] = o.clock12;
@@ -272,6 +274,7 @@ inline bool read_config(const std::string &text, Config &out) {
     }
   o.club = std::clamp<int>(d["club"] | 0, 0, 5);
   o.hide = d["hide"] | false;
+  o.match_only = d["matchOnly"] | true;
   o.source = clamp(d["source"] | (int) TRANSITOUS, 0, 1);
   o.language = clamp(d["language"] | 0, 0, 3);
   o.clock12 = d["clock12"] | false;

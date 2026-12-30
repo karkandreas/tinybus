@@ -785,6 +785,23 @@ class TinyBus final : public AsyncWebHandler {
     if (b.leave > 0) return b;
     std::vector<Club> clubs;
     for (size_t i = 0; i < calendars_.size(); i++) clubs.push_back({calendar_club(games, i, calendars_[i].from.url), i == 0});
+    if (goal_side_ != 0 && !config_.hide && (int32_t) (goal_until_ - millis()) > 0) {
+      std::string home, away, own = goal_.calendar < clubs.size() ? clubs[goal_.calendar].name : "";
+      bool ours = !own.empty() && teams(goal_.event.title, home, away) && same_club(own, goal_side_ > 0 ? home : away) > same_club(own, goal_side_ > 0 ? away : home);
+      turn_ = Turn();
+      return goal_picture(goal_.event, config_, now, clock, goal_.score, ours);
+    }
+    // While the match is played there is nothing else, only a look now and then at your other teams that play at the same time
+    if (config_.match_only && phase_of(e, f ? &f->score : nullptr, now) == Phase::PLAY) {
+      turn_ = Turn();
+      std::vector<const Followed *> others;
+      if (!config_.hide)
+        for (auto &x : followed_)
+          if (&x != f && x.playing() && x.score.known() && x.open(now)) others.push_back(&x);
+      if (others.empty() || now % 40 < 32) return b;
+      auto &x = *others[(size_t) (now / 40) % others.size()];
+      return match_picture(x.event, config_, now, clock, &x.score);
+    }
     std::vector<TablePage> pages;
     if (!config_.hide)
       for (size_t i = 0; i < tables_.size(); i++)
@@ -1382,6 +1399,7 @@ class TinyBus final : public AsyncWebHandler {
           if (!s) continue;
           found = true;
           if (s->state == Score::BEFORE) continue;
+          if (int side = goal_in(x.score, *s)) goal_ = x, goal_.score = *s, goal_side_ = side, goal_until_ = millis() + 12000;
           x.score = *s;
           if (s->state == Score::DONE)
             for (auto &t : tables_) t.next = millis() + 600000;  // the tables change after the match
@@ -1595,6 +1613,9 @@ class TinyBus final : public AsyncWebHandler {
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  Followed goal_;  // the last goal, shown for some seconds
+  int goal_side_{0};  // 1 = the home team scored, -1 = the away team, 0 = no goal yet
+  uint32_t goal_until_{0};
   bool update_wanted_{false}, update_beta_{false};
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;

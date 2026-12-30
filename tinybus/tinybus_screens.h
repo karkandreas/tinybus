@@ -23,6 +23,7 @@ struct Picture {
   int light{100};
   int language{0};
   bool test{false};  // preview of another time
+  bool goal{false};  // the ring round the match lights up in c5
   bool operator==(const Picture &o) const = default;
 };
 
@@ -132,7 +133,9 @@ template<class L> void draw(L &l, const Picture &b) {
       return;
     case Picture::MATCH: {
       // t1 the teams, t2 big, t3 what the big number means, t4 when. leave = minutes on the ring, 0 = no ring
-      if (b.leave > 0) {
+      if (b.goal) {
+        ring_of_dots(l, 111, 4, 8, F(b.c5));
+      } else if (b.leave > 0) {
         for (int a = 0; a < 360; a += 3) {
           double r = (a - 90) * 3.14159265 / 180;
           int x = 120 + (int) std::lround(112 * std::cos(r)), y = 120 + (int) std::lround(112 * std::sin(r));
@@ -429,6 +432,16 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
     b.leave = minutes;
     b.c4 = minutes > 30 ? GREEN : minutes > 10 ? YELLOW : RED;
   }
+  return b;
+}
+// A goal: GOAL! instead of the minute, and a ring that blinks in the colour of your club, or white when the others score
+template<class Clock> Picture goal_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score &score, bool ours) {
+  Picture b = match_picture(e, o, now, clock, &score);
+  b.t2 = score.text();
+  b.t3 = STRINGS[o.language].goal;
+  b.c4 = b.c5 = ours ? CLUB_COLOURS[o.club] : WHITE;
+  b.goal = now % 2 == 0;
+  if (!b.goal) b.c4 = WHITE, b.c5 = 0;
   return b;
 }
 // "Club Brugge" -> Brugge, "Shakhtar Donetsk" -> Shakhtar, "Bodø/Glimt" -> Glimt

@@ -339,6 +339,25 @@ int main() {
     CHECK(p.t2 == "1-2" && p.t3 == "63'" && p.c4 == RED && match_picture(e, o, e.at + 3900, clk).t2 == "LIVE" && match_picture(e, o, e.at + 3900, clk, &s[2]).t2 == "LIVE" && match_picture(e, o, e.at + 3000, clk, &s[1]).t3 == "Half-time");
     s[0].state = Score::DONE;
     CHECK(match_picture(e, o, e.at + 7000, clk, &s[0]).t3 == "Full time" && result_picture(e, s[0], o).t2 == "1-2");
+    {
+      Score none, play, half, done;
+      play.state = Score::PLAY, play.h = 1, play.a = 1;
+      half = play, half.state = Score::BREAK, done = play, done.state = Score::DONE;
+      auto ph = [&](const Score *x, int minutes) { return phase_of(e, x, e.at + minutes * 60); };
+      CHECK(ph(nullptr, -1) == Phase::NONE && ph(nullptr, 0) == Phase::PLAY && ph(nullptr, 46) == Phase::PLAY && ph(nullptr, 47) == Phase::BREAK && ph(nullptr, 61) == Phase::BREAK && ph(nullptr, 62) == Phase::PLAY && ph(nullptr, 112) == Phase::NONE && ph(&none, 50) == Phase::BREAK);
+      CHECK(ph(&play, 50) == Phase::PLAY && ph(&play, 150) == Phase::PLAY && ph(&half, 44) == Phase::BREAK && ph(&done, 100) == Phase::NONE);
+      Score more = play;
+      more.a = 2;
+      CHECK(goal_in(play, more) == -1 && goal_in(more, play) == 0 && goal_in(none, play) == 0 && goal_in(play, play) == 0);
+      more = play, more.h = 2;
+      CHECK(goal_in(play, more) == 1);
+      Config c1;
+      c1.language = 1, c1.club = 1;
+      time_t even = (e.at + 1200) / 2 * 2;
+      Picture g = goal_picture(e, c1, even, clk, more, true);
+      CHECK(g.goal && g.t2 == "2-1" && g.t3 == "MÅL!" && g.c5 == RED && !goal_picture(e, c1, even + 1, clk, more, true).goal && goal_picture(e, c1, even, clk, more, false).c5 == WHITE);
+      CHECK(read_config("{}", c1) && c1.match_only && read_config(R"({"matchOnly":false})", c1) && !c1.match_only && read_config(config_json(c1), c1) && !c1.match_only);
+    }
     CHECK(safe_key("0123456789abcdef0123456789abcdef") && !safe_key("") && !safe_key("0123456789abcdef\r\nX: y") && safe_league("PL") && safe_league("BL1") && !safe_league("../x") && !safe_league(""));
     Config c, c2;
     CHECK(read_config(R"({"league":"PL","hide":true})", c) && c.league == "PL" && c.hide && read_config(config_json(c), c2) && c2.league == "PL" && c2.hide && read_config(R"({"league":"PL,CL"})", c2) && c2.league == "PL,CL" && read_config(R"({"league":"a/b"})", c) && c.league.empty() && !c.hide);
