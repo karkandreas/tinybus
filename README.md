@@ -18,9 +18,9 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 - [Calendars](#calendars-and-events): shows the next match, concert or bin day, and in Norway how to get there.
 - Set up from your phone. The settings page lives inside the bus.
 
-**Print files:** [TinyBus on MakerWorld](https://makerworld.com/en/models/3928372)
+**Print files on MakerWorld:** [TinyBus](https://makerworld.com/en/models/3928372), and [TinyChampions](https://makerworld.com/en/models/3971314), the red parade bus for football
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: a [timer and stopwatch](#timer-and-stopwatch), and a choice of what the screen shows. There is also a [football mode](https://karkandreas.github.io/tinybus/football.html). **TinyChampions**, a red parade bus for football fans, is built and running. It comes on MakerWorld as a model of its own soon.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: a [timer and stopwatch](#timer-and-stopwatch), and a choice of what the screen shows. There is also a [football mode](https://karkandreas.github.io/tinybus/football.html). [TinyChampions](https://makerworld.com/en/models/3971314), an open-top parade bus with eleven players on the roof, is now out as a model of its own. It uses the same parts and the same program.
 
 **Signs:** [make your own](https://karkandreas.github.io/tinybus/signs.html), see them on the bus and download a plate for Bambu Studio on a computer (the Handy app can't open it). They click into the two rear windows on the street side.
 
