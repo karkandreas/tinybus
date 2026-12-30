@@ -1420,12 +1420,17 @@ class TinyBus final : public AsyncWebHandler {
     cfg.user_agent = agent.c_str();
     cfg.timeout_ms = 20000;
     cfg.buffer_size = 2048;
-    cfg.buffer_size_tx = 1024;
+    cfg.buffer_size_tx = 3072;  // GitHub sends us on to a very long address
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (c == nullptr) return false;
     int before = http_status_;
-    bool ok = request(c, "", sink);
+    bool ok = false;
+    for (int jump = 0; jump < 4; jump++) {
+      ok = request(c, "", sink);
+      int s = http_status_;
+      if ((s != 301 && s != 302 && s != 303 && s != 307 && s != 308) || esp_http_client_set_redirection(c) != ESP_OK) break;
+    }
     ESP_LOGI(TAG, "%s: HTTP %d", url.c_str(), (int) http_status_);
     http_status_ = before;
     esp_http_client_cleanup(c);
@@ -1438,12 +1443,15 @@ class TinyBus final : public AsyncWebHandler {
     size_t done = 0;
     bool ok = true;
     update_percent_ = 0;
-    ok = download(release_base(contact_) + r.file, [&](char *p, size_t n) {
+    auto take = [&](char *p, size_t n) {
       ok = done + n <= r.size && backend->write((uint8_t *) p, n) == ota::OTA_RESPONSE_OK;
       done += n;
       update_percent_ = (int) (done * 100 / r.size);
       return ok;
-    }) && ok && done == r.size;
+    };
+    bool got = download(release_page(contact_, r), take);
+    if (!got && done == 0) got = download(release_base(contact_) + r.file, take);
+    ok = got && ok && done == r.size;
     if (ok) ok = backend->end() == ota::OTA_RESPONSE_OK;  // also checks the fingerprint of the file
     else backend->abort();
     if (!ok) update_percent_ = -1;

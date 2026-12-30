@@ -54,4 +54,10 @@ inline std::string release_base(const std::string &contact) {
   if (std::count(s.begin(), s.end(), '/') != 1) return "";
   return "https://raw.githubusercontent.com/" + s + "/main/";
 }
+// The same file under Releases, where GitHub counts the downloads. It is there only when somebody has made the release
+inline std::string release_page(const std::string &contact, const Release &r) {
+  std::string s = contact;
+  while (!s.empty() && s.back() == '/') s.pop_back();
+  return s + "/releases/download/v" + r.version + r.file.substr(std::min(r.file.rfind('/'), r.file.size()));
+}
 }  // namespace tinybus

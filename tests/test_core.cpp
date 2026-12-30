@@ -48,6 +48,7 @@ int main() {
     Release r;
     CHECK(read_release(list("1.4.0", "firmware/older/tinybus-1.4.0.ota.bin", sum, "1392800"), false, r) && r.version == "1.4.0" && r.size == 1392800 && !read_release(list("1.4.0", "firmware/a.bin", sum, "1392800"), true, r));
     for (auto &odd : {list("", "a.bin", sum, "1392800"), list("x", "a.bin", sum, "1392800"), list("1.4.0", "../a.bin", sum, "1392800"), list("1.4.0", "/a.bin", sum, "1392800"), list("1.4.0", "a b.bin", sum, "1392800"), list("1.4.0", "a.bin", "123", "1392800"), list("1.4.0", "a.bin", sum, "5"), list("1.4.0", "a.bin", sum, "99999999"), std::string("404: Not Found"), std::string("[]")}) CHECK(!read_release(odd, false, r));
+    CHECK(release_page("https://github.com/a/b/", {"1.5.0-beta.7", "firmware/beta/tinybus-1.5.0-beta.7.ota.bin", "", 0}) == "https://github.com/a/b/releases/download/v1.5.0-beta.7/tinybus-1.5.0-beta.7.ota.bin");
     { Config a, b; CHECK(a.auto_update && read_config(R"({"trips":[]})", b) && !b.auto_update && read_config(R"({"autoUpdate":true,"beta":true,"trips":[]})", a) && a.auto_update && a.beta && read_config(config_json(a), b) && b.auto_update && b.beta); }
     // News: read in pieces of every size
     std::string rss = "\xEF\xBB\xBF<?xml version=\"1.0\"?><!-- <title>no</title> --><rss><channel><title>Arsenal | The Guardian</title><image><title>Logo</title></image><item><title><![CDATA[Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99]]></title><media:title>other</media:title><description>&lt;title&gt;x</description></item>"
