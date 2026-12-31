@@ -244,6 +244,16 @@ def missing_scorers(games, who):
                     print("Scorers from Wikipedia:", titles[0], names)
 
 
+def suggestions():
+    """The news feeds in news.txt, for the settings page: club or league -> [[source, address], …]"""
+    out = {}
+    for line in (pathlib.Path(__file__).parent / "news.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            who, source, url = (x.strip() for x in line.split("|"))
+            out.setdefault(who, []).append([source, url])
+    return out
+
+
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
     clubs, games, who = {}, {}, {}
@@ -304,12 +314,14 @@ def main(out):
                     games.setdefault(n, {})[f"euro-{i}"] = (when, [f"{x} - {y}" for x, y in zip(*both)], title, "" if coming else result)
     print("Euro 2028 qualifying", found, "matches")
     missing_scorers(games, who)
+    news = suggestions()
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
         if not any(not x[1][3] for x in mine):
             continue  # out of every cup, or no fixtures yet
-        listed.append(c)
+        tips = news.get(i) or news.get(c["league"])
+        listed.append({**c, "news": tips} if tips else c)
         for n, file in enumerate(c.get("files", [i])):
             rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TinyBus//Fixtures from OpenLigaDB (ODbL)//EN", f"X-WR-CALNAME:{text(c.get('names', [c['name']])[n])}"]
             for match, (when, titles, league, result) in mine:

@@ -1,0 +1,105 @@
+# News feeds (RSS) that the settings page suggests, one per line: club or league | name of the source | address
+# The page only suggests. Nothing is fetched before the owner picks a source, and then the bus reads it straight from the newspaper.
+# A "+" after the name means that the feed is about all football. The bus then keeps to the headlines that name a team you follow.
+# A league counts for its clubs that have no line of their own. Take a line away, and the suggestion is gone within some hours.
+arsenal | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/arsenal/rss.xml
+arsenal | The Guardian | https://www.theguardian.com/football/arsenal/rss
+aston-villa | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/aston-villa/rss.xml
+aston-villa | The Guardian | https://www.theguardian.com/football/aston-villa/rss
+bournemouth | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/afc-bournemouth/rss.xml
+bournemouth | The Guardian | https://www.theguardian.com/football/bournemouth/rss
+brentford | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/brentford/rss.xml
+brentford | The Guardian | https://www.theguardian.com/football/brentford/rss
+brighton | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/brighton-and-hove-albion/rss.xml
+brighton | The Guardian | https://www.theguardian.com/football/brightonfootball/rss
+chelsea | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/chelsea/rss.xml
+chelsea | The Guardian | https://www.theguardian.com/football/chelsea/rss
+coventry-city | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/coventry-city/rss.xml
+coventry-city | The Guardian | https://www.theguardian.com/football/coventry/rss
+crystal-palace | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/crystal-palace/rss.xml
+crystal-palace | The Guardian | https://www.theguardian.com/football/crystalpalace/rss
+everton | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/everton/rss.xml
+everton | The Guardian | https://www.theguardian.com/football/everton/rss
+fulham | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/fulham/rss.xml
+fulham | The Guardian | https://www.theguardian.com/football/fulham/rss
+hull-city | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/hull-city/rss.xml
+hull-city | The Guardian | https://www.theguardian.com/football/hullcity/rss
+ipswich-town | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/ipswich-town/rss.xml
+ipswich-town | The Guardian | https://www.theguardian.com/football/ipswichtown/rss
+leeds-united | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/leeds-united/rss.xml
+leeds-united | The Guardian | https://www.theguardian.com/football/leedsunited/rss
+liverpool | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/liverpool/rss.xml
+liverpool | The Guardian | https://www.theguardian.com/football/liverpool/rss
+man-city | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/manchester-city/rss.xml
+man-city | The Guardian | https://www.theguardian.com/football/manchestercity/rss
+man-united | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/manchester-united/rss.xml
+man-united | The Guardian | https://www.theguardian.com/football/manchester-united/rss
+newcastle | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/newcastle-united/rss.xml
+newcastle | The Guardian | https://www.theguardian.com/football/newcastleunited/rss
+nottm-forest | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/nottingham-forest/rss.xml
+nottm-forest | The Guardian | https://www.theguardian.com/football/nottinghamforest/rss
+sunderland | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/sunderland/rss.xml
+sunderland | The Guardian | https://www.theguardian.com/football/sunderland/rss
+tottenham | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/tottenham-hotspur/rss.xml
+tottenham | The Guardian | https://www.theguardian.com/football/tottenham-hotspur/rss
+celtic | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/celtic/rss.xml
+celtic | The Guardian | https://www.theguardian.com/football/celtic/rss
+england | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/england/rss.xml
+ireland | BBC Sport | https://feeds.bbci.co.uk/sport/football/teams/republic-of-ireland/rss.xml
+atletico-madrid | The Guardian | https://www.theguardian.com/football/atleticomadrid/rss
+barcelona | The Guardian | https://www.theguardian.com/football/barcelona/rss
+celta-vigo | The Guardian | https://www.theguardian.com/football/celtavigo/rss
+fenerbahce | The Guardian | https://www.theguardian.com/football/fenerbahce/rss
+galatasaray | The Guardian | https://www.theguardian.com/football/galatasaray/rss
+marseille | The Guardian | https://www.theguardian.com/football/marseille/rss
+napoli | The Guardian | https://www.theguardian.com/football/napoli/rss
+olympiakos | The Guardian | https://www.theguardian.com/football/olympiakos/rss
+paris-sg | The Guardian | https://www.theguardian.com/football/parisstgermain/rss
+real-madrid | The Guardian | https://www.theguardian.com/football/realmadrid/rss
+real-sociedad | The Guardian | https://www.theguardian.com/football/realsociedad/rss
+rennes | The Guardian | https://www.theguardian.com/football/rennes/rss
+villarreal | The Guardian | https://www.theguardian.com/football/villarreal/rss
+anderlecht | The Guardian | https://www.theguardian.com/football/anderlecht/rss
+1-fc-koln | kicker | https://newsfeed.kicker.de/team/1-fc-koeln
+1-fc-union-berlin | kicker | https://newsfeed.kicker.de/team/1-fc-union-berlin
+1-fsv-mainz-05 | kicker | https://newsfeed.kicker.de/team/1-fsv-mainz-05
+bayern-munchen | kicker | https://newsfeed.kicker.de/team/fc-bayern-muenchen
+borussia-dortmund | kicker | https://newsfeed.kicker.de/team/borussia-dortmund
+eintracht-frankfurt | kicker | https://newsfeed.kicker.de/team/eintracht-frankfurt
+fc-augsburg | kicker | https://newsfeed.kicker.de/team/fc-augsburg
+fc-schalke-04 | kicker | https://newsfeed.kicker.de/team/fc-schalke-04
+gladbach | kicker | https://newsfeed.kicker.de/team/bor-moenchengladbach
+hamburger-sv | kicker | https://newsfeed.kicker.de/team/hamburger-sv
+leverkusen | kicker | https://newsfeed.kicker.de/team/bayer-04-leverkusen
+rb-leipzig | kicker | https://newsfeed.kicker.de/team/rb-leipzig
+sc-freiburg | kicker | https://newsfeed.kicker.de/team/sc-freiburg
+sc-paderborn-07 | kicker | https://newsfeed.kicker.de/team/sc-paderborn-07
+sv-07-elversberg | kicker | https://newsfeed.kicker.de/team/sv-elversberg
+sv-werder-bremen | kicker | https://newsfeed.kicker.de/team/werder-bremen
+tsg-hoffenheim | kicker | https://newsfeed.kicker.de/team/tsg-hoffenheim
+vfb-stuttgart | kicker | https://newsfeed.kicker.de/team/vfb-stuttgart
+1-fc-heidenheim | kicker | https://newsfeed.kicker.de/team/1-fc-heidenheim
+1-fc-kaiserslautern | kicker | https://newsfeed.kicker.de/team/1-fc-kaiserslautern
+1-fc-magdeburg | kicker | https://newsfeed.kicker.de/team/1-fc-magdeburg
+1-fc-nurnberg | kicker | https://newsfeed.kicker.de/team/1-fc-nuernberg
+dsc-arminia-bielefeld | kicker | https://newsfeed.kicker.de/team/arminia-bielefeld
+dynamo-dresden | kicker | https://newsfeed.kicker.de/team/dynamo-dresden
+eintracht-braunschweig | kicker | https://newsfeed.kicker.de/team/eintracht-braunschweig
+energie-cottbus | kicker | https://newsfeed.kicker.de/team/energie-cottbus
+fc-st-pauli | kicker | https://newsfeed.kicker.de/team/fc-st-pauli
+hannover-96 | kicker | https://newsfeed.kicker.de/team/hannover-96
+hertha-bsc | kicker | https://newsfeed.kicker.de/team/hertha-bsc
+holstein-kiel | kicker | https://newsfeed.kicker.de/team/holstein-kiel
+karlsruher-sc | kicker | https://newsfeed.kicker.de/team/karlsruher-sc
+spvgg-greuther-furth | kicker | https://newsfeed.kicker.de/team/spvgg-greuther-fuerth
+sv-darmstadt-98 | kicker | https://newsfeed.kicker.de/team/sv-darmstadt-98
+vfl-bochum | kicker | https://newsfeed.kicker.de/team/vfl-bochum
+vfl-osnabruck | kicker | https://newsfeed.kicker.de/team/vfl-osnabrueck
+vfl-wolfsburg | kicker | https://newsfeed.kicker.de/team/vfl-wolfsburg
+bodo-glimt | NRK Sport + | https://www.nrk.no/sport/toppsaker.rss
+viking | NRK Sport + | https://www.nrk.no/sport/toppsaker.rss
+lillestrom-sk | NRK Sport + | https://www.nrk.no/sport/toppsaker.rss
+norway | NRK Sport + | https://www.nrk.no/sport/toppsaker.rss
+Eredivisie | NOS Voetbal + | https://feeds.nos.nl/nosvoetbal
+Champions League | The Guardian + | https://www.theguardian.com/football/europeanfootball/rss
+Europa League | The Guardian + | https://www.theguardian.com/football/europeanfootball/rss

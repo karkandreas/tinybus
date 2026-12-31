@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [tools/fixtures.py, .github/workflows/fixtures.yml]
+    paths: [tools/fixtures.py, tools/news.txt, .github/workflows/fixtures.yml]
 permissions:
   contents: write
 concurrency: fixtures
