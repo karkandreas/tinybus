@@ -4,10 +4,11 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.3-beta.3 – 31 December 2026 (beta, little tested)
+## 1.6.3-beta.4 – 31 December 2026 (beta, little tested)
 
 **Football**
 - **Who scored, on the picture of the result.** No key needed. The names come from OpenLigaDB, and from English Wikipedia for the Premier League and the cups when OpenLigaDB has none. Both are written by volunteers, usually some hours after the match. Until every goal has a name, the picture is as before. Your own team is in white, the other one in grey.
+- **The match of your nearest rival.** When the team just above or below yours in the table plays, its match takes every other turn as the big picture, with the score, the minute, its place and the points between you. It needs the free key and **Other matches in the league**.
 - News: headlines that only point to an interview or a press conference are skipped.
 - The settings page is simpler: the demo of another time is gone. If you choose departures without a stop, the page takes you to the place where you add one.
 
