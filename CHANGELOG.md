@@ -4,10 +4,11 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.3-beta.1 – 30 December 2026 (beta, little tested)
+## 1.6.3-beta.2 – 31 December 2026 (beta, little tested)
 
 **Football**
-- **Who scored, on the picture of the result.** No key needed. Volunteers at OpenLigaDB write the names, usually some hours after the match, so they often come the morning after. Not for the FA Cup, the League Cup and the qualifying for Euro 2028. Until every goal has a name, the picture is as before.
+- **Who scored, on the picture of the result.** No key needed. The names come from OpenLigaDB, and from English Wikipedia for the Premier League and the cups when OpenLigaDB has none. Both are written by volunteers, usually some hours after the match. Until every goal has a name, the picture is as before.
+- News: headlines that only point to an interview or a press conference are skipped.
 
 ## 1.6.2 – 30 December 2026
 
