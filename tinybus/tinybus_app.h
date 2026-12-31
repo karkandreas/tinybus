@@ -867,7 +867,7 @@ class TinyBus final : public AsyncWebHandler {
     size_t turn = turn_.round;
     if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_LEAGUE) return league[turn % league.size()];
-    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win, scorers(last->event, all));
+    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win, scorers(last->event, all), last->calendar < clubs.size() ? clubs[last->calendar].name : "");
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
       return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));

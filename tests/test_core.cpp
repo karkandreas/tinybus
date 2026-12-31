@@ -547,6 +547,7 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
         std::string who = scorers(w.event, {&r.out});
         auto p = result_picture(w.event, w.score, o, true, who);
         CHECK(p.t3 == "Bassey 12" && p.t4 == "Hincapie 20, Tzolis 41" && p.t5.find("30") != std::string::npos);
+        CHECK(p.own == 0 && result_picture(w.event, w.score, o, true, who, "Arsenal").own == 2 && result_picture(w.event, w.score, o, false, who, "Fulham").own == 1 && result_picture(w.event, w.score, o, false, who, "Chelsea").own == 0);
         p = result_picture(w.event, w.score, o, false, ";Saka 3");
         CHECK(p.t3 == "Saka 3" && p.t4.empty() && !p.t5.empty() && result_picture(w.event, w.score, o, false, ";").t5.empty() && result_picture(w.event, w.score, o).t5.empty());
         auto each = [&](const char *t, bool m) { std::string x; for (auto &o : each_scorer(t, m)) x += "|" + o; return x; };

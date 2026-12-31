@@ -21,6 +21,7 @@ struct Picture {
   std::string t1, t2, t3, t4, t5, qr;
   uint32_t c4{0x969696}, c5{0x969696};
   int played{0};  // minutes of the match, 0-90
+  int own{0};  // your club in the result: 1 is the home team, 2 the away team
   int leave{0};
   int light{100};
   int language{0};
@@ -110,8 +111,8 @@ inline std::vector<std::string> each_scorer(const std::string &all, bool minutes
   return out;
 }
 // Everybody who scored, over up to four rows, always inside the circle. First with minutes, and without them when there are many.
-// The home team is white and starts on a row of its own, and so does the away team
-template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, C F) {
+// Each team starts on a row of its own. Your own club is white and the other one grey. Without a club of yours, the home team is white
+template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, int own, C F) {
   static const int TOP = 157, STEP = 17, ROWS = 4;
   for (bool minutes : {true, false}) {
     std::vector<std::pair<std::string, bool>> rows;
@@ -128,7 +129,7 @@ template<class L, class C> void scorer_rows(L &l, const std::string &home, const
     }
     if (minutes && (!fits || rows.size() > ROWS)) continue;
     if (rows.size() > ROWS) rows.resize(ROWS), rows.back().first += ", …";
-    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F(rows[i].second ? 0xB4B4B4 : WHITE), rows[i].first, 104, TINY);
+    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F((own ? (own == 2) != rows[i].second : rows[i].second) ? 0xA0A0A0 : WHITE), rows[i].first, 104, TINY);
     if (rows.size() < ROWS) line(l, 209, F(GREY), end, 104, TINY);
     return;
   }
@@ -211,11 +212,11 @@ template<class L> void draw(L &l, const Picture &b) {
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
       if (!b.t5.empty()) {  // who scored: the home team first
         auto wide = [&](int y, const std::string &all) { return l.width(TINY, all) > room(y, 10, 104); };
-        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, F);
+        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, b.own, F);
         // Both teams in the same size, the larger one only when it fits both
         int size = !b.t4.empty() && (l.width(SMALL, b.t3) > room(159, 17, 104) || l.width(SMALL, b.t4) > room(181, 17, 104)) ? TINY : SMALL;
-        line(l, b.t4.empty() ? 166 : 159, F(WHITE), b.t3, 104, size);
-        line(l, 181, F(WHITE), b.t4, 104, size);
+        line(l, b.t4.empty() ? 166 : 159, F(b.own == 2 && !b.t4.empty() ? 0xA0A0A0 : WHITE), b.t3, 104, size);
+        line(l, 181, F(b.own == 1 ? 0xA0A0A0 : WHITE), b.t4, 104, size);
         line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
         return;
       }
@@ -588,7 +589,7 @@ template<class Clock> Picture timer_picture(const Timer &t, const Config &o, int
   return b;
 }
 // The last result, for the rest of the day
-inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false, const std::string &goals = "") {
+inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false, const std::string &goals = "", const std::string &club = "") {
   const Strings &S = STRINGS[o.language];
   Picture b;
   b.type = Picture::MATCH;
@@ -604,6 +605,11 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
     b.t5 = std::string(S.full_time) + " " + b.t4;
     b.t3 = home.empty() ? away : home;
     b.t4 = home.empty() ? "" : away;
+    std::string first, second;
+    if (!club.empty() && teams(e.title, first, second)) {
+      int h = same_club(club, first), a = same_club(club, second);
+      b.own = h > a ? 1 : a > h ? 2 : 0;
+    }
   }
   return b;
 }

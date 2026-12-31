@@ -7,7 +7,7 @@
 # Build:   pip install esphome && esphome run tinybus.yaml
 
 substitutions:
-  version: "1.6.3-beta.2"
+  version: "1.6.3-beta.3"
   # Where the timetable services can reach the maker of this firmware. Transitous requires it.
   # If you publish your own build, put your own project page here.
   contact: "https://github.com/karkandreas/tinybus"
