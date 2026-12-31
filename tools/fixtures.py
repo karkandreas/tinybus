@@ -166,10 +166,10 @@ def wiki_scorers(part, result):
                 g = [x.strip() for x in g.split("|") if "=" not in x]
                 for minute, note in zip(g[::2], g[1::2] + [""]):
                     if minute:
-                        when.append(minute.rstrip("'′") + (" (og)" if re.search(r"o\.? ?g|own", note, re.I) else " (p)" if "pen" in note.lower() else ""))
+                        when.append((re.fullmatch(r"\d+(\+\d+)?", minute.rstrip("'′ ")) or [""])[0] + (" (og)" if re.search(r"o\.? ?g|own", note, re.I) else " (p)" if "pen" in note.lower() else ""))
             player = re.sub(r"[,;\\\s]+", " ", plain(re.sub(r"\{\{.*?\}\}", "", line)).lstrip("* ")).strip()
             if when and player:
-                who.append((int(re.match(r"\d+|", when[0])[0] or 0), f"{player} {', '.join(when)}"))
+                who.append((int(re.match(r"\d*", when[0])[0] or 0), f"{player} {', '.join(x.strip() for x in when if x.strip())}".strip()))
                 sum += len(when)
         if sum != int(goals):
             return ""
