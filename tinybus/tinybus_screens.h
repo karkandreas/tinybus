@@ -111,8 +111,8 @@ inline std::vector<std::string> each_scorer(const std::string &all, bool minutes
   return out;
 }
 // Everybody who scored, over up to four rows, always inside the circle. First with minutes, and without them when there are many.
-// Each team starts on a row of its own. Your own club is white and the other one grey. Without a club of yours, the home team is white
-template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, int own, C F) {
+// Each team starts on a row of its own. Your own club has its colour and the other one is grey. Without a club of yours, the home team is white
+template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, int own, uint32_t colour, C F) {
   static const int TOP = 157, STEP = 17, ROWS = 4;
   for (bool minutes : {true, false}) {
     std::vector<std::pair<std::string, bool>> rows;
@@ -129,7 +129,7 @@ template<class L, class C> void scorer_rows(L &l, const std::string &home, const
     }
     if (minutes && (!fits || rows.size() > ROWS)) continue;
     if (rows.size() > ROWS) rows.resize(ROWS), rows.back().first += ", …";
-    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F((own ? (own == 2) != rows[i].second : rows[i].second) ? 0xA0A0A0 : WHITE), rows[i].first, 104, TINY);
+    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F(own ? ((own == 2) == rows[i].second ? colour : 0xA0A0A0) : rows[i].second ? 0xA0A0A0 : WHITE), rows[i].first, 104, TINY);
     if (rows.size() < ROWS) line(l, 209, F(GREY), end, 104, TINY);
     return;
   }
@@ -212,11 +212,11 @@ template<class L> void draw(L &l, const Picture &b) {
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
       if (!b.t5.empty()) {  // who scored: the home team first
         auto wide = [&](int y, const std::string &all) { return l.width(TINY, all) > room(y, 10, 104); };
-        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, b.own, F);
+        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, b.own, b.c5, F);
         // Both teams in the same size, the larger one only when it fits both
         int size = !b.t4.empty() && (l.width(SMALL, b.t3) > room(159, 17, 104) || l.width(SMALL, b.t4) > room(181, 17, 104)) ? TINY : SMALL;
-        line(l, b.t4.empty() ? 166 : 159, F(b.own == 2 && !b.t4.empty() ? 0xA0A0A0 : WHITE), b.t3, 104, size);
-        line(l, 181, F(b.own == 1 ? 0xA0A0A0 : WHITE), b.t4, 104, size);
+        line(l, b.t4.empty() ? 166 : 159, F(b.own == 1 ? b.c5 : b.own == 2 ? 0xA0A0A0 : WHITE), b.t3, 104, size);
+        line(l, 181, F(b.own == 2 ? b.c5 : b.own == 1 ? 0xA0A0A0 : WHITE), b.t4, 104, size);
         line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
         return;
       }
@@ -609,6 +609,8 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
     if (!club.empty() && teams(e.title, first, second)) {
       int h = same_club(club, first), a = same_club(club, second);
       b.own = h > a ? 1 : a > h ? 2 : 0;
+      b.c5 = CLUB_COLOURS[o.club];
+      if (home.empty()) b.own = b.own == 2 ? 1 : b.own == 1 ? 2 : 0;  // only one team on the screen, in the first place
     }
   }
   return b;
