@@ -734,4 +734,35 @@ inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Co
   }
   return out;
 }
+// The match of the club nearest to yours in the table, while it is played: the one above or below with the fewest points between.
+// When only the other neighbour plays, it is that one. row tells where it stands
+inline const Score *rival_match(const std::vector<Score> &all, const std::string &league, const std::vector<TableRow> &rows, const std::string &club, time_t now, size_t &row) {
+  size_t mine = table_place(club, rows);
+  if (mine >= rows.size()) return nullptr;
+  const Score *best = nullptr;
+  int least = 0;
+  for (int step : {-1, 1}) {  // the club above wins when it is equally far to both
+    size_t i = mine + step;
+    if (i >= rows.size()) continue;
+    int gap = std::abs(rows[i].points - rows[mine].points);
+    if (best && gap >= least) continue;
+    for (auto &s : all) {
+      if (s.league != league || !s.known() || (s.state != Score::PLAY && s.state != Score::BREAK) || s.at > now || now - s.at > 3 * 3600) continue;
+      if (table_place(s.home, rows) != i && table_place(s.away, rows) != i) continue;
+      best = &s, least = gap, row = i;
+      break;
+    }
+  }
+  return best;
+}
+// "2. Man City (-3)": the place, and the points compared with yours
+template<class Clock> Picture rival_picture(const Score &s, const std::vector<TableRow> &rows, const std::string &club, size_t row, const Config &o, time_t now, Clock clock) {
+  Event e;
+  e.title = s.home_name + " - " + s.away_name;
+  e.at = s.at;
+  Picture b = match_picture(e, o, now, clock, &s);
+  int gap = rows[row].points - rows[table_place(club, rows)].points;
+  b.t4 = std::to_string(rows[row].place) + ". " + rows[row].name + " (" + (gap > 0 ? "+" : "") + std::to_string(gap) + ")";
+  return b;
+}
 }  // namespace tinybus

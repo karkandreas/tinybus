@@ -394,6 +394,15 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
       c1.club = 1;
       auto pages = league_pages(kept, c1, later);
       CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);
+      {
+        std::vector<TableRow> t{{1, 40, 18, "Arsenal", "Arsenal FC Arsenal"}, {2, 38, 18, "Everton", "Everton FC Everton"}, {3, 37, 18, "Leeds", "Leeds United FC Leeds"}, {4, 30, 18, "Chelsea", "Chelsea FC Chelsea"}};
+        size_t row = 9;
+        const Score *s = rival_match(kept, "PL", t, "Arsenal", later, row);
+        CHECK(s && row == 1 && rival_picture(*s, t, "Arsenal", row, c1, later, clk).t4 == "2. Everton (-2)" && rival_picture(*s, t, "Arsenal", row, c1, later, clk).t2 == "0-1");
+        CHECK(rival_match(kept, "PL", t, "Chelsea", later, row) && row == 2 && !rival_match(kept, "CL", t, "Arsenal", later, row) && !rival_match(kept, "PL", t, "Sunderland", later, row) && !rival_match(kept, "PL", t, "Arsenal", kick - 60, row));
+        t[1].name = "Man City", t[1].names = "Manchester City FC Man City";
+        CHECK(!rival_match(kept, "PL", t, "Arsenal", later, row) && rival_match(kept, "PL", t, "Man City", later, row) && row == 2);
+      }
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"CL"}, {own}, later).empty() && kept.empty());
       bool only[SHOWS]{};

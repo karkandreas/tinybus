@@ -357,6 +357,7 @@ inline bool read_config(const std::string &text, Config &out) {
 // Whose turn it is on the football bus. The big match comes back between all the others
 struct Turn {
   int what{SHOW_MAIN};
+  size_t slot{0};  // the number of the big picture in this round
   size_t round{0};  // so that lists with several pages can turn them
 };
 // news: how long the headlines need, when that is more than what is chosen
@@ -377,6 +378,7 @@ inline Turn turn_of(const Config &o, const bool (&have)[SHOWS], time_t now, int 
       t.what = i;
       return t;
     }
+    t.slot++;
   }
   return t;
 }
