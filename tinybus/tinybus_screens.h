@@ -734,35 +734,64 @@ inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Co
   }
   return out;
 }
-// The match of the club nearest to yours in the table, while it is played: the one above or below with the fewest points between.
-// When only the other neighbour plays, it is that one. row tells where it stands
-inline const Score *rival_match(const std::vector<Score> &all, const std::string &league, const std::vector<TableRow> &rows, const std::string &club, time_t now, size_t &row) {
-  size_t mine = table_place(club, rows);
-  if (mine >= rows.size()) return nullptr;
-  const Score *best = nullptr;
-  int least = 0;
-  for (int step : {-1, 1}) {  // the club above wins when it is equally far to both
-    size_t i = mine + step;
-    if (i >= rows.size()) continue;
-    int gap = std::abs(rows[i].points - rows[mine].points);
-    if (best && gap >= least) continue;
-    for (auto &s : all) {
-      if (s.league != league || !s.known() || (s.state != Score::PLAY && s.state != Score::BREAK) || s.at > now || now - s.at > 3 * 3600) continue;
-      if (table_place(s.home, rows) != i && table_place(s.away, rows) != i) continue;
-      best = &s, least = gap, row = i;
-      break;
-    }
+// Looking up a club in the table takes some milliseconds on the bus, so what has been found is kept until the table changes
+struct Places {
+  std::vector<TableRow> rows;
+  std::vector<std::pair<std::string, size_t>> found;
+  size_t of(const std::string &club, const std::vector<TableRow> &now) {
+    bool same = rows.size() == now.size();
+    for (size_t i = 0; i < now.size() && same; i++) same = rows[i].names == now[i].names;
+    if (!same) rows = now, found.clear();
+    for (auto &x : found)
+      if (x.first == club) return x.second;
+    if (found.size() > 80) found.clear();
+    found.push_back({club, table_place(club, now)});
+    return found.back().second;
   }
-  return best;
+};
+// A match without your club that is worth the big picture: it is played now, or starts within half an hour
+struct Rival {
+  const Score *score;
+  size_t row;  // the club in the table that it is about
+};
+static constexpr int ALL_CLUBS = 20, FEW_MATCHES = 3, REMIND = 30 * 60;
+// Those of the nearest clubs in the table: the fewest points from yours, then the fewest places. quiet = your club doesn't play today,
+// and then all the matches are shown when they are few
+inline std::vector<Rival> rival_matches(const std::vector<Score> &all, const std::string &league, const std::vector<TableRow> &rows, const std::string &club, int many, bool quiet, time_t now, Places &places_of) {
+  std::vector<Rival> out;
+  size_t mine = places_of.of(club, rows);
+  if (many <= 0 || mine >= rows.size()) return out;
+  std::vector<const Score *> on;
+  for (auto &s : all) {
+    if (s.league != league) continue;
+    bool playing = s.known() && (s.state == Score::PLAY || s.state == Score::BREAK) && s.at <= now && now - s.at < 3 * 3600;
+    if (playing || (s.state == Score::BEFORE && s.at > now && s.at - now <= REMIND)) on.push_back(&s);
+  }
+  if (on.empty()) return out;
+  std::vector<size_t> near;
+  for (size_t i = 0; i < rows.size(); i++)
+    if (i != mine) near.push_back(i);
+  auto places = [&](size_t i) { return i > mine ? i - mine : mine - i; };
+  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) {
+    int x = std::abs(rows[a].points - rows[mine].points), y = std::abs(rows[b].points - rows[mine].points);
+    return x != y ? x < y : places(a) < places(b);
+  });
+  if (many < ALL_CLUBS && !(quiet && on.size() <= FEW_MATCHES) && near.size() > (size_t) many) near.resize(many);
+  std::vector<std::pair<size_t, size_t>> clubs;
+  for (auto *s : on) clubs.push_back({places_of.of(s->home, rows), places_of.of(s->away, rows)});
+  for (size_t i : near)
+    for (size_t k = 0; k < on.size(); k++)
+      if (on[k] && (clubs[k].first == i || clubs[k].second == i)) out.push_back({on[k], i}), on[k] = nullptr;
+  return out;
 }
 // "2. Man City (-3)": the place, and the points compared with yours
-template<class Clock> Picture rival_picture(const Score &s, const std::vector<TableRow> &rows, const std::string &club, size_t row, const Config &o, time_t now, Clock clock) {
+template<class Clock> Picture rival_picture(const Rival &r, const std::vector<TableRow> &rows, const std::string &club, const Config &o, time_t now, Clock clock) {
   Event e;
-  e.title = s.home_name + " - " + s.away_name;
-  e.at = s.at;
-  Picture b = match_picture(e, o, now, clock, &s);
-  int gap = rows[row].points - rows[table_place(club, rows)].points;
-  b.t4 = std::to_string(rows[row].place) + ". " + rows[row].name + " (" + (gap > 0 ? "+" : "") + std::to_string(gap) + ")";
+  e.title = r.score->home_name + " - " + r.score->away_name;
+  e.at = r.score->at;
+  Picture b = match_picture(e, o, now, clock, r.score);
+  int gap = rows[r.row].points - rows[table_place(club, rows)].points;
+  b.t4 = std::to_string(rows[r.row].place) + ". " + rows[r.row].name + " (" + (gap > 0 ? "+" : "") + std::to_string(gap) + ")";
   return b;
 }
 }  // namespace tinybus

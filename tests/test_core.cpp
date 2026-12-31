@@ -396,12 +396,18 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
       CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);
       {
         std::vector<TableRow> t{{1, 40, 18, "Arsenal", "Arsenal FC Arsenal"}, {2, 38, 18, "Everton", "Everton FC Everton"}, {3, 37, 18, "Leeds", "Leeds United FC Leeds"}, {4, 30, 18, "Chelsea", "Chelsea FC Chelsea"}};
-        size_t row = 9;
-        const Score *s = rival_match(kept, "PL", t, "Arsenal", later, row);
-        CHECK(s && row == 1 && rival_picture(*s, t, "Arsenal", row, c1, later, clk).t4 == "2. Everton (-2)" && rival_picture(*s, t, "Arsenal", row, c1, later, clk).t2 == "0-1");
-        CHECK(rival_match(kept, "PL", t, "Chelsea", later, row) && row == 2 && !rival_match(kept, "CL", t, "Arsenal", later, row) && !rival_match(kept, "PL", t, "Sunderland", later, row) && !rival_match(kept, "PL", t, "Arsenal", kick - 60, row));
-        t[1].name = "Man City", t[1].names = "Manchester City FC Man City";
-        CHECK(!rival_match(kept, "PL", t, "Arsenal", later, row) && rival_match(kept, "PL", t, "Man City", later, row) && row == 2);
+        Places places;
+        auto near = [&](const char *club, int many, bool quiet, time_t at) { return rival_matches(kept, "PL", t, club, many, quiet, at, places); };
+        auto r = near("Arsenal", 1, false, later);
+        CHECK(r.size() == 1 && r[0].row == 1 && rival_picture(r[0], t, "Arsenal", c1, later, clk).t4 == "2. Everton (-2)" && rival_picture(r[0], t, "Arsenal", c1, later, clk).t2 == "0-1");
+        CHECK(near("Arsenal", 2, false, later).size() == 1 && near("Arsenal", 0, true, later).empty() && near("Sunderland", 2, false, later).empty() && rival_matches(kept, "CL", t, "Arsenal", 2, false, later, places).empty() && near("Arsenal", 2, false, kick - 1801).empty());
+        CHECK(near("Leeds", 1, false, later).size() == 1 && near("Leeds", 1, false, later)[0].row == 1);
+        // Chelsea is far away, and only comes with "all" or on a quiet day. Half an hour before the start is early enough
+        time_t before = parse_time("2026-12-30T20:40:00Z");
+        r = near("Arsenal", 20, false, before);
+        CHECK(near("Arsenal", 2, false, before).size() == 1 && r.size() == 2 && r[1].row == 3 && rival_picture(r[1], t, "Arsenal", c1, before, clk).t2 == "20" && rival_picture(r[1], t, "Arsenal", c1, before, clk).leave == 20 && near("Arsenal", 2, true, before).size() == 2 && near("Arsenal", 20, false, parse_time("2026-12-30T20:29:00Z")).size() == 1);
+        Config five;
+        CHECK(five.rivals == 2 && read_config(R"({"rivals":99})", five) && five.rivals == 20 && read_config(config_json(five), five) && five.rivals == 20 && read_config("{}", five) && five.rivals == 2);
       }
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"CL"}, {own}, later).empty() && kept.empty());

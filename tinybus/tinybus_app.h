@@ -90,6 +90,7 @@ struct LeagueTable {
   std::string league;
   std::vector<TableRow> rows;
   uint32_t next{0};
+  Places places{};
 };
 
 class TinyBus final : public AsyncWebHandler {
@@ -865,13 +866,20 @@ class TinyBus final : public AsyncWebHandler {
     bool win = have[SHOW_RESULT] && config_.show[SHOW_RESULT] > 0 && last->calendar == 0 && !clubs.empty() && !on_now(e, now) && win_now(*last, clubs[0].name, now);
     turn_ = turn_of(config_, have, now, news_seconds(news_));
     size_t turn = turn_.round;
-    // The nearest club in the table plays: its match takes every other turn as the big picture
-    if (turn_.what == SHOW_MAIN && (turn_.slot + turn) % 2 == 0 && !config_.hide && config_.show[SHOW_LEAGUE] > 0 && !clubs.empty() && !on_now(e, now))
-      for (auto &x : tables_) {
-        size_t row = 0;
-        if (table_over(x.league, x.rows)) continue;
-        if (const Score *s = rival_match(league_, x.league, x.rows, clubs[0].name, now, row)) return rival_picture(*s, x.rows, clubs[0].name, row, config_, now, clock);
+    // Other matches that matter for the table take every other turn as the big picture
+    if (turn_.what == SHOW_MAIN && (turn_.slot + turn) % 2 == 0 && !config_.hide && config_.show[SHOW_LEAGUE] > 0 && config_.rivals > 0 && !clubs.empty() && !on_now(e, now)) {
+      bool quiet = true;
+      for (auto &g : games) quiet = quiet && !(g.calendar == 0 && !g.event->all_day && local_day(config_.tz, g.event->at) == local_day(config_.tz, now));
+      for (auto &x : followed_) quiet = quiet && !(x.calendar == 0 && local_day(config_.tz, x.event.at) == local_day(config_.tz, now));
+      std::vector<std::pair<const LeagueTable *, Rival>> rivals;
+      for (auto &x : tables_)
+        if (!table_over(x.league, x.rows))
+          for (auto &r : rival_matches(league_, x.league, x.rows, clubs[0].name, config_.rivals, quiet, now, x.places)) rivals.push_back({&x, r});
+      if (!rivals.empty()) {
+        auto &r = rivals[(turn_.slot + turn) / 2 % rivals.size()];
+        return rival_picture(r.second, r.first->rows, clubs[0].name, config_, now, clock);
       }
+    }
     if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_LEAGUE) return league[turn % league.size()];
     if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win, scorers(last->event, all), last->calendar < clubs.size() ? clubs[last->calendar].name : "");
