@@ -212,8 +212,10 @@ template<class L> void draw(L &l, const Picture &b) {
       if (!b.t5.empty()) {  // who scored: the home team first
         auto wide = [&](int y, const std::string &all) { return l.width(TINY, all) > room(y, 10, 104); };
         if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, F);
-        line(l, b.t4.empty() ? 166 : 159, F(WHITE), b.t3, 104);
-        line(l, 181, F(WHITE), b.t4, 104);
+        // Both teams in the same size, the larger one only when it fits both
+        int size = !b.t4.empty() && (l.width(SMALL, b.t3) > room(159, 17, 104) || l.width(SMALL, b.t4) > room(181, 17, 104)) ? TINY : SMALL;
+        line(l, b.t4.empty() ? 166 : 159, F(WHITE), b.t3, 104, size);
+        line(l, 181, F(WHITE), b.t4, 104, size);
         line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
         return;
       }
