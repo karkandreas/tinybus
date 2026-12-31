@@ -154,7 +154,33 @@ def plain(x):
     return re.sub(r"\s+", " ", re.sub("'{2,}", "", x).replace("&nbsp;", " ").replace("&amp;", "&")).strip()
 
 
-# All matches with a date and a time in the text of a cup page: (id, when, home, away, score)
+# Who scored, from one match on Wikipedia, in the same form as scorers(). Empty if the names don't add up to the score
+def wiki_scorers(part, result):
+    found = dict(re.findall(r"^\s*\|\s*(goals[12])\s*=(.*?)(?=^\s*\|\s*\w+\s*=|^\s*\}\}|\Z)", part, re.M | re.S))
+    sides = []
+    for k, goals in zip(("goals1", "goals2"), result.split("-")):
+        who, sum = [], 0
+        for line in found.get(k, "").split("\n"):
+            when = []
+            for g in re.findall(r"\{\{\s*(?:goal|pengoal)\s*\|([^{}]*)\}\}", line, re.I):
+                g = [x.strip() for x in g.split("|") if "=" not in x]
+                for minute, note in zip(g[::2], g[1::2] + [""]):
+                    if minute:
+                        when.append(minute.rstrip("'′") + (" (og)" if re.search(r"o\.? ?g|own", note, re.I) else " (p)" if "pen" in note.lower() else ""))
+            player = re.sub(r"[,;\\\s]+", " ", plain(re.sub(r"\{\{.*?\}\}", "", line)).lstrip("* ")).strip()
+            if when and player:
+                who.append((int(re.match(r"\d+|", when[0])[0] or 0), f"{player} {', '.join(when)}"))
+                sum += len(when)
+        if sum != int(goals):
+            return ""
+        sides.append(", ".join(x for _, x in sorted(who, key=lambda x: x[0])))
+    return ";".join(sides)
+
+
+LINKS = {}  # the clubs' own articles, as they are linked from the cup pages
+
+
+# All matches with a date and a time in the text of a page: (id, when, home, away, score, scorers)
 def boxes(page, zone="Europe/London", nations=False):
     found = []
     for part in re.split(r"\{\{\s*football ?box(?: collapsible)?\s*(?=[\n|])", page, flags=re.I)[1:]:
@@ -166,6 +192,10 @@ def boxes(page, zone="Europe/London", nations=False):
         a, b = [name({"teamName": re.sub(r"\s*\(\d+\)$", "", plain(f.get(k, "")))}) for k in ("team1", "team2")]
         if nations:
             a, b = [CODES.get((re.findall(r"\{\{\s*fb(?:-rt)?\s*\|\s*([A-Z]{3})\b", f.get(k, "")) or [""])[0], [""])[0] for k in ("team1", "team2")]
+        for k, club in (("team1", a), ("team2", b)):
+            link = re.search(r"\[\[([^\]|#]+)\|", f.get(k, ""))
+            if link and club and not nations:
+                LINKS.setdefault(slug(club), link[1].strip())
         if not day or not clock or not a or not b or "{" in a + b:
             continue
         try:
@@ -177,13 +207,14 @@ def boxes(page, zone="Europe/London", nations=False):
             continue
         goals = re.search(r"(\d+)\s*[–-]\s*(\d+)", plain(f.get("score", "")))
         # The score is changed while they play, so it doesn't count until the match must be over
-        found.append((f"{when:%Y%m%d}-{slug(a)}-{slug(b)}", when, a, b, f"{goals[1]}-{goals[2]}" if goals and now > when + dt.timedelta(hours=2, minutes=45) else ""))
+        result = f"{goals[1]}-{goals[2]}" if goals and now > when + dt.timedelta(hours=2, minutes=45) else ""
+        found.append((f"{when:%Y%m%d}-{slug(a)}-{slug(b)}", when, a, b, result, wiki_scorers(part, result) if result else ""))
     return found
 
 
-def wikipedia(page, **how):
+def wikipedia(page, needed=True, **how):
     url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "redirects": 1, "format": "json", "formatversion": 2, "maxlag": 5, "titles": page})
-    for wait in (5, 20, 60, 0):
+    for wait in (5, 20, 60, 0) if needed else (5, 0):
         try:
             r = urllib.request.Request(url, headers={"User-Agent": "TinyBus fixtures/1.0 (https://github.com/karkandreas/tinybus)"})
             p = json.load(urllib.request.urlopen(r, timeout=60))["query"]["pages"][0]
@@ -191,7 +222,26 @@ def wikipedia(page, **how):
         except Exception as e:
             print(page, e)
             time.sleep(wait)
+    if not needed:
+        return []
     sys.exit(f"No answer for {page}. The old files stay as they are.")
+
+
+# OpenLigaDB often has the goals of an English match without the names. The season article of the club has them the same evening
+def missing_scorers(games, who):
+    read, tried = {}, 0
+    for club, matches in games.items():
+        for match, (when, titles, _, result) in matches.items():
+            if not result or result == "0-0" or who.get(match) or not isinstance(match, int) or club not in LINKS or tried >= 24:
+                continue
+            if club not in read:
+                read[club] = wikipedia(f"{season}–{(season + 1) % 100:02} {LINKS[club]} season", needed=False)
+                tried += 1
+                time.sleep(1)
+            for _, at, a, b, score_, names in read[club]:
+                if titles[0] == f"{a} - {b}" and abs(at - when) < dt.timedelta(days=1) and score_ == result and names:
+                    who[match] = names
+                    print("Scorers from Wikipedia:", titles[0], names)
 
 
 def main(out):
@@ -233,8 +283,9 @@ def main(out):
     for page, title in PAGES:
         all = wikipedia(f"{season}–{(season + 1) % 100:02} {page}")
         print(title, len(all), "matches")
-        for i, when, a, b, result in all:
+        for i, when, a, b, result, names in all:
             coming = when > now - dt.timedelta(hours=3) and not result
+            who[f"{slug(title)}-{i}"] = names
             for t in (a, b):
                 if slug(t) in clubs and (coming or (result and now - dt.timedelta(hours=36) < when)):
                     games.setdefault(slug(t), {})[f"{slug(title)}-{i}"] = (when, [f"{a} - {b}"], title, "" if coming else result)
@@ -242,15 +293,17 @@ def main(out):
     for page, title in QUALIFYING:
         all = wikipedia(page, zone="Europe/Oslo", nations=True)
         found += len(all)
-        for i, when, a, b, result in all:
+        for i, when, a, b, result, scored in all:
             coming = when > now - dt.timedelta(hours=3) and not result
             both = [next(c for c in COUNTRIES if c[0] == t) for t in (a, b)]
+            who[f"euro-{i}"] = scored
             for names in both:
                 n = slug(names[0])
                 clubs.setdefault(n, {"id": n, "name": names[0], "league": NATIONS, "table": "", "tables": [], "names": names, "files": [slug(x) + l for x, l in zip(names, LANGUAGES)]})
                 if coming or (result and now - dt.timedelta(hours=36) < when):
                     games.setdefault(n, {})[f"euro-{i}"] = (when, [f"{x} - {y}" for x, y in zip(*both)], title, "" if coming else result)
     print("Euro 2028 qualifying", found, "matches")
+    missing_scorers(games, who)
     listed = []
     for i, c in clubs.items():
         mine = sorted(games.get(i, {}).items(), key=lambda x: x[1][0])
@@ -264,7 +317,7 @@ def main(out):
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, six times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup and the qualifying for Euro 2028 come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, six times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup, the qualifying for Euro 2028 and some of the goal scorers come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
     print(len(listed), "teams")
 
 
