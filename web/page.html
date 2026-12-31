@@ -385,7 +385,7 @@ function page(){
   fold('update',t('update'),()=>t('version',S.version)+(C.autoUpdate?' · '+t('autoShort'):''),updateCard()),
   fold('wifi',t('system'),()=>S.ssid,el('div',{className:'card'},el('p',{className:'soft'},t('sys',S.ssid,S.ip,S.version)),
    el('button',{type:'button',onclick:()=>forget('wifi',t('fWifiQ'))},t('fWifi')),el('br'),el('button',{type:'button',className:'bad',onclick:()=>forget('all',t('fAllQ'))},t('fAll')))),
-  C.mode||C.calendars.some(isTeam)?el('p',{className:'soft'},t('matchData'),el('a',{href:'https://www.openligadb.de/',target:'_blank',rel:'noopener'},'OpenLigaDB'),' (ODbL)'):null,
+  C.mode||C.calendars.some(isTeam)?el('p',{className:'soft'},t('matchData'),el('a',{href:'https://www.openligadb.de/',target:'_blank',rel:'noopener'},'OpenLigaDB'),' (ODbL)'):'',
   C.mode&&!C.trips.length?el('p',{className:'soft'},/^https?:/.test(S.contact)?el('a',{href:S.contact,target:'_blank',rel:'noopener'},t('about')):null):el('p',{className:'soft'},t('data'),...(C.source?[el('a',{href:'https://transitous.org/',target:'_blank',rel:'noopener'},'Transitous'),' (',el('a',{href:'https://transitous.org/sources/',target:'_blank',rel:'noopener'},t('sources')),', © ',el('a',{href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener'},'OpenStreetMap'),').']:['Entur (NLOD).']),' ',/^https?:/.test(S.contact)?el('a',{href:S.contact,target:'_blank',rel:'noopener'},t('about')):null));
  foldStatus();bar.hidden=false}
 for(const k of['input','change','click'])main.addEventListener(k,()=>setTimeout(()=>C&&foldStatus()));
