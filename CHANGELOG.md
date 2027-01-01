@@ -4,12 +4,13 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.3-beta.8 – 31 December 2026 (beta, little tested)
+## 1.6.3-beta.10 – 1 January 2027 (beta, little tested)
 
 **Football**
 - **Who scored, on the picture of the result.** No key needed. The names come from OpenLigaDB, and from English Wikipedia for the Premier League and the cups when OpenLigaDB has none. Both are written by volunteers, usually some hours after the match. Until every goal has a name, the picture is as before. Your own team is in the colour you have chosen, the other one in grey.
 - **The matches of your nearest rivals.** When the teams nearest to yours in the table play, their matches take every other turn as the big picture, with the score, the minute, the place and the points between you. Half an hour before kick-off they come up as a reminder. You choose none, 1, 2, 4 or all teams. On days when your own team doesn't play and there are three matches or fewer at a time, all of them are shown. Your own team always goes first. It needs the free key and **Other matches in the league**.
 - **Pick your news from a list.** The settings page suggests news feeds for most of the clubs: BBC Sport and The Guardian for the English ones, kicker for the German ones, and feeds about all football for others. When you choose your first team, up to two of them are added for you. Change them as you like under News, or paste any link yourself.
+- **When the score service is silent, the bus is not.** Sometimes football-data.org keeps saying that a match has not started. Then the other matches are shown as LIVE without a score, from the clock. An early goal now counts also when it comes with the first answer, and after a missed answer the bus asks again in a minute.
 - News: headlines that only point to an interview or a press conference are skipped.
 - The settings page is simpler: the demo of another time is gone. If you choose departures without a stop, the page takes you to the place where you add one.
 
