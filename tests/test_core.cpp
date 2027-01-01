@@ -419,6 +419,15 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
         time_t before = parse_time("2026-12-30T20:40:00Z");
         r = near("Arsenal", 20, false, before);
         CHECK(near("Arsenal", 2, false, before).size() == 1 && r.size() == 2 && r[1].row == 3 && rival_picture(r[1], t, "Arsenal", c1, before, clk).t2 == "20" && rival_picture(r[1], t, "Arsenal", c1, before, clk).leave == 20 && near("Arsenal", 2, true, before).size() == 2 && near("Arsenal", 20, false, parse_time("2026-12-30T20:29:00Z")).size() == 1);
+        {
+          // The service says nothing about Leeds - Everton all evening
+          std::vector<Score> silent;
+          league_news(silent, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+          std::erase_if(silent, [&](const Score &x) { return x.at != kick; });
+          auto q = [&](time_t at) { return rival_matches(silent, "PL", t, "Arsenal", 2, true, at, places); };
+          auto r2 = q(later);
+          CHECK(r2.size() == 1 && rival_picture(r2[0], t, "Arsenal", c1, later, clk).t2 == "LIVE" && q(kick + 3 * 3600).empty());
+        }
         Config five;
         CHECK(five.rivals == 2 && read_config(R"({"rivals":99})", five) && five.rivals == 20 && read_config(config_json(five), five) && five.rivals == 20 && read_config("{}", five) && five.rivals == 2);
       }

@@ -767,7 +767,9 @@ inline std::vector<Rival> rival_matches(const std::vector<Score> &all, const std
   for (auto &s : all) {
     if (s.league != league) continue;
     bool playing = s.known() && (s.state == Score::PLAY || s.state == Score::BREAK) && s.at <= now && now - s.at < 3 * 3600;
-    if (playing || (s.state == Score::BEFORE && s.at > now && s.at - now <= REMIND)) on.push_back(&s);
+    // The service can be late, or silent for a whole match. Then the clock decides, and the screen says LIVE without a score
+    bool begun = s.state != Score::DONE && s.state != Score::OFF && !s.known() && s.at <= now && now - s.at < EVENT_ON;
+    if (playing || begun || (s.state == Score::BEFORE && s.at > now && s.at - now <= REMIND)) on.push_back(&s);
   }
   if (on.empty()) return out;
   std::vector<size_t> near;
