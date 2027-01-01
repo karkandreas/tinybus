@@ -485,6 +485,14 @@ class TinyBus final : public AsyncWebHandler {
             x["who"] = teams(it->event.title, home, away) ? it->side > 0 ? home : away : "";
             x["shown"] = it->shown;
           }
+        // What the service says about the other matches, to find out why one of them isn't on the screen
+        time_t now = ::time(nullptr);
+        if (!config_.hide)
+          for (auto &x : league_) {
+            if (x.at > now || now - x.at > 6 * 3600) continue;
+            static const char *const STATES[] = {"before", "play", "break", "done", "off"};
+            d["league"].add(x.home_name + " - " + x.away_name + ": " + STATES[x.state] + " " + x.text());
+          }
         JsonArray n = d["news"].to<JsonArray>();
         for (auto &f : feeds_) {
           JsonObject x = n.add<JsonObject>();
