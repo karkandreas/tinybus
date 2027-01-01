@@ -1,9 +1,11 @@
-# Fetches the football fixtures six times a day and puts them on the branch "fixtures", where the buses read them.
+# Fetches the football fixtures several times a day and puts them on the branch "fixtures", where the buses read them.
 # If the source doesn't answer, nothing is changed.
 name: Fixtures
 on:
   schedule:
-    - cron: "17 4,7,9,14,20,22 * * *"
+    - cron: "17 4,7,9 * * *"
+    # Results while the matches end. GitHub often skips some of these
+    - cron: "7,27,47 14-23 * * *"
   workflow_dispatch:
   push:
     branches: [main]

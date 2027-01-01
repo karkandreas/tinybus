@@ -1,5 +1,5 @@
 """Makes one small calendar per football club and national team, so that a bus only needs to know the club. Usage: python tools/fixtures.py <output folder>
-Runs on GitHub six times a day (.github/workflows/fixtures.yml), so the sources are asked once for everybody and not by every bus.
+Runs on GitHub many times a day, most often while matches end (.github/workflows/fixtures.yml), so the sources are asked once for everybody and not by every bus.
 Match data: OpenLigaDB (https://www.openligadb.de), Open Database License (ODbL) 1.0. The files made here have the same licence."""
 import datetime as dt, json, pathlib, re, sys, time, unicodedata, urllib.parse, urllib.request, zoneinfo
 
@@ -181,7 +181,7 @@ LINKS = {}  # the clubs' own articles, as they are linked from the cup pages
 
 
 # All matches with a date and a time in the text of a page: (id, when, home, away, score, scorers)
-def boxes(page, zone="Europe/London", nations=False):
+def boxes(page, zone="Europe/London", nations=False, early=False):
     found = []
     for part in re.split(r"\{\{\s*football ?box(?: collapsible)?\s*(?=[\n|])", page, flags=re.I)[1:]:
         f = {}
@@ -208,6 +208,8 @@ def boxes(page, zone="Europe/London", nations=False):
         goals = re.search(r"(\d+)\s*[–-]\s*(\d+)", plain(f.get("score", "")))
         # The score is changed while they play, so it doesn't count until the match must be over
         result = f"{goals[1]}-{goals[2]}" if goals and now > when + dt.timedelta(hours=2, minutes=45) else ""
+        if early and goals and now > when + dt.timedelta(hours=1, minutes=58):
+            result = f"{goals[1]}-{goals[2]}"
         found.append((f"{when:%Y%m%d}-{slug(a)}-{slug(b)}", when, a, b, result, wiki_scorers(part, result) if result else ""))
     return found
 
@@ -244,6 +246,29 @@ def missing_scorers(games, who):
                     print("Scorers from Wikipedia:", titles[0], names)
 
 
+# A match that is over, but without a score in OpenLigaDB, sometimes until the next day. The season articles of the clubs usually have it
+# some minutes after the final whistle. The score may be changed during a match, so both clubs' articles must say the same.
+# After two hours and 45 minutes one of them is enough
+def missing_results(late):
+    read, found = {}, {}
+
+    def scores(club):
+        if club not in read:
+            read[club] = []
+            if club in LINKS and len(read) <= 40:
+                read[club] = wikipedia(f"{season}–{(season + 1) % 100:02} {LINKS[club]} season", needed=False, early=True)
+                time.sleep(1)
+        return read[club]
+    for match, (when, a, b) in late.items():
+        said = []
+        for club in (a, b):
+            said += [x for x in scores(slug(club)) if x[2] == a and x[3] == b and abs(x[1] - when) < dt.timedelta(hours=3) and x[4]][:1]
+        if said and len({x[4] for x in said}) == 1 and (len(said) == 2 or now > when + dt.timedelta(hours=2, minutes=45)):
+            found[match] = said[0][4]
+            print("Result from Wikipedia:", a, b, found[match])
+    return found
+
+
 def suggestions():
     """The news feeds in news.txt, for the settings page: club or league -> [[source, address], …]"""
     out = {}
@@ -256,7 +281,7 @@ def suggestions():
 
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
-    clubs, games, who = {}, {}, {}
+    clubs, games, who, late, results = {}, {}, {}, {}, []
     for key, title, table in LEAGUES:
         found = 0
         for m in get(key.replace("2026", str(season))):
@@ -278,6 +303,11 @@ def main(out):
                     both = list(zip(country(a), country(b))) if nation else [(name(a), name(b))]
                     games.setdefault(i, {})[m["matchID"]] = (when, [f"{x} - {y}" for x, y in both], title, "" if coming else score(m))
                     who[m["matchID"]] = scorers(m)
+            if title != NATIONS and now - dt.timedelta(hours=36) < when < now:
+                if score(m):
+                    results.append((when, name(a), name(b), score(m)))
+                elif when < now - dt.timedelta(hours=1, minutes=58):
+                    late[m["matchID"]] = (when, name(a), name(b))
         print(title, found, "matches")
         if found < (20 if title == NATIONS else 100):
             sys.exit(f"Too few matches in {title}. The old files stay as they are.")
@@ -299,6 +329,9 @@ def main(out):
             for t in (a, b):
                 if slug(t) in clubs and (coming or (result and now - dt.timedelta(hours=36) < when)):
                     games.setdefault(slug(t), {})[f"{slug(title)}-{i}"] = (when, [f"{a} - {b}"], title, "" if coming else result)
+    for match, result in missing_results(late).items():  # only in results.json, so the calendars are as before
+        when, a, b = late[match]
+        results.append((when, a, b, result))
     found = 0
     for page, title in QUALIFYING:
         all = wikipedia(page, zone="Europe/Oslo", nations=True)
@@ -329,7 +362,9 @@ def main(out):
             (out / f"{file}.ics").write_text("\r\n".join(rows + ["END:VCALENDAR", ""]), encoding="utf-8")
     listed.sort(key=lambda c: ([x[1] for x in LEAGUES].index(c["league"]), c["name"].casefold()))
     (out / "teams.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0", "teams": listed}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, six times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), and `teams.json` with the list.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup, the qualifying for Euro 2028 and some of the goal scorers come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
+    # All the results since yesterday, for when the score service is silent
+    (out / "results.json").write_text(json.dumps({"updated": f"{now:%Y-%m-%dT%H:%MZ}", "source": "OpenLigaDB, ODbL 1.0, and Wikipedia, CC BY-SA 4.0", "results": [[f"{when:%Y-%m-%dT%H:%M:%SZ}", a, b, result] for when, a, b, result in sorted(results)]}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (out / "README.md").write_text("# Fixtures for TinyBus\n\nMade automatically by `tools/fixtures.py`, several times a day. One calendar per club, four per national team (English, Norwegian, German, Spanish), `teams.json` with the list, and `results.json` with the results since yesterday.\n\nMatch data: [OpenLigaDB](https://www.openligadb.de), under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files have the same licence. The FA Cup, the League Cup, the qualifying for Euro 2028, some of the goal scorers and some of the newest results come from the English [Wikipedia](https://en.wikipedia.org/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).\n", encoding="utf-8")
     print(len(listed), "teams")
 
 
