@@ -359,6 +359,14 @@ int main() {
       CHECK(goal_in(play, more) == -1 && goal_in(more, play) == 0 && goal_in(none, play) == 0 && goal_in(play, play) == 0);
       more = play, more.h = 2;
       CHECK(goal_in(play, more) == 1);
+      // An early goal, before the service has told anything else than that the match is to be played
+      Score soon = play, early = play;
+      soon.state = Score::BEFORE, soon.at = early.at = 1000, soon.h = soon.a = -1, early.h = 1, early.a = 0;
+      Score late = early, other = soon;
+      late.state = Score::DONE, other.at += 3600;
+      CHECK(goal_in(soon, early) == 1 && goal_in(Score{}, early) == 0 && goal_in(soon, late) == 0 && goal_in(other, early) == 0);
+      early.h = 0, early.a = 1;
+      CHECK(goal_in(soon, early) == -1);
       Config c1;
       c1.language = 1, c1.club = 1;
 Picture g = goal_picture(e, c1, more, 1, true, true);
@@ -384,6 +392,11 @@ Picture g = goal_picture(e, c1, more, 1, true, true);
       std::string zero = goals("IN_PLAY", 0, 0), one = goals("IN_PLAY", 0, 1), end = goals("FINISHED", 0, 1);
       CHECK(!league_live(kept, later) && league_news(kept, day(wait, wait, wait), {"PL"}, {own}, kick - 60).empty() && kept.size() == 2 && !league_live(kept, kick - 60) && league_live(kept, later) && league_pages(kept, o, later).empty());
       CHECK(league_news(kept, day(zero.c_str(), zero.c_str(), wait), {"PL"}, {own}, later).empty());
+      {
+        std::vector<Score> fresh;
+        league_news(fresh, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+        CHECK(league_news(fresh, day(wait, one.c_str(), wait), {"PL"}, {own}, later).size() == 1);
+      }
       auto hit = league_news(kept, day(one.c_str(), one.c_str(), wait), {"PL"}, {own}, later);
       CHECK(hit.size() == 1 && hit[0].side == -1 && hit[0].event.title == "Leeds - Everton" && hit[0].score.text() == "0-1" && !hit[0].followed);
 Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, false);

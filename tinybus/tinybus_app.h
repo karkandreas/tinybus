@@ -1470,7 +1470,10 @@ class TinyBus final : public AsyncWebHandler {
       bool found = false;
       for (auto &day : days) {
         std::vector<Score> all;
-        if (!due(scores_quiet_) || !ask_scores("matches?date=" + day, key, [&](NetReader &in) { return scores_read(in, all); })) continue;
+        if (!due(scores_quiet_) || !ask_scores("matches?date=" + day, key, [&](NetReader &in) { return scores_read(in, all); })) {
+          found = found || live;  // no answer in the middle of a match: try again in a minute, not in five
+          continue;
+        }
         std::lock_guard<std::mutex> lock(m_);
         if (league) {
           for (auto &g : league_news(league_, all, leagues, mine, now)) {
@@ -1491,7 +1494,10 @@ class TinyBus final : public AsyncWebHandler {
           const Score *s = x.open(now) ? score_of(x.event, all) : nullptr;
           if (!s) continue;
           found = true;
-          if (s->state == Score::BEFORE) continue;
+          if (s->state == Score::BEFORE) {
+            if (!x.score.known()) x.score = *s;  // seen before the start, so an early goal is news
+            continue;
+          }
           if (int side = goal_in(x.score, *s)) {
             Goal g;
             g.event = x.event, g.score = *s, g.side = side, g.followed = true, g.calendar = x.calendar, g.ms = millis();

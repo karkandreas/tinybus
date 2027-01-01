@@ -150,6 +150,8 @@ inline int played(const Event &e, const Score *s, time_t now) {
 }
 // Who has scored since last time: 1 = home, -1 = away, 0 = nobody. A goal that is taken back is not a goal
 inline int goal_in(const Score &before, const Score &now) {
+  // An early goal can come with the service's first answer about the match. It counts when the bus also saw the match before it started
+  if (!before.known() && before.at != 0 && before.at == now.at && before.state != Score::DONE && before.state != Score::OFF && now.state == Score::PLAY && now.h + now.a == 1) return now.h == 1 ? 1 : -1;
   if (!before.known() || !now.known() || now.h < before.h || now.a < before.a) return 0;
   return now.h > before.h ? 1 : now.a > before.a ? -1 : 0;
 }
