@@ -197,6 +197,37 @@ inline std::vector<Goal> league_news(std::vector<Score> &kept, const std::vector
   });
   return goals;
 }
+// The project's own list of results, for when the service says nothing about a match that must be over
+struct Result {
+  Event event;
+  int h{0}, a{0};
+};
+inline bool read_results(const std::string &json, std::vector<Result> &out) {
+  JsonDocument d;
+  if (deserializeJson(d, json) || !d["results"].is<JsonArray>()) return false;
+  out.clear();
+  for (JsonArray x : d["results"].as<JsonArray>()) {
+    Result r;
+    r.event.at = parse_time(x[0] | "");
+    std::string home = clean(x[1] | "", 40), away = clean(x[2] | "", 40);
+    r.event.title = home + " - " + away;
+    if (r.event.at && !home.empty() && !away.empty() && sscanf(x[3] | "", "%d-%d", &r.h, &r.a) == 2 && r.h >= 0 && r.a >= 0 && out.size() < 80) out.push_back(r);
+  }
+  return true;
+}
+// Two hours after kick-off it is over, apart from extra time in the cups, which the list waits for
+inline bool result_wanted(const Score &s, time_t now) { return !s.known() && s.state == Score::BEFORE && now - s.at >= 2 * 3600 && now - s.at < 6 * 3600; }
+// Fills in the matches the service is silent about. Returns how many
+inline int use_results(std::vector<Score> &kept, const std::vector<Result> &results, time_t now) {
+  int n = 0;
+  for (auto &r : results)
+    if (const Score *s = score_of(r.event, kept); s && result_wanted(*s, now)) {
+      Score &x = kept[s - kept.data()];
+      x.h = r.h, x.a = r.a, x.state = Score::DONE;
+      n++;
+    }
+  return n;
+}
 // Is one of them played now, or about to start? Then the service is asked every minute
 inline bool league_live(const std::vector<Score> &kept, time_t now) {
   for (auto &s : kept)

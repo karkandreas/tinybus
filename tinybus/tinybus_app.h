@@ -1429,6 +1429,30 @@ class TinyBus final : public AsyncWebHandler {
     goal_log_.back().seen = now;
     if (goal_log_.size() > 10) goal_log_.erase(goal_log_.begin());
   }
+  // When the service is silent about a match that must be over
+  void fetch_results(time_t now) {
+    if (release_base(contact_).empty() || (int32_t) (millis() - results_next_) < 0) return;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      bool want = std::any_of(league_.begin(), league_.end(), [&](const Score &s) { return result_wanted(s, now); });
+      for (auto &x : followed_) want = want || (x.score.at != 0 && result_wanted(x.score, now));
+      if (!want) return;
+    }
+    results_next_ = millis() + 600000;
+    std::string base = release_base(contact_), list;
+    std::vector<Result> results;
+    bool ok = download(base.substr(0, base.size() - 5) + "fixtures/results.json", [&](char *p, size_t n) {
+      list.append(p, n);
+      return list.size() < 12288;
+    });
+    if (!ok || !read_results(list, results)) return;
+    std::lock_guard<std::mutex> lock(m_);
+    use_results(league_, results, now);
+    for (auto &x : followed_) {
+      std::vector<Score> one{x.score};
+      if (x.score.at != 0 && use_results(one, results, now)) x.score = one[0];
+    }
+  }
   // Returns seconds until it wants to be called again, 0 = no hurry
   int fetch_scores() {
     std::string key;
@@ -1521,6 +1545,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       scores_next_ = millis() + (found ? 60 : 300) * 1000;
     }
+    fetch_results(now);
     // One table at a time
     bool more = false;
     for (auto &l : leagues) {
@@ -1736,6 +1761,7 @@ class TinyBus final : public AsyncWebHandler {
   uint32_t goal_until_{0};
   std::vector<Score> league_;  // the other matches today in the leagues that are chosen
   uint32_t league_next_{0};
+  uint32_t results_next_{0};
   bool update_wanted_{false}, update_beta_{false};
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;

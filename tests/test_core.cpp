@@ -431,7 +431,19 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
         Config five;
         CHECK(five.rivals == 2 && read_config(R"({"rivals":99})", five) && five.rivals == 20 && read_config(config_json(five), five) && five.rivals == 20 && read_config("{}", five) && five.rivals == 2);
       }
-      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
+      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later + 5400).size() == 1 && league_pages(kept, c1, kick + 4 * 3600).empty());
+      {
+        // The service is silent, and the project's own list has the result
+        std::vector<Score> quiet;
+        league_news(quiet, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+        std::vector<Result> list;
+        CHECK(read_results(R"({"results":[["2026-12-30T19:30:00Z","Leeds","Everton","3-0"],["2026-12-30T21:00:00Z","Man City","Hull City","1-1"],["x","A","B","1-0"],["2026-12-30T19:30:00Z","Fulham","Arsenal","?"]]})", list) && list.size() == 2 && !read_results("no", list) && list.size() == 2);
+        CHECK(use_results(quiet, list, kick + 7100) == 0 && use_results(quiet, list, kick + 7300) == 1 && use_results(quiet, list, kick + 7300) == 0);
+        auto shown = league_pages(quiet, c1, kick + 7300);
+        CHECK(shown.size() == 1 && shown[0].rows.size() == 1 && shown[0].rows[0].time == "3-0");
+        // The service still says that it hasn't started, and that changes nothing
+        CHECK(league_news(quiet, day(wait, wait, wait), {"PL"}, {own}, kick + 7400).empty() && league_pages(quiet, c1, kick + 7400).size() == 1);
+      }
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"CL"}, {own}, later).empty() && kept.empty());
       bool only[SHOWS]{};
       only[SHOW_LEAGUE] = true;

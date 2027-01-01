@@ -712,11 +712,10 @@ inline Picture goal_picture(const Event &e, const Config &o, const Score &score,
 // The other matches in the league that are played now or have just finished, five at a time
 inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Config &o, time_t now) {
   std::vector<const Score *> on;
-  bool live = false;
   for (auto &s : all)
-    if (s.known() && s.at <= now && now - s.at < 3 * 3600 + 1800) on.push_back(&s), live = live || s.state != Score::DONE;
+    if (s.known() && s.at <= now && now - s.at < 4 * 3600) on.push_back(&s);
   std::vector<Picture> out;
-  if (!live) return out;
+  // The results stay until four hours after kick-off, also when nobody plays any more
   std::stable_sort(on.begin(), on.end(), [](const Score *a, const Score *b) { return a->league != b->league ? a->league < b->league : a->at < b->at; });
   for (auto *s : on) {
     std::string title = league_name(s->league);
