@@ -3,7 +3,7 @@
 | | File | For whom |
 |---|---|---|
 | **Tested** | [`tinybus.ota.bin`](tinybus.ota.bin), version 1.6.2 | Fits most people. New functions come when they have run for a while on my own buses. |
-| **Beta** | in `beta/`, when there is one | Everything new first. It usually works fine, but something may fail now and then. Now: [version 1.6.3-beta.10](beta/tinybus-1.6.3-beta.10.ota.bin). |
+| **Beta** | in `beta/`, when there is one | Everything new first. It usually works fine, but something may fail now and then. Now: [version 1.6.3-beta.11](beta/tinybus-1.6.3-beta.11.ota.bin). |
 | **Older** | [`older/`](older) | If you need to go back to a certain version. |
 | **New board** | [`tinybus.factory.bin`](tinybus.factory.bin), version 1.6.2 | The first installation over USB. Not for updates. |
 
