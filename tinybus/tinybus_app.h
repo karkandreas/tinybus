@@ -48,15 +48,37 @@ struct Canvas {
     f[i]->measure(s.c_str(), &w, &x, &b, &h);
     return w;
   }
-  void text(int x, int y, int i, uint32_t v, const std::string &s) { d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str()); }
+  void text(int x, int y, int i, uint32_t v, const std::string &s) {
+    if (!fast || (y + 34 >= top && y - 34 < end)) d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str());
+  }
   // The screen is drawn in strips, since there isn't memory for all of it. What lies outside the strip is skipped
   int top{0}, end{240};
   void dot(int x, int y, int r, uint32_t v) {
-    if (y + r >= top && y - r < end) d.filled_circle(x, y, r, c(v));
+    if (!fast) return d.filled_circle(x, y, r, c(v));
+    for (int i = std::max(y - r, top); i <= std::min(y + r, end - 1); i++) {
+      int h = 0, left = r * r + r - (i - y) * (i - y);
+      while ((h + 1) * (h + 1) <= left) h++;
+      row(x - h, i, 2 * h + 1, v);
+    }
   }
   void box(int x, int y, int w, int h, uint32_t v) {
-    int a = std::max(y, top), b = std::min(y + h, end);
-    if (b > a && w > 0) d.filled_rectangle(x, a, w, b - a, c(v));
+    if (!fast) return d.filled_rectangle(x, y, w, h, c(v));
+    for (int i = std::max(y, top); i < std::min(y + h, end); i++) row(x, i, w, v);
+  }
+  // A whole row at a time is copied into the buffer, much faster than pixel by pixel
+  bool fast{false};
+  void row(int x, int y, int w, uint32_t v) {
+    static uint16_t ink[240];
+    static uint32_t has = 1u << 31;
+    if (x < 0) w += x, x = 0;
+    w = std::min(w, 240 - x);
+    if (w <= 0) return;
+    if (v != has) {
+      uint16_t k = display::ColorUtil::color_to_565(c(v));
+      std::fill_n(ink, 240, (uint16_t) (k >> 8 | k << 8));
+      has = v;
+    }
+    d.draw_pixels_at(x, y, w, 1, (const uint8_t *) ink, display::COLOR_BITNESS_565, true);
   }
   void fill(uint32_t v) { d.fill(c(v)); }
   void stroke(int x1, int y1, int x2, int y2, uint32_t v) {
@@ -74,8 +96,7 @@ struct Canvas {
         int x = px[i] + (px[j] - px[i]) * (y - py[i]) / (py[j] - py[i]);
         from = std::min(from, x), to = std::max(to, x);
       }
-      from = std::max(from, 0), to = std::min(to, 239);
-      if (to >= from) d.horizontal_line(from, y, to - from + 1, c(v));
+      row(from, y, to - from + 1, v);
     }
   }
   void qr(int x, int y, int max) {
@@ -350,6 +371,7 @@ class TinyBus final : public AsyncWebHandler {
       l.top = strip_ * 60, l.end = l.top + 60;
       if (strip_ >= 3) l.end = 240;
       strip_++;
+      l.fast = true;
       return goal_show(l, picture_, film_ms_);
     }
     draw(l, picture_);

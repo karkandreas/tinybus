@@ -168,9 +168,8 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
     int pop = t < 130 ? 10 : t < 240 ? -4 : 0;
   auto sign = [&](int y, const std::string &s) {
     uint32_t edge = bright ? 0xFFFFFF : 0x202020;
-    for (int dx : {-3, 0, 3})
-      for (int dy : {-3, 0, 3})
-        if (dx || dy) l.text(120 + dx, y + dy, LARGE, F(edge), s);
+    for (int dx : {-3, 3})
+      for (int dy : {-3, 3}) l.text(120 + dx, y + dy, LARGE, F(edge), s);
     l.text(120, y, LARGE, F(bright ? 0x202020 : 0xFFFFFF), s);
   };
   sign(44 + pop, b.t3);
