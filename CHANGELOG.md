@@ -4,7 +4,7 @@ What is new in the program on the bus, newest first. To see your own version, op
 
 The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.bin). Now and then there is also a beta, for those who want new functions first. [How to try it, and how to go back](firmware/README.md).
 
-## 1.6.3-beta.12 – 2 January 2027 (beta, little tested)
+## 1.6.3-beta.13 – 2 January 2027 (beta, little tested)
 
 **Football**
 - **Who scored, on the picture of the result.** No key needed. The names come from OpenLigaDB, and from English Wikipedia for the Premier League and the cups when OpenLigaDB has none. Both are written by volunteers, usually some hours after the match. Until every goal has a name, the picture is as before. Your own team is in the colour you have chosen, the other one in grey.
@@ -12,6 +12,7 @@ The tested version is always [`firmware/tinybus.ota.bin`](firmware/tinybus.ota.b
 - **Pick your news from a list.** The settings page suggests news feeds for most of the clubs: BBC Sport and The Guardian for the English ones, kicker for the German ones, and feeds about all football for others. When you choose your first team, up to two of them are added for you. Change them as you like under News, or paste any link yourself.
 - **When the score service is silent, the bus is not.** Sometimes football-data.org keeps saying that a match has not started. Then the other matches are shown as LIVE without a score, from the clock. An early goal now counts also when it comes with the first answer, and after a missed answer the bus asks again in a minute.
 - **The results of the evening stay.** The scores of the other matches in the league are shown until four hours after kick-off, also when nobody plays any more.
+- **A goal is now a small cartoon.** The ball hits the net, the screen fills with the colour of the team that scored, and three players celebrate. Then the score stays as before. It is for every team, it replaces the blinking, and it is our own drawing. Try it with **Show what a goal looks like** on the settings page.
 - **Norway: which channel the match is on.** Tick Viaplay, TV 2 or both, and the name stands under the kick-off time for the Premier League, the Champions League, the FA Cup and the League Cup. It comes from a short list in the program, and nothing is fetched from the channels. The choice is there when the language is Norwegian, and it is off until you tick it.
 - News: headlines that only point to an interview or a press conference are skipped.
 - The settings page is simpler: the demo of another time is gone. If you choose departures without a stop, the page takes you to the place where you add one.
