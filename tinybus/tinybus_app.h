@@ -2,6 +2,7 @@
 #pragma once
 #include "tinybus_page.h"
 #include "tinybus_screens.h"
+#include "tinybus_goal.h"
 #include "tinybus_update.h"
 
 #include "esphome/components/display/display.h"
@@ -48,8 +49,35 @@ struct Canvas {
     return w;
   }
   void text(int x, int y, int i, uint32_t v, const std::string &s) { d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str()); }
-  void dot(int x, int y, int r, uint32_t v) { d.filled_circle(x, y, r, c(v)); }
-  void box(int x, int y, int w, int h, uint32_t v) { d.filled_rectangle(x, y, w, h, c(v)); }
+  // The screen is drawn in strips, since there isn't memory for all of it. What lies outside the strip is skipped
+  int top{0}, end{240};
+  void dot(int x, int y, int r, uint32_t v) {
+    if (y + r >= top && y - r < end) d.filled_circle(x, y, r, c(v));
+  }
+  void box(int x, int y, int w, int h, uint32_t v) {
+    int a = std::max(y, top), b = std::min(y + h, end);
+    if (b > a && w > 0) d.filled_rectangle(x, a, w, b - a, c(v));
+  }
+  void fill(uint32_t v) { d.fill(c(v)); }
+  void stroke(int x1, int y1, int x2, int y2, uint32_t v) {
+    if (std::max(y1, y2) >= top && std::min(y1, y2) < end) d.line(x1, y1, x2, y2, c(v));
+  }
+  // A triangle, filled row by row inside the strip
+  void wedge(int x1, int y1, int x2, int y2, int x3, int y3, uint32_t v) {
+    const int px[3] = {x1, x2, x3}, py[3] = {y1, y2, y3};
+    int a = std::max({std::min({y1, y2, y3}), top, 0}), b = std::min({std::max({y1, y2, y3}), end - 1, 239});
+    for (int y = a; y <= b; y++) {
+      int from = 999, to = -999;
+      for (int i = 0; i < 3; i++) {
+        int j = (i + 1) % 3, lo = std::min(py[i], py[j]), hi = std::max(py[i], py[j]);
+        if (y < lo || y > hi || lo == hi) continue;
+        int x = px[i] + (px[j] - px[i]) * (y - py[i]) / (py[j] - py[i]);
+        from = std::min(from, x), to = std::max(to, x);
+      }
+      from = std::max(from, 0), to = std::min(to, 239);
+      if (to >= from) d.horizontal_line(from, y, to - from + 1, c(v));
+    }
+  }
   void qr(int x, int y, int max) {
     int n = q->get_size();
     if (n <= 0) return;
@@ -311,13 +339,28 @@ class TinyBus final : public AsyncWebHandler {
       }
       picture_ = b;
       drawn_ = true;
-      screen_->update();
+      film_ms_ = b.film && b.light > 0 ? (int) (millis() - b.film) : GOAL_MS;
+      show();
     }
   }
 
   void draw_screen(display::Display &d) {
     Canvas l{d, font_, qr_};
+    if (film_ms_ < GOAL_MS && picture_.goal) {
+      l.top = strip_ * 60, l.end = l.top + 60;
+      if (strip_ >= 3) l.end = 240;
+      strip_++;
+      return goal_show(l, picture_, film_ms_);
+    }
     draw(l, picture_);
+  }
+  // The next drawing of the goal animation, as often as the chip can manage
+  void animate() {
+    if (!drawn_ || film_ms_ >= GOAL_MS) return;
+    film_ms_ = std::min<uint32_t>(GOAL_MS, millis() - picture_.film);
+    if (film_ms_ < GOAL_MS) film_frames_++;
+    else film_last_ = film_frames_, film_frames_ = 0;
+    show();
   }
 
   // ---- for Home Assistant. The bus works the same without it ----
@@ -476,6 +519,7 @@ class TinyBus final : public AsyncWebHandler {
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
         if (!config_.hide)
+          d["film"] = (int) film_last_;
           for (auto it = goal_log_.rbegin(); it != goal_log_.rend(); ++it) {
             JsonObject x = d["goals"].add<JsonObject>();
             std::string home, away;
@@ -831,9 +875,10 @@ class TinyBus final : public AsyncWebHandler {
         if (screen_on_)
           for (auto &x : goal_log_)
             if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
-        // Blinks for the first six seconds, and then stays lit
-        int32_t left = (int32_t) (goal_until_ - millis());
-        return goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), left < 9000 || now % 2 == 0);
+        // The animation first, for every team, and then the picture stays. It is lit all the time, so nothing blinks
+        Picture p = goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), true);
+        p.film = std::max<uint32_t>(1, goal_until_ - 15000);
+        return p;
       }
       goals_.erase(goals_.begin());
       goal_until_ = 0;
@@ -1755,6 +1800,12 @@ class TinyBus final : public AsyncWebHandler {
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  void show() {
+    strip_ = 0;
+    screen_->update();
+  }
+  int film_ms_{GOAL_MS}, strip_{0}, film_frames_{0};
+  std::atomic<int> film_last_{0};  // how many drawings the last animation had
   bool goal_test_{false};
   std::vector<Goal> goal_log_;  // the last ones, for the settings page
   std::vector<Goal> goals_;  // waiting to be shown, the first one is on the screen when goal_until_ is set

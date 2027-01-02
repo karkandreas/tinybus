@@ -28,6 +28,7 @@ struct Picture {
   int language{0};
   bool test{false};  // preview of another time
   bool goal{false};  // a goal, all over the screen in c5
+  uint32_t film{0};  // when the goal animation started, in ms. 0 = none
   bool lit{false};   // the whole screen in that colour, otherwise colour on black
   bool operator==(const Picture &o) const = default;
 };

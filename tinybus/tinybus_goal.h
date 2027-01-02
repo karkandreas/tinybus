@@ -74,6 +74,7 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
     L &l;
     int light;
     void dot(int x, int y, int r, uint32_t c) { l.dot(x, y, r, dim(c, light)); }
+    void fill(uint32_t c) { l.fill(dim(c, light)); }
     void box(int x, int y, int w, int h, uint32_t c) { l.box(x, y, w, h, dim(c, light)); }
     void stroke(int a, int b, int c, int d, uint32_t v) { l.stroke(a, b, c, d, dim(v, light)); }
     void wedge(int a, int b, int c, int d, int e, int f, uint32_t v) { l.wedge(a, b, c, d, e, f, dim(v, light)); }
@@ -82,10 +83,9 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
   const uint32_t club = b.c5, other = bright ? 0x28344E : 0xFFFFFF;
   const float hx = 84, hy = 98;  // where the ball hits the net
   float wipe = part(ms, 1750, 2250);
-  l.clear();
   if (wipe < 1) {
     // The stand, the grass and the goal
-    p.box(0, 0, 240, 168, 0x0B1226);
+    p.fill(0x0B1226);
     for (int i = 0; i < 90; i++) {
       uint32_t n = noise(i * 7919 + 13);
       int row = i / 18, x = (i % 18) * 14 + (row % 2) * 7 - 2, y = 14 + row * 13;
@@ -100,12 +100,13 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
       float d = ((x - hx) * (x - hx) + (y - hy) * (y - hy)) / 1500.0f, k = deep * std::exp(-d);
       ox = r(x + (hx - x) * k + (hx < 120 ? -14 : 14) * k), oy = r(y + (hy - y) * k + 9 * k);
     };
+    int nx[13][9], ny[13][9];
+    for (int i = 0; i <= 12; i++)
+      for (int j = 0; j <= 8; j++) net(42 + i * 13, 66 + j * 12.75f, nx[i][j], ny[i][j]);
     for (int i = 0; i <= 12; i++)
       for (int j = 0; j <= 8; j++) {
-        int x, y, u, v;
-        net(42 + i * 13, 66 + j * 12.75f, x, y);
-        if (i < 12) net(55 + i * 13, 66 + j * 12.75f, u, v), p.stroke(x, y, u, v, 0x8C98B4);
-        if (j < 8) net(42 + i * 13, 78.75f + j * 12.75f, u, v), p.stroke(x, y, u, v, 0x8C98B4);
+        if (i < 12) p.stroke(nx[i][j], ny[i][j], nx[i + 1][j], ny[i + 1][j], 0x8C98B4);
+        if (j < 8) p.stroke(nx[i][j], ny[i][j], nx[i][j + 1], ny[i][j + 1], 0x8C98B4);
       }
     float fly = part(ms, 350, 1000), q = 1 - (1 - fly) * (1 - fly), drop = ease(part(ms, 1150, 1600));
     bool behind = fly >= 1;
@@ -141,7 +142,7 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
   if (wipe < 1) return;
   // The party: rays, three team mates jumping, and confetti
   int t = ms - 2250;
-  p.box(0, 0, 240, 240, club);
+  p.fill(club);
   uint32_t ray = dim(club, bright ? 86 : 80);
   for (int i = 0; i < 10; i++) {
     float a = i * 0.62832f + t / 2600.0f, c = a + 0.31416f;
