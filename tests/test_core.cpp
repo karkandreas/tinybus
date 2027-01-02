@@ -250,6 +250,29 @@ int main() {
     CHECK(p.rows.size() == 3 && p.rows[0].time == "30.12." && p.rows[0].route == "Fulham (B)" && p.rows[0].in == "20:30" && p.rows[1].route == "Leeds (H)");
     p = fixtures_picture(all, o, clk);
     CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Glimt–Atlético");
+    {  // the channel, for those who have ticked it
+      std::string ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270102T150000Z\nSUMMARY:Arsenal - Ipswich Town\nDESCRIPTION:Premier League\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270120T200000Z\nSUMMARY:Real Betis vs Arsenal (A)\nDESCRIPTION:UEFA Champions League | Matchweek 7\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270121T200000Z\nSUMMARY:A - B\nDESCRIPTION:FA Cup\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270122T200000Z\nSUMMARY:A - B\nDESCRIPTION:Premier League 2\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270123T200000Z\nSUMMARY:A - B\nEND:VEVENT\nEND:VCALENDAR\n";
+      time_t now = at("2027-01-02T12:00:00Z");
+      CalendarReader k("", o.tz, now);
+      CHECK(k.feed(ics.data(), ics.size()) && k.finish() && k.out.size() == 5);
+      Config x = o;
+      auto tv = [&](int i) { return match_picture(k.out[i], x, now, clk).tv; };
+      for (int i = 0; i < 5; i++) CHECK(tv(i).empty());
+      x.tv = 3;
+      CHECK(tv(0) == "Viaplay" && tv(1) == "TV 2" && tv(2) == "Viaplay / TV 2" && tv(3).empty() && tv(4).empty());
+      x.tv = 1;
+      CHECK(tv(0) == "Viaplay" && tv(1).empty() && tv(2) == "Viaplay");
+      x.tv = 2;
+      CHECK(tv(0).empty() && tv(1) == "TV 2" && tv(2) == "TV 2");
+      x.tv = 3;
+      Score over;
+      over.state = Score::DONE, over.h = 2, over.a = 0;
+      CHECK(match_picture(k.out[0], x, k.out[0].at + 600, clk).tv == "Viaplay" && match_picture(k.out[0], x, k.out[0].at + 6600, clk, &over).tv.empty());
+      k.out[0].at = TV_CHECKED_UNTIL;  // nobody has checked the next season yet
+      CHECK(tv(0).empty());
+      Config y, z;
+      CHECK(read_config(config_json(x), y) && y.tv == 3 && read_config("{}", z) && z.tv == 0 && read_config(R"({"tv":9})", z) && z.tv == 3);
+    }
     o.clock12 = true;
     CHECK(short_date(days_from_1970(2026, 12, 30), o) == "12/30");
     // a match stays while it's on, and a repeat gets its next date as well

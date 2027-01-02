@@ -19,6 +19,7 @@ struct Picture {
   };
   std::vector<Row> rows;
   std::string t1, t2, t3, t4, t5, qr;
+  std::string tv;  // where the match is shown
   uint32_t c4{0x969696}, c5{0x969696};
   int played{0};  // minutes of the match, 0-90
   int own{0};  // your club in the result: 1 is the home team, 2 the away team
@@ -220,8 +221,9 @@ template<class L> void draw(L &l, const Picture &b) {
         line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
         return;
       }
-      line(l, 164, F(GREY), b.t3, 104);
-      line(l, 191, F(YELLOW), b.t4, 104);
+      line(l, b.tv.empty() ? 164 : 160, F(GREY), b.t3, 104);
+      line(l, b.tv.empty() ? 191 : 183, F(YELLOW), b.t4, 104);
+      line(l, 205, F(WHITE), b.tv, 104, TINY);
       return;
     }
     case Picture::LIST: {
@@ -464,6 +466,14 @@ template<class Clock> Picture event_picture(const Event &e, const Config &o, tim
 }
 
 // ---------- the football bus ----------
+// Who shows a tournament in Norway: a list of our own, from who has bought the rights, and nothing is fetched from the channels.
+// To be checked before every season, so nothing is said about matches after this one
+static constexpr time_t TV_CHECKED_UNTIL = 1814400000;  // 1 July 2027
+inline std::string tv_channel(Cup cup, time_t at, const Config &o) {
+  if (at >= TV_CHECKED_UNTIL) return "";
+  int shown = (cup == PREMIER_LEAGUE ? 1 : cup == CHAMPIONS_LEAGUE ? 2 : cup == ENGLISH_CUP ? 3 : 0) & o.tv;
+  return shown == 3 ? "Viaplay / TV 2" : shown == 2 ? "TV 2" : shown == 1 ? "Viaplay" : "";
+}
 template<class Clock> Picture match_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score *score = nullptr) {
   const Strings &S = STRINGS[o.language];
   int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
@@ -472,6 +482,7 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   b.language = o.language;
   b.t1 = event_title(e.title);
   b.c4 = WHITE;
+  if (!score || score->state != Score::DONE) b.tv = tv_channel(e.cup, e.at, o);
   // Extra time: the match goes on for as long as the service says so
   if (on_now(e, now) || (score && now >= e.at && (score->state == Score::PLAY || score->state == Score::BREAK))) {
     b.t2 = "LIVE";
@@ -792,6 +803,7 @@ template<class Clock> Picture rival_picture(const Rival &r, const std::vector<Ta
   Event e;
   e.title = r.score->home_name + " - " + r.score->away_name;
   e.at = r.score->at;
+  e.cup = r.score->league == "PL" ? PREMIER_LEAGUE : r.score->league == "CL" ? CHAMPIONS_LEAGUE : NO_CUP;
   Picture b = match_picture(e, o, now, clock, r.score);
   int gap = rows[r.row].points - rows[table_place(club, rows)].points;
   b.t4 = std::to_string(rows[r.row].place) + ". " + rows[r.row].name + " (" + (gap > 0 ? "+" : "") + std::to_string(gap) + ")";
