@@ -271,7 +271,7 @@ class TinyBus final : public AsyncWebHandler {
           if (x.score.known() && x.event.at + 3 * 3600 > now && (!f || x.same(e) || (!f->same(e) && x.calendar < f->calendar))) f = &x;
         if (!config_.hide && f) event_.score = f->score.text();
       }
-      bool calm = (b.type == Picture::MATCH && b.leave == 0) || b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
+      bool calm = (b.type == Picture::MATCH && b.leave == 0 && !b.goal) || b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
       if (info_on_ && !info_.empty() && calm && !night && ms - info_seen_ms_ < 90000 && now % 128 >= 8 && now % 128 < 14) {
         b = Picture{};
         std::string *lines[] = {&b.t1, &b.t2, &b.t3};
@@ -303,7 +303,7 @@ class TinyBus final : public AsyncWebHandler {
         b.test = test;
       }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
+      if (info_on_ && !night && !b.goal && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
