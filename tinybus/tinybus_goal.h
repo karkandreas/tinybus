@@ -153,9 +153,9 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
   const uint32_t rim = bright ? 0x202020 : 0xFFFFFF;
   const Man men[3] = {{0xF0C4A0, 0x8A5A2C, club, other, other}, {0x7A4A30, 0x1E1410, club, other, other}, {0xC07850, 0x2A1A12, club, other, other}};
   float a = jump(0.16f), c = jump(0.32f), m = jump(0);
-  man(p, 62 - 70 * (1 - in), 190 - 16 * a, 0.86f, 0.55f + 0.45f * a, a, men[0], rim);
-  man(p, 178 + 70 * (1 - in), 190 - 16 * c, 0.86f, 0.55f + 0.45f * c, c, men[1], rim);
-  man(p, 120, 196 + 110 * (1 - in) - 22 * m, 1.08f, 0.6f + 0.4f * m, m, men[2], rim);
+  man(p, 62 - 70 * (1 - in), 194 - 12 * a, 0.82f, 0.55f + 0.45f * a, a, men[0], rim);
+  man(p, 178 + 70 * (1 - in), 194 - 12 * c, 0.82f, 0.55f + 0.45f * c, c, men[1], rim);
+  man(p, 120, 200 + 110 * (1 - in) - 14 * m, 0.95f, 0.6f + 0.4f * m, m, men[2], rim);
   for (int i = 0; i < 46; i++) {
     uint32_t n = noise(i * 104729 + 71);
     float speed = 62 + n % 55, y = std::fmod(t * speed / 1000 + n / 977 % 270, 270.0f) - 15;
@@ -172,7 +172,20 @@ template<class L> void goal_show(L &l, const Picture &b, int ms) {
       for (int dy : {-3, 3}) l.text(120 + dx, y + dy, LARGE, F(edge), s);
     l.text(120, y, LARGE, F(bright ? 0x202020 : 0xFFFFFF), s);
   };
-  sign(44 + pop, b.t3);
+  sign(40 + pop, b.t3);
+  // Who scored, on a dark band, since this can be any match in the league
+  std::string who = b.t4;
+  int f = SMALL, most = 2 * (int) std::sqrt(112.0 * 112 - 54 * 54) - 20;
+  if (l.width(f, who) > most) f = TINY;
+  if (l.width(f, who) > most) {
+    while (!who.empty() && l.width(f, who + "…") > most) drop_last_char(who);
+    who += "…";
+  }
+  if (!who.empty()) {
+    int w = l.width(f, who) + 20;
+    p.box(120 - w / 2, 66, w, 27, bright ? 0x202020 : 0xFFFFFF);
+    l.text(120, 79, f, F(bright ? 0xFFFFFF : 0x202020), who);
+  }
   if (t > 300) sign(208, b.t2);
 }
 }  // namespace tinybus
