@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>TinyBus: nedlastinger</title>
+<style>
+@font-face{font-family:Overpass;src:url(lib/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--sun:light-dark(#ffc91a,#13275c);--paper:light-dark(#ffffff,#0b1533);--ink:light-dark(#15161a,#f3f5fb);--soft:light-dark(#4b4d55,#b4bdd6);--bar:light-dark(#1d5fc0,#6ea3f5);--link:light-dark(#1553ad,#9cc1ff);--line:light-dark(#15161a26,#f3f5fb30)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif}
+header,main{padding:36px max(18px,calc((100vw - 720px)/2))}header{background:var(--sun)}
+h1{margin:0;font-size:clamp(32px,7vw,48px);line-height:1.05;letter-spacing:-.02em}p{margin:10px 0 0;max-width:62ch}a{color:var(--link)}
+#sum{font-weight:700;font-size:20px}.soft{color:var(--soft);font-size:15px}
+ul{list-style:none;margin:0;padding:0}li{padding:14px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;gap:10px;align-items:baseline}.top b{font-size:19px}.top span{color:var(--soft);font-size:15px;flex:1}.top strong{font-size:22px;font-variant-numeric:tabular-nums}
+.bar{height:8px;margin-top:6px;border-radius:0 4px 4px 0;background:var(--bar);min-width:2px}
+</style></head><body>
+<header><h1>Nedlastinger</h1><p id="sum" role="status">Henter tallene fra GitHub …</p></header>
+<main><ul id="list"></ul>
+<p class="soft">Teller busser fra 1.5.0 og nyere som oppdaterer seg selv, og filer hentet fra <a href="https://github.com/karkandreas/tinybus/releases">utgivelsene på GitHub</a>. Installasjon fra nettleseren, filer hentet andre steder og MakerWorld er ikke med. Versjoner uten egen utgivelse mangler. GitHub kan ligge noen minutter etter.</p></main>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+fetch('https://api.github.com/repos/karkandreas/tinybus/releases?per_page=100').then(r=>{if(!r.ok)throw 0;return r.json()}).then(all=>{
+  const v=all.filter(x=>!x.draft).map(x=>({tag:x.tag_name.replace(/^v/,''),pre:x.prerelease,at:x.published_at,n:x.assets.reduce((s,a)=>s+a.download_count,0)})).sort((a,b)=>b.at<a.at?-1:1)
+  const sum=v.reduce((s,x)=>s+x.n,0),most=Math.max(1,...v.map(x=>x.n))
+  $('sum').textContent=sum+(sum==1?' nedlasting':' nedlastinger')+' av '+v.length+' versjoner'
+  for(const x of v){const li=el('li'),t=el('div','top'),b=el('div','bar');t.append(el('b','',x.tag),el('span','',new Date(x.at).toLocaleDateString('nb-NO',{day:'numeric',month:'long',year:'numeric'})+(x.pre?' · beta':'')),el('strong','',x.n));b.style.width=x.n/most*100+'%';li.append(t,b);$('list').append(li)}
+}).catch(()=>{$('sum').textContent='Fikk ikke tak i tallene nå. Prøv igjen om litt.'})
+</script></body></html>
