@@ -540,8 +540,8 @@ class TinyBus final : public AsyncWebHandler {
         d["timer"]["up"] = timer_.state == Timer::UP;
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
+        d["film"] = (int) film_last_;
         if (!config_.hide)
-          d["film"] = (int) film_last_;
           for (auto it = goal_log_.rbegin(); it != goal_log_.rend(); ++it) {
             JsonObject x = d["goals"].add<JsonObject>();
             std::string home, away;
@@ -550,6 +550,7 @@ class TinyBus final : public AsyncWebHandler {
             x["score"] = it->score.text();
             x["who"] = teams(it->event.title, home, away) ? it->side > 0 ? home : away : "";
             x["shown"] = it->shown;
+            x["film"] = it->film;
           }
         // What the service says about the other matches, to find out why one of them isn't on the screen
         time_t at = ::time(nullptr);
@@ -889,17 +890,18 @@ class TinyBus final : public AsyncWebHandler {
     goal_test_ = false;
     while (!goals_.empty()) {
       const Goal &g = goals_.front();
-      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + 15000);
+      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + goal_time(g));
       if (goal_until_ != 0 && (int32_t) (goal_until_ - millis()) > 0) {
         std::string home, away, own = g.followed && g.calendar < clubs.size() ? clubs[g.calendar].name : "";
         bool ours = !own.empty() && teams(g.event.title, home, away) && same_club(own, g.side > 0 ? home : away) > same_club(own, g.side > 0 ? away : home);
         turn_ = Turn();
         if (screen_on_)
           for (auto &x : goal_log_)
-            if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
+            if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true, x.film = std::max(x.film, film_frames_);
         // The animation first, for every team, and then the picture stays. It is lit all the time, so nothing blinks
         Picture p = goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), true);
-        p.film = std::max<uint32_t>(1, goal_until_ - 15000);
+        uint32_t start = goal_until_ - goal_time(g);
+        p.film = std::max<uint32_t>(1, start + (millis() - start) / GOAL_ROUND * GOAL_ROUND);
         return p;
       }
       goals_.erase(goals_.begin());
@@ -1826,6 +1828,7 @@ class TinyBus final : public AsyncWebHandler {
     strip_ = 0;
     screen_->update();
   }
+  static int goal_time(const Goal &g) { return g.followed && !g.test ? 2 * GOAL_ROUND : GOAL_ROUND; }
   int film_ms_{GOAL_MS}, strip_{0}, film_frames_{0};
   std::atomic<int> film_last_{0};  // how many drawings the last animation had
   bool goal_test_{false};

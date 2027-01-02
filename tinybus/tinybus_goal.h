@@ -4,7 +4,8 @@
 
 namespace tinybus {
 
-static constexpr int GOAL_MS = 5600;  // how long it lasts, before the ordinary goal picture
+static constexpr int GOAL_MS = 11000;      // how long it lasts, before the ordinary goal picture
+static constexpr int GOAL_ROUND = 16000;  // both of them. Twice for the clubs you follow, since you may look up late
 
 namespace goal_art {
 inline float ease(float t) { return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); }

@@ -167,6 +167,7 @@ struct Goal {
   time_t seen{0};     // when the bus heard about it
   bool shown{false};  // it has been on the screen
   bool test{false};   // from the button on the settings page
+  int film{0};        // drawings in the animation, to see that it ran
 };
 // The other matches in the leagues you have chosen. kept = the ones we know, and gets the new answer. Returns the goals since last time
 inline std::vector<Goal> league_news(std::vector<Score> &kept, const std::vector<Score> &all, const std::vector<std::string> &leagues, const std::vector<Event> &mine, time_t now) {
