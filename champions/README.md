@@ -6,16 +6,17 @@
 
 **[See it, and set it up step by step](https://karkandreas.github.io/tinybus/football.html)**
 
-<img src="../docs/photos/football-days.png" width="23%" alt="Two days to go to Arsenal against Brentford"> <img src="../docs/photos/football-live.png" width="23%" alt="Fulham 1, Arsenal 2. The ring shows how much has been played"> <img src="../docs/photos/football-goal.png" width="23%" alt="The whole screen in red after a goal for Arsenal"> <img src="../docs/photos/football-table.png" width="23%" alt="The top five of the Premier League">
+<img src="../docs/photos/football-days.png" width="23%" alt="Two days to go to Arsenal against Brentford"> <img src="../docs/photos/football-live.png" width="23%" alt="Fulham 1, Arsenal 2. The ring shows how much has been played"> <img src="../docs/photos/football-goal.webp" width="23%" alt="A goal: the ball hits the net, and three players celebrate on a red screen"> <img src="../docs/photos/football-table.png" width="23%" alt="The top five of the Premier League">
 
 ## What it does
 
 - Counts down to the next match, and lists the ones after it. The matches come by themselves.
 - Shows only the match while your team plays, with a ring for how much has been played.
-- Fills the screen in the colour of the club that scored.
+- Celebrates every goal with a short cartoon in the colour of the club that scored.
 - Keeps a win on the screen for about two hours after the match.
-- Follows the other matches in your leagues, and shows up to three tables.
-- Shows news about your team, from sources that you add yourself.
+- Shows who scored, when the names are known.
+- Follows your nearest rivals and the other matches in your leagues, and shows up to three tables.
+- Shows news about your team, from sources you pick from a list or add yourself.
 - Updates itself over wifi, if you want it to.
 
 The countdown, the list of matches and the news work without an account. Scores, goals and tables need your own free key from [football-data.org](https://www.football-data.org/client/register). With the free key, goals came about five to seven minutes late in the first match we followed.

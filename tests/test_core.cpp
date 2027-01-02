@@ -59,8 +59,8 @@ int main() {
       CHECK(x.ok() && x.source == "The Guardian" && x.out.size() == 3);
       if (x.out.size() == 3) CHECK(x.out[0] == "Saka: \xE2\x80\x98We [must]] win it\xE2\x80\x99" && x.out[1] == "Transfer & injury \xE2\x80\x93 new 5 < 6" && x.out[2] == "Gabriel scores twice at Goodison !" && x.seen == 6);
     }
-    for (const char *yes : {"Saka is back in training", "Arsenal sign Olise for \xC2\xA3" "90m", "Viking slo Brann med 3-0", "Rice: \xE2\x80\x98I live for these nights\xE2\x80\x99 says Arteta", "Spillerb\xC3\xB8rs: Saka best med 9, Havertz svakest", "Arsenal ratings: Saka 9/10 in 2-1 win", "Arsenal must use 'special talent' Dowman - Arteta", "David Raya feels Premier League is harder after latest hit to Arsenal\xE2\x80\x99s title defence"}) CHECK(tells_something(yes));
-    for (const char *no : {"Tom Jenkins\xE2\x80\x99s best sport photographs of 2026", "Youth, exits and a left-side issue - Arsenal's transfer dilemmas", "Sutton's predictions v superstar DJ Paul Oakenfold", "Disasi defiant, Izolis struggles - Palace v Arsenal ratings", "How Arsenal won the title in the last minute", "Have Arsenal been underwhelming? Three big questions for the leaders", "Spillerb\xC3\xB8rs: Arsenal - Palace 2-1", "Arsenal player ratings: the 2026 season", "Slik kan Arsenal vinne ligaen i mai"}) CHECK(!tells_something(no));
+    for (const char *yes : {"Rice hints at Arsenal exit in interview", "Saka is back in training", "Arsenal sign Olise for \xC2\xA3" "90m", "Viking slo Brann med 3-0", "Rice: \xE2\x80\x98I live for these nights\xE2\x80\x99 says Arteta", "Spillerb\xC3\xB8rs: Saka best med 9, Havertz svakest", "Arsenal ratings: Saka 9/10 in 2-1 win", "Arsenal must use 'special talent' Dowman - Arteta", "David Raya feels Premier League is harder after latest hit to Arsenal\xE2\x80\x99s title defence"}) CHECK(tells_something(yes));
+    for (const char *no : {"Alvaro Arbeloa post-match interview - Fulham 1-2 Arsenal", "Every word from Arteta's press conference", "Tom Jenkins\xE2\x80\x99s best sport photographs of 2026", "Youth, exits and a left-side issue - Arsenal's transfer dilemmas", "Sutton's predictions v superstar DJ Paul Oakenfold", "Disasi defiant, Izolis struggles - Palace v Arsenal ratings", "How Arsenal won the title in the last minute", "Have Arsenal been underwhelming? Three big questions for the leaders", "Spillerb\xC3\xB8rs: Arsenal - Palace 2-1", "Arsenal player ratings: the 2026 season", "Slik kan Arsenal vinne ligaen i mai"}) CHECK(!tells_something(no));
     CHECK(names_club("Arteta: Arsenal\xE2\x80\x99s season starts now", "Arsenal") && names_club("Arsenals Saka er skadet", "Arsenal") && !names_club("Pochettino avoids the table", "Arsenal"));
     CHECK(names_club("Man Utd sign a new striker", "Manchester United") && !names_club("Leeds United sign a new striker", "Manchester United") && !names_club("Man City sign a new striker", "Manchester United") && names_club("Spurs draw again", "Tottenham Hotspur"));
     CHECK(names_club("Hauge blir i Bod\xC3\xB8/Glimt", "Bod\xC3\xB8/Glimt") && names_club("FC Bayern verliert", "FC Bayern M\xC3\xBCnchen"));
@@ -250,6 +250,29 @@ int main() {
     CHECK(p.rows.size() == 3 && p.rows[0].time == "30.12." && p.rows[0].route == "Fulham (B)" && p.rows[0].in == "20:30" && p.rows[1].route == "Leeds (H)");
     p = fixtures_picture(all, o, clk);
     CHECK(p.rows.size() == 4 && p.rows[0].route == "Fulham–Arsenal" && p.rows[0].in.empty() && p.rows[3].route == "Glimt–Atlético");
+    {  // the channel, for those who have ticked it
+      std::string ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270102T150000Z\nSUMMARY:Arsenal - Ipswich Town\nDESCRIPTION:Premier League\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270120T200000Z\nSUMMARY:Real Betis vs Arsenal (A)\nDESCRIPTION:UEFA Champions League | Matchweek 7\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270121T200000Z\nSUMMARY:A - B\nDESCRIPTION:FA Cup\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270122T200000Z\nSUMMARY:A - B\nDESCRIPTION:Premier League 2\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270123T200000Z\nSUMMARY:A - B\nEND:VEVENT\nEND:VCALENDAR\n";
+      time_t now = at("2027-01-02T12:00:00Z");
+      CalendarReader k("", o.tz, now);
+      CHECK(k.feed(ics.data(), ics.size()) && k.finish() && k.out.size() == 5);
+      Config x = o;
+      auto tv = [&](int i) { return match_picture(k.out[i], x, now, clk).tv; };
+      for (int i = 0; i < 5; i++) CHECK(tv(i).empty());
+      x.tv = 3;
+      CHECK(tv(0) == "Viaplay" && tv(1) == "TV 2" && tv(2) == "Viaplay / TV 2" && tv(3).empty() && tv(4).empty());
+      x.tv = 1;
+      CHECK(tv(0) == "Viaplay" && tv(1).empty() && tv(2) == "Viaplay");
+      x.tv = 2;
+      CHECK(tv(0).empty() && tv(1) == "TV 2" && tv(2) == "TV 2");
+      x.tv = 3;
+      Score over;
+      over.state = Score::DONE, over.h = 2, over.a = 0;
+      CHECK(match_picture(k.out[0], x, k.out[0].at + 600, clk).tv == "Viaplay" && match_picture(k.out[0], x, k.out[0].at + 6600, clk, &over).tv.empty());
+      k.out[0].at = TV_CHECKED_UNTIL;  // nobody has checked the next season yet
+      CHECK(tv(0).empty());
+      Config y, z;
+      CHECK(read_config(config_json(x), y) && y.tv == 3 && read_config("{}", z) && z.tv == 0 && read_config(R"({"tv":9})", z) && z.tv == 3);
+    }
     o.clock12 = true;
     CHECK(short_date(days_from_1970(2026, 12, 30), o) == "12/30");
     // a match stays while it's on, and a repeat gets its next date as well
@@ -359,6 +382,14 @@ int main() {
       CHECK(goal_in(play, more) == -1 && goal_in(more, play) == 0 && goal_in(none, play) == 0 && goal_in(play, play) == 0);
       more = play, more.h = 2;
       CHECK(goal_in(play, more) == 1);
+      // An early goal, before the service has told anything else than that the match is to be played
+      Score soon = play, early = play;
+      soon.state = Score::BEFORE, soon.at = early.at = 1000, soon.h = soon.a = -1, early.h = 1, early.a = 0;
+      Score late = early, other = soon;
+      late.state = Score::DONE, other.at += 3600;
+      CHECK(goal_in(soon, early) == 1 && goal_in(Score{}, early) == 0 && goal_in(soon, late) == 0 && goal_in(other, early) == 0);
+      early.h = 0, early.a = 1;
+      CHECK(goal_in(soon, early) == -1);
       Config c1;
       c1.language = 1, c1.club = 1;
 Picture g = goal_picture(e, c1, more, 1, true, true);
@@ -384,6 +415,11 @@ Picture g = goal_picture(e, c1, more, 1, true, true);
       std::string zero = goals("IN_PLAY", 0, 0), one = goals("IN_PLAY", 0, 1), end = goals("FINISHED", 0, 1);
       CHECK(!league_live(kept, later) && league_news(kept, day(wait, wait, wait), {"PL"}, {own}, kick - 60).empty() && kept.size() == 2 && !league_live(kept, kick - 60) && league_live(kept, later) && league_pages(kept, o, later).empty());
       CHECK(league_news(kept, day(zero.c_str(), zero.c_str(), wait), {"PL"}, {own}, later).empty());
+      {
+        std::vector<Score> fresh;
+        league_news(fresh, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+        CHECK(league_news(fresh, day(wait, one.c_str(), wait), {"PL"}, {own}, later).size() == 1);
+      }
       auto hit = league_news(kept, day(one.c_str(), one.c_str(), wait), {"PL"}, {own}, later);
       CHECK(hit.size() == 1 && hit[0].side == -1 && hit[0].event.title == "Leeds - Everton" && hit[0].score.text() == "0-1" && !hit[0].followed);
 Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, false);
@@ -394,7 +430,43 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
       c1.club = 1;
       auto pages = league_pages(kept, c1, later);
       CHECK(pages.size() == 1 && pages[0].t1 == league_name("PL") && pages[0].rows.size() == 1 && pages[0].rows[0].time == "0-1" && pages[0].rows[0].route == "Leeds–Everton" && pages[0].rows[0].c_time == RED);
-      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later).empty());
+      {
+        std::vector<TableRow> t{{1, 40, 18, "Arsenal", "Arsenal FC Arsenal"}, {2, 38, 18, "Everton", "Everton FC Everton"}, {3, 37, 18, "Leeds", "Leeds United FC Leeds"}, {4, 30, 18, "Chelsea", "Chelsea FC Chelsea"}};
+        Places places;
+        auto near = [&](const char *club, int many, bool quiet, time_t at) { return rival_matches(kept, "PL", t, club, many, quiet, at, places); };
+        auto r = near("Arsenal", 1, false, later);
+        CHECK(r.size() == 1 && r[0].row == 1 && rival_picture(r[0], t, "Arsenal", c1, later, clk).t4 == "2. Everton (-2)" && rival_picture(r[0], t, "Arsenal", c1, later, clk).t2 == "0-1");
+        CHECK(near("Arsenal", 2, false, later).size() == 1 && near("Arsenal", 0, true, later).empty() && near("Sunderland", 2, false, later).empty() && rival_matches(kept, "CL", t, "Arsenal", 2, false, later, places).empty() && near("Arsenal", 2, false, kick - 1801).empty());
+        CHECK(near("Leeds", 1, false, later).size() == 1 && near("Leeds", 1, false, later)[0].row == 1);
+        // Chelsea is far away, and only comes with "all" or on a quiet day. Half an hour before the start is early enough
+        time_t before = parse_time("2026-12-30T20:40:00Z");
+        r = near("Arsenal", 20, false, before);
+        CHECK(near("Arsenal", 2, false, before).size() == 1 && r.size() == 2 && r[1].row == 3 && rival_picture(r[1], t, "Arsenal", c1, before, clk).t2 == "20" && rival_picture(r[1], t, "Arsenal", c1, before, clk).leave == 20 && near("Arsenal", 2, true, before).size() == 2 && near("Arsenal", 20, false, parse_time("2026-12-30T20:29:00Z")).size() == 1);
+        {
+          // The service says nothing about Leeds - Everton all evening
+          std::vector<Score> silent;
+          league_news(silent, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+          std::erase_if(silent, [&](const Score &x) { return x.at != kick; });
+          auto q = [&](time_t at) { return rival_matches(silent, "PL", t, "Arsenal", 2, true, at, places); };
+          auto r2 = q(later);
+          CHECK(r2.size() == 1 && rival_picture(r2[0], t, "Arsenal", c1, later, clk).t2 == "LIVE" && q(kick + 3 * 3600).empty());
+        }
+        Config five;
+        CHECK(five.rivals == 2 && read_config(R"({"rivals":99})", five) && five.rivals == 20 && read_config(config_json(five), five) && five.rivals == 20 && read_config("{}", five) && five.rivals == 2);
+      }
+      CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"PL"}, {own}, later + 5400).empty() && !league_live(kept, later + 5300 - 1800) && league_pages(kept, c1, later + 5400).size() == 1 && league_pages(kept, c1, kick + 4 * 3600).empty());
+      {
+        // The service is silent, and the project's own list has the result
+        std::vector<Score> quiet;
+        league_news(quiet, day(wait, wait, wait), {"PL"}, {own}, kick - 60);
+        std::vector<Result> list;
+        CHECK(read_results(R"({"results":[["2026-12-30T19:30:00Z","Leeds","Everton","3-0"],["2026-12-30T21:00:00Z","Man City","Hull City","1-1"],["x","A","B","1-0"],["2026-12-30T19:30:00Z","Fulham","Arsenal","?"]]})", list) && list.size() == 2 && !read_results("no", list) && list.size() == 2);
+        CHECK(use_results(quiet, list, kick + 7100) == 0 && use_results(quiet, list, kick + 7300) == 1 && use_results(quiet, list, kick + 7300) == 0);
+        auto shown = league_pages(quiet, c1, kick + 7300);
+        CHECK(shown.size() == 1 && shown[0].rows.size() == 1 && shown[0].rows[0].time == "3-0");
+        // The service still says that it hasn't started, and that changes nothing
+        CHECK(league_news(quiet, day(wait, wait, wait), {"PL"}, {own}, kick + 7400).empty() && league_pages(quiet, c1, kick + 7400).size() == 1);
+      }
       CHECK(league_news(kept, day(end.c_str(), end.c_str(), wait), {"CL"}, {own}, later).empty() && kept.empty());
       bool only[SHOWS]{};
       only[SHOW_LEAGUE] = true;
@@ -537,6 +609,28 @@ Picture lg = goal_picture(hit[0].event, c1, hit[0].score, hit[0].side, false, fa
       auto until = [&](const char *when) { return result_fresh(w.event, TimeZone(), parse_time(when)); };
       CHECK(until("2026-12-30T23:30:00Z") && until("2026-12-31T10:59:00Z") && !until("2026-12-31T11:00:00Z") && !until("2026-12-30T19:00:00Z"));
       CHECK(win_now(w, "Arsenal", t(121)) && win_now(w, "Arsenal", t(239)) && !win_now(w, "Arsenal", t(240)) && !win_now(w, "Fulham", t(121)) && !win_now(w, "", t(121)) && !win_now(w, "Chelsea", t(121)));
+      {
+        std::string file = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261230T193000Z\nSUMMARY:Fulham - Arsenal\nX-TINYBUS-SCORE:1-2\nX-TINYBUS-GOALS:Bassey 12;Hincapie 20, Tzolis 41\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270102T150000Z\nSUMMARY:Arsenal - Ipswich Town\nEND:VEVENT\nEND:VCALENDAR\n";
+        time_t next_day = parse_time("2026-12-31T08:00:00Z");
+        CalendarReader r("", TimeZone(), next_day, EVENT_ON);
+        r.feed(file.data(), file.size());
+        r.finish();
+        CHECK(r.out.size() == 2 && r.out[0].goals == "Bassey 12;Hincapie 20, Tzolis 41" && r.out[1].goals.empty());
+        std::string who = scorers(w.event, {&r.out});
+        auto p = result_picture(w.event, w.score, o, true, who);
+        CHECK(p.t3 == "Bassey 12" && p.t4 == "Hincapie 20, Tzolis 41" && p.t5.find("30") != std::string::npos);
+        CHECK(p.own == 0 && result_picture(w.event, w.score, o, true, who, "Arsenal").own == 2 && result_picture(w.event, w.score, o, false, who, "Fulham").own == 1 && result_picture(w.event, w.score, o, false, who, "Chelsea").own == 0);
+        CHECK(result_picture(w.event, w.score, o, false, ";Saka 3", "Arsenal").own == 1 && result_picture(w.event, w.score, o, false, ";Saka 3", "Fulham").own == 2 && result_picture(w.event, w.score, o, false, "Bassey 3;", "Arsenal").own == 2);
+        p = result_picture(w.event, w.score, o, false, ";Saka 3");
+        CHECK(p.t3 == "Saka 3" && p.t4.empty() && !p.t5.empty() && result_picture(w.event, w.score, o, false, ";").t5.empty() && result_picture(w.event, w.score, o).t5.empty());
+        auto each = [&](const char *t, bool m) { std::string x; for (auto &o : each_scorer(t, m)) x += "|" + o; return x; };
+        CHECK(each("Saka 12, 45 (p), Bruno Fernandes 80", true) == "|Saka 12, 45 (p)|Bruno Fernandes 80" && each("Saka 12, 45 (p), Bruno Fernandes 80", false) == "|Saka|Bruno Fernandes" && each("Rice", false) == "|Rice" && each("", true).empty());
+        CHECK(!scorers_missing(r.out, TimeZone(), next_day));
+        r.out[0].goals.clear();
+        CHECK(scorers_missing(r.out, TimeZone(), next_day) && !scorers_missing(r.out, TimeZone(), next_day + 6 * 3600) && scorers(w.event, {&r.out}).empty());
+        r.out[0].score = "0-0";
+        CHECK(!scorers_missing(r.out, TimeZone(), next_day));
+      }
       CHECK(result_picture(w.event, w.score, o, true).c4 == GREEN && result_picture(w.event, w.score, o).c4 == WHITE);
       w.score.a = 1;
       CHECK(!win_now(w, "Arsenal", t(121)) && !win_now(w, "Fulham", t(121)));

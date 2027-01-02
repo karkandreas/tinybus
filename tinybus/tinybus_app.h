@@ -2,6 +2,7 @@
 #pragma once
 #include "tinybus_page.h"
 #include "tinybus_screens.h"
+#include "tinybus_goal.h"
 #include "tinybus_update.h"
 
 #include "esphome/components/display/display.h"
@@ -47,9 +48,57 @@ struct Canvas {
     f[i]->measure(s.c_str(), &w, &x, &b, &h);
     return w;
   }
-  void text(int x, int y, int i, uint32_t v, const std::string &s) { d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str()); }
-  void dot(int x, int y, int r, uint32_t v) { d.filled_circle(x, y, r, c(v)); }
-  void box(int x, int y, int w, int h, uint32_t v) { d.filled_rectangle(x, y, w, h, c(v)); }
+  void text(int x, int y, int i, uint32_t v, const std::string &s) {
+    if (!fast || (y + 34 >= top && y - 34 < end)) d.print(x, y, f[i], c(v), display::TextAlign::CENTER, s.c_str());
+  }
+  // The screen is drawn in strips, since there isn't memory for all of it. What lies outside the strip is skipped
+  int top{0}, end{240};
+  void dot(int x, int y, int r, uint32_t v) {
+    if (!fast) return d.filled_circle(x, y, r, c(v));
+    for (int i = std::max(y - r, top); i <= std::min(y + r, end - 1); i++) {
+      int h = 0, left = r * r + r - (i - y) * (i - y);
+      while ((h + 1) * (h + 1) <= left) h++;
+      row(x - h, i, 2 * h + 1, v);
+    }
+  }
+  void box(int x, int y, int w, int h, uint32_t v) {
+    if (!fast) return d.filled_rectangle(x, y, w, h, c(v));
+    for (int i = std::max(y, top); i < std::min(y + h, end); i++) row(x, i, w, v);
+  }
+  // A whole row at a time is copied into the buffer, much faster than pixel by pixel
+  bool fast{false};
+  void row(int x, int y, int w, uint32_t v) {
+    static uint16_t ink[240];
+    static uint32_t has = 1u << 31;
+    if (x < 0) w += x, x = 0;
+    w = std::min(w, 240 - x);
+    if (w <= 0) return;
+    if (v != has) {
+      uint16_t k = display::ColorUtil::color_to_565(c(v));
+      std::fill_n(ink, 240, (uint16_t) (k >> 8 | k << 8));
+      has = v;
+    }
+    d.draw_pixels_at(x, y, w, 1, (const uint8_t *) ink, display::COLOR_BITNESS_565, true);
+  }
+  void fill(uint32_t v) { d.fill(c(v)); }
+  void stroke(int x1, int y1, int x2, int y2, uint32_t v) {
+    if (std::max(y1, y2) >= top && std::min(y1, y2) < end) d.line(x1, y1, x2, y2, c(v));
+  }
+  // A triangle, filled row by row inside the strip
+  void wedge(int x1, int y1, int x2, int y2, int x3, int y3, uint32_t v) {
+    const int px[3] = {x1, x2, x3}, py[3] = {y1, y2, y3};
+    int a = std::max({std::min({y1, y2, y3}), top, 0}), b = std::min({std::max({y1, y2, y3}), end - 1, 239});
+    for (int y = a; y <= b; y++) {
+      int from = 999, to = -999;
+      for (int i = 0; i < 3; i++) {
+        int j = (i + 1) % 3, lo = std::min(py[i], py[j]), hi = std::max(py[i], py[j]);
+        if (y < lo || y > hi || lo == hi) continue;
+        int x = px[i] + (px[j] - px[i]) * (y - py[i]) / (py[j] - py[i]);
+        from = std::min(from, x), to = std::max(to, x);
+      }
+      row(from, y, to - from + 1, v);
+    }
+  }
   void qr(int x, int y, int max) {
     int n = q->get_size();
     if (n <= 0) return;
@@ -90,6 +139,7 @@ struct LeagueTable {
   std::string league;
   std::vector<TableRow> rows;
   uint32_t next{0};
+  Places places{};
 };
 
 class TinyBus final : public AsyncWebHandler {
@@ -221,7 +271,7 @@ class TinyBus final : public AsyncWebHandler {
           if (x.score.known() && x.event.at + 3 * 3600 > now && (!f || x.same(e) || (!f->same(e) && x.calendar < f->calendar))) f = &x;
         if (!config_.hide && f) event_.score = f->score.text();
       }
-      bool calm = (b.type == Picture::MATCH && b.leave == 0) || b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
+      bool calm = (b.type == Picture::MATCH && b.leave == 0 && !b.goal) || b.type == Picture::NEXT || (b.type == Picture::COUNTDOWN && v.leave >= 10);
       if (info_on_ && !info_.empty() && calm && !night && ms - info_seen_ms_ < 90000 && now % 128 >= 8 && now % 128 < 14) {
         b = Picture{};
         std::string *lines[] = {&b.t1, &b.t2, &b.t3};
@@ -253,7 +303,7 @@ class TinyBus final : public AsyncWebHandler {
         b.test = test;
       }
       // The last hour before we leave for an event: every half minute, whatever else is on
-      if (info_on_ && !night && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
+      if (info_on_ && !night && !b.goal && now % 32 >= 20 && now % 32 < 30 && (b.type == Picture::NEXT || b.type == Picture::COUNTDOWN || b.type == Picture::LIST || b.type == Picture::MATCH || b.type == Picture::NEWS)) {
         const Event *first = nullptr;
         for (auto &k : calendars_) {
           const Event *e = next_event(k.events, config_.tz, now);
@@ -310,13 +360,29 @@ class TinyBus final : public AsyncWebHandler {
       }
       picture_ = b;
       drawn_ = true;
-      screen_->update();
+      film_ms_ = b.film && b.light > 0 ? (int) (millis() - b.film) : GOAL_MS;
+      show();
     }
   }
 
   void draw_screen(display::Display &d) {
     Canvas l{d, font_, qr_};
+    if (film_ms_ < GOAL_MS && picture_.goal) {
+      l.top = strip_ * 60, l.end = l.top + 60;
+      if (strip_ >= 3) l.end = 240;
+      strip_++;
+      l.fast = true;
+      return goal_show(l, picture_, film_ms_);
+    }
     draw(l, picture_);
+  }
+  // The next drawing of the goal animation, as often as the chip can manage
+  void animate() {
+    if (!drawn_ || film_ms_ >= GOAL_MS) return;
+    film_ms_ = std::min<uint32_t>(GOAL_MS, millis() - picture_.film);
+    if (film_ms_ < GOAL_MS) film_frames_++;
+    else film_last_ = film_frames_, film_frames_ = 0;
+    show();
   }
 
   // ---- for Home Assistant. The bus works the same without it ----
@@ -474,6 +540,7 @@ class TinyBus final : public AsyncWebHandler {
         d["timer"]["up"] = timer_.state == Timer::UP;
         d["timer"]["seconds"] = timer_.state == Timer::DOWN ? timer_.seconds_left(up) : timer_.state == Timer::OFF ? 0 : (int) (timer_.passed(up) / 1000);
         d["timer"]["name"] = timer_.name;
+        d["film"] = (int) film_last_;
         if (!config_.hide)
           for (auto it = goal_log_.rbegin(); it != goal_log_.rend(); ++it) {
             JsonObject x = d["goals"].add<JsonObject>();
@@ -483,6 +550,15 @@ class TinyBus final : public AsyncWebHandler {
             x["score"] = it->score.text();
             x["who"] = teams(it->event.title, home, away) ? it->side > 0 ? home : away : "";
             x["shown"] = it->shown;
+            x["film"] = it->film;
+          }
+        // What the service says about the other matches, to find out why one of them isn't on the screen
+        time_t at = ::time(nullptr);
+        if (!config_.hide)
+          for (auto &x : league_) {
+            if (x.at > at || at - x.at > 6 * 3600) continue;
+            static const char *const STATES[] = {"before", "play", "break", "done", "off"};
+            d["league"].add(x.home_name + " - " + x.away_name + ": " + STATES[x.state] + " " + x.text());
           }
         JsonArray n = d["news"].to<JsonArray>();
         for (auto &f : feeds_) {
@@ -814,17 +890,19 @@ class TinyBus final : public AsyncWebHandler {
     goal_test_ = false;
     while (!goals_.empty()) {
       const Goal &g = goals_.front();
-      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + 15000);
+      if (goal_until_ == 0 && millis() - g.ms < 180000) goal_until_ = std::max<uint32_t>(1, millis() + goal_time(g));
       if (goal_until_ != 0 && (int32_t) (goal_until_ - millis()) > 0) {
         std::string home, away, own = g.followed && g.calendar < clubs.size() ? clubs[g.calendar].name : "";
         bool ours = !own.empty() && teams(g.event.title, home, away) && same_club(own, g.side > 0 ? home : away) > same_club(own, g.side > 0 ? away : home);
         turn_ = Turn();
         if (screen_on_)
           for (auto &x : goal_log_)
-            if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true;
-        // Blinks for the first six seconds, and then stays lit
-        int32_t left = (int32_t) (goal_until_ - millis());
-        return goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), left < 9000 || now % 2 == 0);
+            if (x.ms == g.ms && x.event.title == g.event.title) x.shown = true, x.film = std::max(x.film, film_frames_);
+        // The animation first, for every team, and then the picture stays. It is lit all the time, so nothing blinks
+        Picture p = goal_picture(g.event, config_, g.score, g.side, ours || (g.test && g.followed), true);
+        uint32_t start = goal_until_ - goal_time(g);
+        p.film = std::max<uint32_t>(1, start + (millis() - start) / GOAL_ROUND * GOAL_ROUND);
+        return p;
       }
       goals_.erase(goals_.begin());
       goal_until_ = 0;
@@ -865,9 +943,23 @@ class TinyBus final : public AsyncWebHandler {
     bool win = have[SHOW_RESULT] && config_.show[SHOW_RESULT] > 0 && last->calendar == 0 && !clubs.empty() && !on_now(e, now) && win_now(*last, clubs[0].name, now);
     turn_ = turn_of(config_, have, now, news_seconds(news_));
     size_t turn = turn_.round;
+    // Other matches that matter for the table take every other turn as the big picture
+    if (turn_.what == SHOW_MAIN && (turn_.slot + turn) % 2 == 0 && !config_.hide && config_.show[SHOW_LEAGUE] > 0 && config_.rivals > 0 && !clubs.empty() && !on_now(e, now)) {
+      bool quiet = true;
+      for (auto &g : games) quiet = quiet && !(g.calendar == 0 && !g.event->all_day && local_day(config_.tz, g.event->at) == local_day(config_.tz, now));
+      for (auto &x : followed_) quiet = quiet && !(x.calendar == 0 && local_day(config_.tz, x.event.at) == local_day(config_.tz, now));
+      std::vector<std::pair<const LeagueTable *, Rival>> rivals;
+      for (auto &x : tables_)
+        if (!table_over(x.league, x.rows))
+          for (auto &r : rival_matches(league_, x.league, x.rows, clubs[0].name, config_.rivals, quiet, now, x.places)) rivals.push_back({&x, r});
+      if (!rivals.empty()) {
+        auto &r = rivals[(turn_.slot + turn) / 2 % rivals.size()];
+        return rival_picture(r.second, r.first->rows, clubs[0].name, config_, now, clock);
+      }
+    }
     if (turn_.what == SHOW_NEWS) return news_picture(news_[turn % news_.size()].title, news_[turn % news_.size()].source);
     if (turn_.what == SHOW_LEAGUE) return league[turn % league.size()];
-    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win);
+    if (win ? turn_.what == SHOW_MAIN : turn_.what == SHOW_RESULT) return result_picture(last->event, last->score, config_, win, scorers(last->event, all), last->calendar < clubs.size() ? clubs[last->calendar].name : "");
     if (turn_.what == SHOW_TABLE) {
       auto &p = pages[turn % pages.size()];
       return table_picture(tables_[p.table].rows, table_clubs(clubs, tables_[p.table].rows), p.around, config_, league_name(tables_[p.table].league));
@@ -1162,7 +1254,9 @@ class TinyBus final : public AsyncWebHandler {
       }
       fresh.push_back(std::move(s));
     }
-    calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600) * 1000;
+    time_t now = ::time(nullptr);
+    if (std::any_of(fresh.begin(), fresh.end(), [&](const CalendarState &s) { return scorers_missing(s.events, zone, now); })) all = false;
+    calendars_next_ = millis() + (all ? 6 * 3600 + esp_random() % 1200 : 3600 + esp_random() % 300) * 1000;
     std::lock_guard<std::mutex> lock(m_);
     calendars_ = std::move(fresh);
   }
@@ -1404,6 +1498,30 @@ class TinyBus final : public AsyncWebHandler {
     goal_log_.back().seen = now;
     if (goal_log_.size() > 10) goal_log_.erase(goal_log_.begin());
   }
+  // When the service is silent about a match that must be over
+  void fetch_results(time_t now) {
+    if (release_base(contact_).empty() || (int32_t) (millis() - results_next_) < 0) return;
+    {
+      std::lock_guard<std::mutex> lock(m_);
+      bool want = std::any_of(league_.begin(), league_.end(), [&](const Score &s) { return result_wanted(s, now); });
+      for (auto &x : followed_) want = want || (x.score.at != 0 && result_wanted(x.score, now));
+      if (!want) return;
+    }
+    results_next_ = millis() + 600000;
+    std::string base = release_base(contact_), list;
+    std::vector<Result> results;
+    bool ok = download(base.substr(0, base.size() - 5) + "fixtures/results.json", [&](char *p, size_t n) {
+      list.append(p, n);
+      return list.size() < 12288;
+    });
+    if (!ok || !read_results(list, results)) return;
+    std::lock_guard<std::mutex> lock(m_);
+    use_results(league_, results, now);
+    for (auto &x : followed_) {
+      std::vector<Score> one{x.score};
+      if (x.score.at != 0 && use_results(one, results, now)) x.score = one[0];
+    }
+  }
   // Returns seconds until it wants to be called again, 0 = no hurry
   int fetch_scores() {
     std::string key;
@@ -1453,7 +1571,10 @@ class TinyBus final : public AsyncWebHandler {
       bool found = false;
       for (auto &day : days) {
         std::vector<Score> all;
-        if (!due(scores_quiet_) || !ask_scores("matches?date=" + day, key, [&](NetReader &in) { return scores_read(in, all); })) continue;
+        if (!due(scores_quiet_) || !ask_scores("matches?date=" + day, key, [&](NetReader &in) { return scores_read(in, all); })) {
+          found = found || live;  // no answer in the middle of a match: try again in a minute, not in five
+          continue;
+        }
         std::lock_guard<std::mutex> lock(m_);
         if (league) {
           for (auto &g : league_news(league_, all, leagues, mine, now)) {
@@ -1474,7 +1595,10 @@ class TinyBus final : public AsyncWebHandler {
           const Score *s = x.open(now) ? score_of(x.event, all) : nullptr;
           if (!s) continue;
           found = true;
-          if (s->state == Score::BEFORE) continue;
+          if (s->state == Score::BEFORE) {
+            if (!x.score.known()) x.score = *s;  // seen before the start, so an early goal is news
+            continue;
+          }
           if (int side = goal_in(x.score, *s)) {
             Goal g;
             g.event = x.event, g.score = *s, g.side = side, g.followed = true, g.calendar = x.calendar, g.ms = millis();
@@ -1490,6 +1614,7 @@ class TinyBus final : public AsyncWebHandler {
       }
       scores_next_ = millis() + (found ? 60 : 300) * 1000;
     }
+    fetch_results(now);
     // One table at a time
     bool more = false;
     for (auto &l : leagues) {
@@ -1699,12 +1824,20 @@ class TinyBus final : public AsyncWebHandler {
   Config config_, new_config_;
   Timer timer_;
   Turn turn_;  // main loop only
+  void show() {
+    strip_ = 0;
+    screen_->update();
+  }
+  static int goal_time(const Goal &g) { return g.followed && !g.test ? 2 * GOAL_ROUND : GOAL_ROUND; }
+  int film_ms_{GOAL_MS}, strip_{0}, film_frames_{0};
+  std::atomic<int> film_last_{0};  // how many drawings the last animation had
   bool goal_test_{false};
   std::vector<Goal> goal_log_;  // the last ones, for the settings page
   std::vector<Goal> goals_;  // waiting to be shown, the first one is on the screen when goal_until_ is set
   uint32_t goal_until_{0};
   std::vector<Score> league_;  // the other matches today in the leagues that are chosen
   uint32_t league_next_{0};
+  uint32_t results_next_{0};
   bool update_wanted_{false}, update_beta_{false};
   bool has_new_config_{false}, refetch_{false}, online_{false}, clock_ok_{false}, status_ap_{false}, empty_{false}, preview_{false};
   std::string new_ssid_, new_password_, status_ssid_, status_ip_, next_text_, message_, note_, info_;

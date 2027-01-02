@@ -5,12 +5,25 @@
 
 namespace tinybus {
 
+enum Cup { NO_CUP, PREMIER_LEAGUE, CHAMPIONS_LEAGUE, ENGLISH_CUP };
+inline Cup cup_of(const std::string &description) {
+  static const struct { const char *name; Cup cup; } ALL[] = {{"premier league", PREMIER_LEAGUE}, {"champions league", CHAMPIONS_LEAGUE}, {"uefa champions league", CHAMPIONS_LEAGUE}, {"fa cup", ENGLISH_CUP}, {"english fa cup", ENGLISH_CUP}, {"league cup", ENGLISH_CUP}, {"english league cup", ENGLISH_CUP}, {"efl cup", ENGLISH_CUP}, {"carabao cup", ENGLISH_CUP}};
+  std::string s = lower(description);
+  for (auto &x : ALL) {
+    size_t n = strlen(x.name);
+    // The whole name: "Premier League 2" is for the youngsters
+    if (s.compare(0, n, x.name) == 0 && (s.size() == n || s.compare(n, 2, " |") == 0 || s[n] == ',')) return x.cup;
+  }
+  return NO_CUP;
+}
 struct Event {
   time_t at{0};         // all day: midnight where the bus is
   bool all_day{false};
   std::string title;
   std::string place;    // the address, as written in the calendar
   std::string score;    // "2-1", from our own match calendars when the match is over
+  std::string goals;    // "Bassey 12;Hincapie 20, Tzolis 41", home and away. Comes some hours after the score
+  Cup cup{NO_CUP};      // the tournament, when the description starts with one of those we know a channel for
 };
 static constexpr int RESULT_KEPT = 36 * 3600;  // a result is news until the day after
 static constexpr int CALENDAR_DAYS = 7;  // how far ahead an event is shown
@@ -169,7 +182,8 @@ class CalendarReader {
       if (value == "VEVENT") {
         event_ = true;
         start_ = Moment();
-        title_.clear(), rule_.clear(), place_.clear(), score_.clear();
+        title_.clear(), rule_.clear(), place_.clear(), score_.clear(), goals_.clear();
+        cup_ = NO_CUP;
         skip_.clear();
         match_ = filter_.empty();
         cancelled_ = false;
@@ -192,6 +206,7 @@ class CalendarReader {
     if (key == "SUMMARY") {
       title_ = calendar_text(value, 90);
     }
+    if (key == "DESCRIPTION") cup_ = cup_of(calendar_text(value, 60));
     if (key == "LOCATION") {
       // iPhones put the name and the address on separate lines
       for (size_t i = 0; (i = value.find("\\n", i)) != std::string::npos;) value.replace(i, 2, ", ");
@@ -204,6 +219,7 @@ class CalendarReader {
       int h, a, n = 0;
       if (value.size() < 6 && sscanf(value.c_str(), "%2d-%2d%n", &h, &a, &n) == 2 && n == (int) value.size() && h >= 0 && a >= 0) score_ = value;
     }
+    if (key == "X-TINYBUS-GOALS") goals_ = clean(value.c_str(), 160);
     if (key == "STATUS") cancelled_ = value == "CANCELLED";
     if (key == "EXDATE")
       for (size_t i = 0; i < value.size() && skip_.size() < 40;) {
@@ -251,7 +267,9 @@ class CalendarReader {
     if (e.all_day ? local / 86400 < today_ : e.at + (score_.empty() ? keep_ : std::max(keep_, RESULT_KEPT)) < now_) return false;
     e.title = title_;
     e.score = score_;
+    if (!score_.empty()) e.goals = goals_;
     e.place = place_;
+    e.cup = cup_;
     auto i = std::upper_bound(out.begin(), out.end(), e, [](const Event &a, const Event &b) { return a.at < b.at; });
     out.insert(i, e);
     if (out.size() > KEEP) out.pop_back();
@@ -313,7 +331,8 @@ class CalendarReader {
     }
   }
 
-  std::string filter_, line_, title_, rule_, place_, score_;
+  std::string filter_, line_, title_, rule_, place_, score_, goals_;
+  Cup cup_{NO_CUP};
   TimeZone zone_;
   time_t now_;
   int keep_;

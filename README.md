@@ -20,7 +20,7 @@ A 3D-printed city bus with a round screen. It shows how many minutes you have le
 
 **Print files on MakerWorld:** [TinyBus](https://makerworld.com/en/models/3928372), and [TinyChampions](https://makerworld.com/en/models/3971314), the red parade bus for football
 
-**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: goals that fill the screen, news headlines, and a bus that updates itself.
+**News:** [what's new](https://karkandreas.github.io/tinybus/#new), and every change in the [version history](CHANGELOG.md). Newest: a small cartoon for every goal, who scored, and the matches of your nearest rivals.
 
 **Here for the football?** [TinyChampions](champions) has a page of its own. It is an open-top parade bus with eleven players on the roof, and uses the same parts and the same program.
 
@@ -228,7 +228,7 @@ Choose **Football** under "What is the bus for?" on the settings page, and pick 
 | Score during the match | No | Some minutes late | Live |
 
 - With the free account, goals came about five to seven minutes late in the first match we followed, Fulham against Arsenal on 30 December 2026. football-data.org itself only says that the scores are delayed.
-- From 1.6.0, the bus shows only the match while it is played, and a goal fills the screen in the colour of the club that scored. It also follows the other matches in the leagues you have chosen. Both can be turned off under **What the screen shows**.
+- From 1.6.0, the bus shows only the match while it is played, and from 1.6.3 every goal is a short cartoon in the colour of the club that scored. It also follows the other matches in the leagues you have chosen. Both can be turned off under **What the screen shows**.
 - Use your own key. It is stored on the bus and never shown again. Never put it in the code.
 - **Hide results** leaves out score and table, for when you watch the match later.
 
@@ -245,7 +245,6 @@ Football data provided by the Football-Data.org API.
 | Green time | Live from the vehicle. Grey is the timetable |
 | Orange `+3` | Three minutes late |
 | Yellow line at the bottom | An earlier bus leaves from your second stop, and you can catch it |
-| Orange ring | A demo of another time. The departures are for that time, not for now |
 
 If the next departure is more than 90 minutes away, only its time is shown.
 

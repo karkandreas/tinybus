@@ -19,13 +19,16 @@ struct Picture {
   };
   std::vector<Row> rows;
   std::string t1, t2, t3, t4, t5, qr;
+  std::string tv;  // where the match is shown
   uint32_t c4{0x969696}, c5{0x969696};
   int played{0};  // minutes of the match, 0-90
+  int own{0};  // your club in the result: 1 is the home team, 2 the away team
   int leave{0};
   int light{100};
   int language{0};
   bool test{false};  // preview of another time
   bool goal{false};  // a goal, all over the screen in c5
+  uint32_t film{0};  // when the goal animation started, in ms. 0 = none
   bool lit{false};   // the whole screen in that colour, otherwise colour on black
   bool operator==(const Picture &o) const = default;
 };
@@ -88,6 +91,50 @@ template<class L> int wrapped(L &l, uint32_t color, const std::string &s, size_t
   int y = middle - (int) (rows.size() - 1) * 13;
   for (auto &r : rows) line(l, y, color, r, 108), y += 26;
   return y;
+}
+
+// "Saka 12, 45 (p), Rice 80" -> {"Saka 12, 45 (p)", "Rice 80"}, or only the names
+inline std::vector<std::string> each_scorer(const std::string &all, bool minutes) {
+  std::vector<std::string> out;
+  for (size_t i = 0; i < all.size();) {
+    size_t e = std::min(all.find(", ", i), all.size());
+    std::string one = all.substr(i, e - i);
+    i = e + 2;
+    if (one.empty()) continue;
+    if (!out.empty() && (one[0] == '(' || (one[0] >= '0' && one[0] <= '9'))) {
+      if (minutes) out.back() += ", " + one;
+      continue;
+    }
+    size_t cut = minutes ? std::string::npos : one.find_first_of("0123456789(");
+    if (cut != std::string::npos) one.resize(cut);
+    while (!one.empty() && one.back() == ' ') one.pop_back();
+    out.push_back(one);
+  }
+  return out;
+}
+// Everybody who scored, over up to four rows, always inside the circle. First with minutes, and without them when there are many.
+// Each team starts on a row of its own. Your own club has its colour and the other one is grey. Without a club of yours, the home team is white
+template<class L, class C> void scorer_rows(L &l, const std::string &home, const std::string &away, const std::string &end, int own, uint32_t colour, C F) {
+  static const int TOP = 157, STEP = 17, ROWS = 4;
+  for (bool minutes : {true, false}) {
+    std::vector<std::pair<std::string, bool>> rows;
+    bool fits = true;
+    for (bool second : {false, true}) {
+      bool first = true;
+      for (auto &one : each_scorer(second ? away : home, minutes)) {
+        std::string longer = first ? one : rows.back().first + ", " + one;
+        if (first || l.width(TINY, longer) > room(TOP + STEP * ((int) rows.size() - 1), 10, 104)) rows.push_back({one, second});
+        else rows.back().first = longer;
+        first = false;
+        fits = fits && l.width(TINY, rows.back().first) <= room(TOP + STEP * ((int) rows.size() - 1), 10, 104);
+      }
+    }
+    if (minutes && (!fits || rows.size() > ROWS)) continue;
+    if (rows.size() > ROWS) rows.resize(ROWS), rows.back().first += ", …";
+    for (size_t i = 0; i < rows.size(); i++) line(l, TOP + STEP * (int) i, F(own ? ((own == 2) == rows[i].second ? colour : 0xA0A0A0) : rows[i].second ? 0xA0A0A0 : WHITE), rows[i].first, 104, TINY);
+    if (rows.size() < ROWS) line(l, 209, F(GREY), end, 104, TINY);
+    return;
+  }
 }
 
 template<class L> void draw(L &l, const Picture &b) {
@@ -165,8 +212,19 @@ template<class L> void draw(L &l, const Picture &b) {
       }
       wrapped(l, F(WHITE), b.t1, 2, b.t2.empty() ? 90 : 57);
       if (!b.t2.empty()) l.text(120, 119, b.t2.size() < 3 ? HUGE_ : LARGE, F(b.c4), b.t2);
-      line(l, 164, F(GREY), b.t3, 104);
-      line(l, 191, F(YELLOW), b.t4, 104);
+      if (!b.t5.empty()) {  // who scored: the home team first
+        auto wide = [&](int y, const std::string &all) { return l.width(TINY, all) > room(y, 10, 104); };
+        if (wide(159, b.t3) || wide(181, b.t4)) return scorer_rows(l, b.t3, b.t4, b.t5, b.own, b.c5, F);
+        // Both teams in the same size, the larger one only when it fits both
+        int size = !b.t4.empty() && (l.width(SMALL, b.t3) > room(159, 17, 104) || l.width(SMALL, b.t4) > room(181, 17, 104)) ? TINY : SMALL;
+        line(l, b.t4.empty() ? 166 : 159, F(b.own == 1 ? b.c5 : b.own == 2 ? 0xA0A0A0 : WHITE), b.t3, 104, size);
+        line(l, 181, F(b.own == 2 ? b.c5 : b.own == 1 ? 0xA0A0A0 : WHITE), b.t4, 104, size);
+        line(l, b.t4.empty() ? 192 : 203, F(GREY), b.t5, 104, TINY);
+        return;
+      }
+      line(l, b.tv.empty() ? 164 : 160, F(GREY), b.t3, 104);
+      line(l, b.tv.empty() ? 191 : 183, F(YELLOW), b.t4, 104);
+      line(l, 205, F(WHITE), b.tv, 104, TINY);
       return;
     }
     case Picture::LIST: {
@@ -409,6 +467,14 @@ template<class Clock> Picture event_picture(const Event &e, const Config &o, tim
 }
 
 // ---------- the football bus ----------
+// Who shows a tournament in Norway: a list of our own, from who has bought the rights, and nothing is fetched from the channels.
+// To be checked before every season, so nothing is said about matches after this one
+static constexpr time_t TV_CHECKED_UNTIL = 1814400000;  // 1 July 2027
+inline std::string tv_channel(Cup cup, time_t at, const Config &o) {
+  if (at >= TV_CHECKED_UNTIL) return "";
+  int shown = (cup == PREMIER_LEAGUE ? 1 : cup == CHAMPIONS_LEAGUE ? 2 : cup == ENGLISH_CUP ? 3 : 0) & o.tv;
+  return shown == 3 ? "Viaplay / TV 2" : shown == 2 ? "TV 2" : shown == 1 ? "Viaplay" : "";
+}
 template<class Clock> Picture match_picture(const Event &e, const Config &o, time_t now, Clock clock, const Score *score = nullptr) {
   const Strings &S = STRINGS[o.language];
   int64_t day = local_day(o.tz, e.at), days = day - local_day(o.tz, now);
@@ -417,6 +483,7 @@ template<class Clock> Picture match_picture(const Event &e, const Config &o, tim
   b.language = o.language;
   b.t1 = event_title(e.title);
   b.c4 = WHITE;
+  if (!score || score->state != Score::DONE) b.tv = tv_channel(e.cup, e.at, o);
   // Extra time: the match goes on for as long as the service says so
   if (on_now(e, now) || (score && now >= e.at && (score->state == Score::PLAY || score->state == Score::BREAK))) {
     b.t2 = "LIVE";
@@ -534,7 +601,7 @@ template<class Clock> Picture timer_picture(const Timer &t, const Config &o, int
   return b;
 }
 // The last result, for the rest of the day
-inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false) {
+inline Picture result_picture(const Event &e, const Score &score, const Config &o, bool win = false, const std::string &goals = "", const std::string &club = "") {
   const Strings &S = STRINGS[o.language];
   Picture b;
   b.type = Picture::MATCH;
@@ -544,6 +611,20 @@ inline Picture result_picture(const Event &e, const Score &score, const Config &
   b.t3 = S.full_time;
   b.t4 = short_date(local_day(o.tz, e.at), o);
   b.c4 = win ? GREEN : WHITE;  // green has the ring around it
+  size_t middle = goals.find(';');
+  if (middle != std::string::npos && goals.size() > 1) {
+    std::string home = goals.substr(0, middle), away = goals.substr(middle + 1);
+    b.t5 = std::string(S.full_time) + " " + b.t4;
+    b.t3 = home.empty() ? away : home;
+    b.t4 = home.empty() ? "" : away;
+    std::string first, second;
+    if (!club.empty() && teams(e.title, first, second)) {
+      int h = same_club(club, first), a = same_club(club, second);
+      b.own = h > a ? 1 : a > h ? 2 : 0;
+      b.c5 = CLUB_COLOURS[o.club];
+      if (home.empty()) b.own = b.own == 2 ? 1 : b.own == 1 ? 2 : 0;  // only one team on the screen, in the first place
+    }
+  }
   return b;
 }
 // Your clubs in this table, the main club first
@@ -643,11 +724,10 @@ inline Picture goal_picture(const Event &e, const Config &o, const Score &score,
 // The other matches in the league that are played now or have just finished, five at a time
 inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Config &o, time_t now) {
   std::vector<const Score *> on;
-  bool live = false;
   for (auto &s : all)
-    if (s.known() && s.at <= now && now - s.at < 3 * 3600 + 1800) on.push_back(&s), live = live || s.state != Score::DONE;
+    if (s.known() && s.at <= now && now - s.at < 4 * 3600) on.push_back(&s);
   std::vector<Picture> out;
-  if (!live) return out;
+  // The results stay until four hours after kick-off, also when nobody plays any more
   std::stable_sort(on.begin(), on.end(), [](const Score *a, const Score *b) { return a->league != b->league ? a->league < b->league : a->at < b->at; });
   for (auto *s : on) {
     std::string title = league_name(s->league);
@@ -666,5 +746,68 @@ inline std::vector<Picture> league_pages(const std::vector<Score> &all, const Co
     out.back().rows.push_back(r);
   }
   return out;
+}
+// Looking up a club in the table takes some milliseconds on the bus, so what has been found is kept until the table changes
+struct Places {
+  std::vector<TableRow> rows;
+  std::vector<std::pair<std::string, size_t>> found;
+  size_t of(const std::string &club, const std::vector<TableRow> &now) {
+    bool same = rows.size() == now.size();
+    for (size_t i = 0; i < now.size() && same; i++) same = rows[i].names == now[i].names;
+    if (!same) rows = now, found.clear();
+    for (auto &x : found)
+      if (x.first == club) return x.second;
+    if (found.size() > 80) found.clear();
+    found.push_back({club, table_place(club, now)});
+    return found.back().second;
+  }
+};
+// A match without your club that is worth the big picture: it is played now, or starts within half an hour
+struct Rival {
+  const Score *score;
+  size_t row;  // the club in the table that it is about
+};
+static constexpr int ALL_CLUBS = 20, FEW_MATCHES = 3, REMIND = 30 * 60;
+// Those of the nearest clubs in the table: the fewest points from yours, then the fewest places. quiet = your club doesn't play today,
+// and then all the matches are shown when they are few
+inline std::vector<Rival> rival_matches(const std::vector<Score> &all, const std::string &league, const std::vector<TableRow> &rows, const std::string &club, int many, bool quiet, time_t now, Places &places_of) {
+  std::vector<Rival> out;
+  size_t mine = places_of.of(club, rows);
+  if (many <= 0 || mine >= rows.size()) return out;
+  std::vector<const Score *> on;
+  for (auto &s : all) {
+    if (s.league != league) continue;
+    bool playing = s.known() && (s.state == Score::PLAY || s.state == Score::BREAK) && s.at <= now && now - s.at < 3 * 3600;
+    // The service can be late, or silent for a whole match. Then the clock decides, and the screen says LIVE without a score
+    bool begun = s.state != Score::DONE && s.state != Score::OFF && !s.known() && s.at <= now && now - s.at < EVENT_ON;
+    if (playing || begun || (s.state == Score::BEFORE && s.at > now && s.at - now <= REMIND)) on.push_back(&s);
+  }
+  if (on.empty()) return out;
+  std::vector<size_t> near;
+  for (size_t i = 0; i < rows.size(); i++)
+    if (i != mine) near.push_back(i);
+  auto places = [&](size_t i) { return i > mine ? i - mine : mine - i; };
+  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) {
+    int x = std::abs(rows[a].points - rows[mine].points), y = std::abs(rows[b].points - rows[mine].points);
+    return x != y ? x < y : places(a) < places(b);
+  });
+  if (many < ALL_CLUBS && !(quiet && on.size() <= FEW_MATCHES) && near.size() > (size_t) many) near.resize(many);
+  std::vector<std::pair<size_t, size_t>> clubs;
+  for (auto *s : on) clubs.push_back({places_of.of(s->home, rows), places_of.of(s->away, rows)});
+  for (size_t i : near)
+    for (size_t k = 0; k < on.size(); k++)
+      if (on[k] && (clubs[k].first == i || clubs[k].second == i)) out.push_back({on[k], i}), on[k] = nullptr;
+  return out;
+}
+// "2. Man City (-3)": the place, and the points compared with yours
+template<class Clock> Picture rival_picture(const Rival &r, const std::vector<TableRow> &rows, const std::string &club, const Config &o, time_t now, Clock clock) {
+  Event e;
+  e.title = r.score->home_name + " - " + r.score->away_name;
+  e.at = r.score->at;
+  e.cup = r.score->league == "PL" ? PREMIER_LEAGUE : r.score->league == "CL" ? CHAMPIONS_LEAGUE : NO_CUP;
+  Picture b = match_picture(e, o, now, clock, r.score);
+  int gap = rows[r.row].points - rows[table_place(club, rows)].points;
+  b.t4 = std::to_string(rows[r.row].place) + ". " + rows[r.row].name + " (" + (gap > 0 ? "+" : "") + std::to_string(gap) + ")";
+  return b;
 }
 }  // namespace tinybus

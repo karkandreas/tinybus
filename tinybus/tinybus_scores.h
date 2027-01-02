@@ -150,6 +150,8 @@ inline int played(const Event &e, const Score *s, time_t now) {
 }
 // Who has scored since last time: 1 = home, -1 = away, 0 = nobody. A goal that is taken back is not a goal
 inline int goal_in(const Score &before, const Score &now) {
+  // An early goal can come with the service's first answer about the match. It counts when the bus also saw the match before it started
+  if (!before.known() && before.at != 0 && before.at == now.at && before.state != Score::DONE && before.state != Score::OFF && now.state == Score::PLAY && now.h + now.a == 1) return now.h == 1 ? 1 : -1;
   if (!before.known() || !now.known() || now.h < before.h || now.a < before.a) return 0;
   return now.h > before.h ? 1 : now.a > before.a ? -1 : 0;
 }
@@ -165,6 +167,7 @@ struct Goal {
   time_t seen{0};     // when the bus heard about it
   bool shown{false};  // it has been on the screen
   bool test{false};   // from the button on the settings page
+  int film{0};        // drawings in the animation, to see that it ran
 };
 // The other matches in the leagues you have chosen. kept = the ones we know, and gets the new answer. Returns the goals since last time
 inline std::vector<Goal> league_news(std::vector<Score> &kept, const std::vector<Score> &all, const std::vector<std::string> &leagues, const std::vector<Event> &mine, time_t now) {
@@ -195,6 +198,37 @@ inline std::vector<Goal> league_news(std::vector<Score> &kept, const std::vector
   });
   return goals;
 }
+// The project's own list of results, for when the service says nothing about a match that must be over
+struct Result {
+  Event event;
+  int h{0}, a{0};
+};
+inline bool read_results(const std::string &json, std::vector<Result> &out) {
+  JsonDocument d;
+  if (deserializeJson(d, json) || !d["results"].is<JsonArray>()) return false;
+  out.clear();
+  for (JsonArray x : d["results"].as<JsonArray>()) {
+    Result r;
+    r.event.at = parse_time(x[0] | "");
+    std::string home = clean(x[1] | "", 40), away = clean(x[2] | "", 40);
+    r.event.title = home + " - " + away;
+    if (r.event.at && !home.empty() && !away.empty() && sscanf(x[3] | "", "%d-%d", &r.h, &r.a) == 2 && r.h >= 0 && r.a >= 0 && out.size() < 80) out.push_back(r);
+  }
+  return true;
+}
+// Two hours after kick-off it is over, apart from extra time in the cups, which the list waits for
+inline bool result_wanted(const Score &s, time_t now) { return !s.known() && s.state == Score::BEFORE && now - s.at >= 2 * 3600 && now - s.at < 6 * 3600; }
+// Fills in the matches the service is silent about. Returns how many
+inline int use_results(std::vector<Score> &kept, const std::vector<Result> &results, time_t now) {
+  int n = 0;
+  for (auto &r : results)
+    if (const Score *s = score_of(r.event, kept); s && result_wanted(*s, now)) {
+      Score &x = kept[s - kept.data()];
+      x.h = r.h, x.a = r.a, x.state = Score::DONE;
+      n++;
+    }
+  return n;
+}
 // Is one of them played now, or about to start? Then the service is asked every minute
 inline bool league_live(const std::vector<Score> &kept, time_t now) {
   for (auto &s : kept)
@@ -210,6 +244,18 @@ inline bool win_now(const Followed &x, const std::string &club, time_t now) {
   if (club.empty() || !x.score.known() || x.score.state != Score::DONE || now < x.event.at || now >= x.event.at + 4 * 3600 || !teams(x.event.title, home, away)) return false;
   int h = same_club(club, home), a = same_club(club, away);
   return h > a ? x.score.h > x.score.a : a > h && x.score.a > x.score.h;
+}
+
+// Who scored, from the calendars. Empty until somebody has written it down
+inline std::string scorers(const Event &e, const std::vector<const std::vector<Event> *> &calendars) {
+  for (auto *k : calendars)
+    for (auto &x : *k)
+      if (!x.goals.empty() && x.at == e.at && x.title == e.title) return x.goals;
+  return "";
+}
+// A match has been played, and its scorers are not here yet. Then the calendars are read more often
+inline bool scorers_missing(const std::vector<Event> &all, const TimeZone &zone, time_t now) {
+  return std::any_of(all.begin(), all.end(), [&](const Event &e) { return !e.all_day && e.goals.empty() && e.score != "0-0" && result_fresh(e, zone, now); });
 }
 
 // The last result in the calendars, for those without a key. The main club comes first
